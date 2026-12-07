@@ -248,6 +248,19 @@ def bugs() -> None:
     save(fig, "bugs.png")
 
 
+def hybrid() -> None:
+    """MiniWoB held-out, 20 tasks x 5 seeds (docs/results.md: held-out tasks, cloud models)."""
+    rows = ["Fast path only\n(2B, one pass per step)", "Fast path + 27B reasoning\non uncertain steps (about half)"]
+    fig, ax = plt.subplots(figsize=(8, 2.9))
+    bars(ax, rows, [48, 64], [BLUE_LIGHT, BLUE])
+    ax.set_xlim(0, 100)
+    style(ax, "episodes solved (%), MiniWoB++ held-out tasks, 100 episodes")
+    title(fig, "Reasoning on the steps the fast path is unsure of adds 16 points",
+          "The 2B model's confidence finds its own errors (AUROC 0.88); its own reasoning is too weak to fix them yet")
+    fig.subplots_adjust(left=0.33, right=0.97, top=0.74, bottom=0.2)
+    save(fig, "hybrid.png")
+
+
 def main() -> None:
     plt.rcParams["font.family"] = "DejaVu Sans"
     progress()
@@ -255,6 +268,7 @@ def main() -> None:
     if (TESTBENCH / "local-sft-f-nf4-clean.jsonl").exists():
         precision()
     latency()
+    hybrid()
     bugs()
     training_speed()
 

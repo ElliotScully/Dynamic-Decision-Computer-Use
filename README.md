@@ -1,8 +1,9 @@
 # Dynamic Decision Computer Use
 
-**An open 2B vision-language model that tests web apps by using them. It clicks through user
-flows the way a QA tester would, at 0.1 to 0.2 seconds per step on a consumer GPU, so it is fast
-and cheap enough to run on every commit.**
+**An open vision-language model that tests web apps by using them, built as a hybrid of fast
+decisions and slower reasoning. It clicks through user flows the way a QA tester would, takes
+routine steps in a single forward pass (0.1 to 0.2 seconds on a consumer GPU), and is designed to
+stop and reason only on the steps where it is unsure.**
 
 ## The problem
 
@@ -21,12 +22,14 @@ with real injected bugs.
 
 ## What is different about this project
 
-1. **One forward pass per action.** At each step the model reads a screenshot, the page's
-   interactive elements and its recent actions, then picks one of the offered actions (click,
-   type, key press, scroll or DONE). The answer is read from a single token with no generated
-   text, so a step is about 100 times faster than an agent model, runs locally and has no
-   per-call cost. The same readout gives a probability for each action, which flags the steps
-   the model is unsure about.
+1. **A hybrid decision and reasoning architecture.** At each step the model reads a screenshot,
+   the page's interactive elements and its recent actions, then picks one of the offered actions
+   (click, type, key press, scroll or DONE). On the fast path, the answer is read from a single
+   token with no generated text, so a step is about 100 times faster than an agent model, runs
+   locally and has no per-call cost. The same readout gives a calibrated probability for each
+   action, and when that confidence is low, the step goes to a slower reasoning path instead.
+   Most steps in a test flow are routine, so the system pays for reasoning only where it is
+   needed.
 2. **Built for testing, not only for finishing tasks.** The model is trained to say DONE when a
    flow is complete, so a flow that does not complete is a meaningful signal. I built
    **TestBench** for this: 8 real open-source web apps (TodoMVC, a RealWorld blog, a kanban board,
@@ -69,6 +72,22 @@ about 100 times faster per step than Claude Haiku 5.5, but it solves 50% of epis
 Haiku's 84%. My goal is to close that gap while keeping the same latency. Haiku's time includes
 agent overhead. Outputs from cloud models were used only for evaluation, never as training data.
 
+### The hybrid design: fast decisions, reasoning when unsure
+
+![Escalating uncertain steps to reasoning](docs/img/hybrid.png)
+
+The two halves of the hybrid have been tested separately. The router works: the fast path's
+confidence identifies its own mistakes well (AUROC 0.88 on held-out steps), and sending the
+uncertain steps (about half) to a 27B reasoning model raised held-out MiniWoB++ success from 48%
+to 64%. The weak link is the slow path at 2B. The model's own reasoning tends to fail on the same
+steps as its fast decisions, so routing to it gained less than one point, and a looped reasoning
+variant I trained locally made results worse.
+
+I expect reasoning to matter more as the training and evaluation scenarios expand toward longer
+flows, unfamiliar apps and subtle bugs, where a single glance at the screen is not enough. The
+final system will keep the fast path for routine steps and use a reasoning path, trained on the
+factory's verified outcomes and possibly running on a larger model, for the steps that need it.
+
 ## Why compute is now the bottleneck
 
 ### The local GPU forces 4-bit training
@@ -106,9 +125,9 @@ through when my credit ran out.
 | Work | Purpose | Estimated GPU time |
 |---|---|---|
 | Retrain the current recipe in bf16, with 3 seeds per variant | Capture the precision gain and separate real effects from noise | about 25 H100-hours |
-| Reinforcement learning on the app factory (GRPO, with the factory's checks as the reward) | Let the model learn from its own mistakes, as recent computer-use models have done to go beyond imitation | about 150 H100-hours |
+| Reinforcement learning on the app factory (GRPO, with the factory's checks as the reward), for both the fast path and the reasoning path | Let the model learn from its own mistakes, and train reasoning that actually fixes the steps the fast path gets wrong | about 150 H100-hours |
 | Grow the app factory from 252 to about 2,000 apps | Cover more kinds of interfaces; the factory is what doubled success | mostly CPU, about 20 H100-hours to train on it |
-| Train a 4B backbone alongside the 2B one | Measure how much model size closes the gap to Haiku | about 40 H100-hours |
+| Train a 4B backbone alongside the 2B one | Give the reasoning path more capacity, and measure how much model size closes the gap to Haiku | about 40 H100-hours |
 | Train a bug-verdict head on paired clean and bugged screens | Catch bugs that flow checks miss, such as wrong values and layout shifts | about 15 H100-hours |
 | Evaluate every model on TestBench and the held-out apps | Pair each comparison against a control | about 100 L4-hours |
 
