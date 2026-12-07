@@ -233,6 +233,21 @@ def training_speed() -> None:
     save(fig, "training_speed.png")
 
 
+def bugs() -> None:
+    """TestBench's 211 bugged runs: what catches an injected bug (bench/results/oracle.summary.json)."""
+    summary = json.loads(Path("bench/results/oracle.summary.json").read_text())
+    rows = [("Browser telemetry only\n(console errors, failed requests)", summary["telemetry-only baseline"]),
+            ("A driver that completes every flow,\nplus the flow checks", summary["policy: oracle"])]
+    fig, ax = plt.subplots(figsize=(8, 2.9))
+    bars(ax, [label for label, _ in rows], [100 * r["recall"] for _, r in rows], [BLUE_LIGHT, BLUE])
+    ax.set_xlim(0, 100)
+    style(ax, f"bugged runs caught (%), {rows[0][1]['bugged_runs']} runs; no false alarms on {rows[0][1]['clean_runs']} clean runs")
+    title(fig, "Bug finding is only as good as the driver",
+          "TestBench, 102 injected bugs in 8 real apps. Our model completes 67% of clean flows today")
+    fig.subplots_adjust(left=0.33, right=0.97, top=0.74, bottom=0.2)
+    save(fig, "bugs.png")
+
+
 def main() -> None:
     plt.rcParams["font.family"] = "DejaVu Sans"
     progress()
@@ -240,6 +255,7 @@ def main() -> None:
     if (TESTBENCH / "local-sft-f-nf4-clean.jsonl").exists():
         precision()
     latency()
+    bugs()
     training_speed()
 
 
