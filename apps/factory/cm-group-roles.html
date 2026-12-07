@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Group members</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "desktop", "skills": ["click", "type", "select-dropdown", "table", "modal-dialog", "search-filter"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 800px; height: 600px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 810px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 810px; }
+  #area { font-size: 14px; padding: 0; }
+  .page { font-family: system-ui, sans-serif; color: #222; min-height: 100%; box-sizing: border-box; }
+  .page * { box-sizing: border-box; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .sub { font-weight: 400; font-size: 13px; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; color: #fff; font-size: 14px; cursor: pointer; background: #2f6fed; }
+  .btn.ghost { background: #fff !important; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e !important; color: #fff; }
+  .btn.small { padding: 4px 9px; font-size: 12px; }
+  .link { color: #2f6fed; font-size: 13px; cursor: pointer; background: none; border: 0; padding: 4px 6px; }
+  .card { margin: 8px 10px; padding: 10px 12px; background: #fff; border: 1px solid #e1e1de; border-radius: 8px; }
+  .title { display: block; font-size: 15px; font-weight: 600; }
+  .meta { display: block; font-size: 12px; color: #777; margin: 2px 0; }
+  .body { display: block; font-size: 13px; color: #444; line-height: 1.4; margin: 3px 0; }
+  .hint { font-size: 12px; color: #888; margin: 3px 0; }
+  .toast { font-size: 12px; color: #1d6f5f; margin: 6px 10px; }
+  .field { display: block; margin: 8px 10px; font-size: 13px; color: #555; }
+  #area .field input[type=text], #area .field textarea, #area input.txt, #area textarea.txt {
+    display: block; width: 100%; margin-top: 3px; padding: 8px; font-size: 14px; font-family: inherit;
+    border: 1px solid #bbb; border-radius: 6px; background: #fff; color: #222; }
+  #area textarea.txt, #area .field textarea { height: 80px; resize: none; }
+  .check { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; }
+  .tabs { display: flex; border-bottom: 1px solid #ddd; background: #fff; }
+  .tab { padding: 10px 14px; font-size: 14px; color: #666; cursor: pointer; border: 0; background: none; border-bottom: 2px solid transparent; }
+  .tab.on { color: #111; font-weight: 600; border-bottom-color: currentColor; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; background: #e8eefc; color: #234; margin-right: 4px; }
+  .chip { display: inline-block; padding: 2px 8px; margin: 0 4px 4px 0; border-radius: 10px; font-size: 12px; background: #e5e5e0; }
+  .avatar { display: inline-block; width: 30px; height: 30px; line-height: 30px; border-radius: 50%; text-align: center; font-size: 12px; font-weight: 600; color: #fff; flex: none; }
+  .dd { position: relative; display: block; margin: 3px 0; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; color: #222; cursor: pointer; }
+  .dd-list { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; background: #fff; border: 1px solid #aaa; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.2); max-height: 220px; overflow: hidden; }
+  .dd-opt { padding: 8px 10px; font-size: 14px; cursor: pointer; color: #222; }
+  .dd-opt.on { background: #eef2fb; font-weight: 600; }
+  .scrim { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,.35); z-index: 30; }
+  .modal { position: absolute; z-index: 31; background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+  .modal h3 { margin: 0 0 8px; font-size: 16px; }
+  .modal .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  input.switch { appearance: none; -webkit-appearance: none; width: 38px; height: 22px; border-radius: 11px; background: #bbb; position: relative; margin: 0; flex: none; cursor: pointer; }
+  input.switch::after { content: ''; position: absolute; left: 2px; top: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+  input.switch:checked { background: #2f6fed; }
+  input.switch:checked::after { left: 18px; }
+  .main { padding: 14px 20px; }
+  table.t { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.t th { text-align: left; padding: 7px 8px; font-size: 12px; color: #666; border-bottom: 1px solid #ddd; }
+  table.t td { padding: 7px 8px; border-bottom: 1px solid #eee; }
+  .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; justify-content: space-between; }
+  #area input.find { padding: 6px 10px; border: 1px solid #bbb; border-radius: 6px; font-size: 13px; width: 220px; }
+  .rolebtn { padding: 4px 10px; border: 1px solid #bbb; border-radius: 6px; background: #fff; font-size: 12px; cursor: pointer; width: 100px; text-align: left; }
+  .rl { position: absolute; z-index: 20; background: #fff; border: 1px solid #aaa; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.2); width: 110px; }
+</style>
+<script>
+// ---- shared helpers (same in every cm- app) ----
+var wrapEl = function() { return document.getElementById('wrap'); };
+
+// small d3 helper: append <tag class=cls>html</tag> to a selection
+var add = function(parent, tag, cls, html) {
+  var node = parent.append(tag);
+  if (cls) node.attr('class', cls);
+  if (html !== undefined && html !== null) node.html(html);
+  return node;
+};
+
+var setQuery = function(templates) { d3.select('#query').html(core.sample(templates)); };
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click the ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) {
+    return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  }
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+
+// Scroll `box` (default #wrap) first when `step.el` is outside its visible part, else return `step`.
+var reach = function(step, box) {
+  box = box || wrapEl();
+  var b = step.el.getBoundingClientRect(), v = box.getBoundingClientRect();
+  if (b.bottom > v.bottom - 2) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + (step.step_text || 'the control')};
+  if (b.top < v.top + 2) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + (step.step_text || 'the control')};
+  return step;
+};
+var go = function(el, stepText, expect) { return reach({type: 'click', el: el, step_text: stepText, expect: expect}); };
+
+// Custom dropdown (a <select> is not a candidate): button plus a list of option rows.
+// Returns {btn, opts: {value: el}, value, open}.
+var dropdown = function(parent, values, current, onChange) {
+  var dd = {value: current, open: false, opts: {}};
+  var root = add(parent, 'div', 'dd');
+  dd.btn = add(root, 'button', 'dd-btn', current).node();
+  var list = null;
+  var close = function() { if (list) { list.remove(); list = null; } dd.open = false; };
+  dd.btn.onclick = function() {
+    if (dd.open) { close(); return; }
+    dd.open = true;
+    list = add(root, 'div', 'dd-list');
+    values.forEach(function(v) {
+      var o = add(list, 'div', 'dd-opt' + (v === dd.value ? ' on' : ''), v);
+      o.on('click', function() {
+        dd.value = v; dd.btn.textContent = v; close();
+        if (onChange) onChange(v);
+      });
+      dd.opts[v] = o.node();
+    });
+  };
+  return dd;
+};
+// oracle step that makes `dd` hold `value` (null when it does): open it, then click the option
+var dropdownStep = function(dd, value, what) {
+  if (dd.value === value) return null;
+  if (!dd.open) return go(dd.btn, 'open the ' + what + ' menu', 'The ' + what + ' options are listed.');
+  return go(dd.opts[value], 'choose ' + value, what + ' is ' + value + '.');
+};
+
+// Modal over #wrap. Returns the modal box. Remove with closeModal().
+var openModal = function(width, top) {
+  closeModal();
+  add(d3.select('#wrap'), 'div', 'scrim');
+  return add(d3.select('#wrap'), 'div', 'modal').style('width', width + 'px')
+           .style('left', ((wrapEl().clientWidth - width) / 2) + 'px').style('top', (top || 120) + 'px');
+};
+var closeModal = function() { d3.select('#wrap').selectAll('.scrim, .modal').remove(); };
+
+var COLORS = ['#2f6fed', '#0f8a5f', '#8a3ffc', '#c2410c', '#0e7490', '#b4366b', '#556b2f'];
+var initials = function(name) { return name.split(' ').map(function(p) { return p[0]; }).join('').slice(0, 2); };
+var cap = function(s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+// ---- end shared helpers ----
+
+var NAMES = ['Priya Nair', 'Jon Alder', 'Lena Ortiz', 'Sam Okafor', 'Mira Stone', 'Tomas Weber', 'Ines Moreau', 'Dev Patel', 'Hana Mori', 'Carlos Vega'];
+var ROLES = ['Owner', 'Admin', 'Moderator', 'Member'];
+var GROUPS = ['Hiking Club', 'Parents of Year 4', 'Dev Guild', 'Neighbourhood Watch', 'Board Games Night'];
+var state, target, ui, accent;
+
+var genProblem = function() {
+  accent = core.sample(['#2f6fed', '#0f8a5f', '#8a3ffc', '#c2410c']);
+  var names = core.shuffle(NAMES.slice()).slice(0, 8);
+  var ms = names.map(function(n, i) { return {id: i, name: n, role: i === 0 ? 'Owner' : core.sample(['Member', 'Member', 'Moderator'])}; });
+  ms[0].role = 'Owner'; ms.sort(function(a, b) { return a.name < b.name ? -1 : 1; });
+  var cand = ms.filter(function(m) { return m.role !== 'Owner'; });
+  var t = core.sample(cand), newRole = core.sample(['Admin', 'Moderator', 'Member'].filter(function(r) { return r !== t.role; }));
+  ms.forEach(function(m) { m.init = m.role; });
+  var grp = core.sample(GROUPS);
+  target = {m: t, role: newRole, group: grp};
+  state = {ms: ms, filter: '', menu: null, confirm: null, group: grp};
+  render();
+  setQuery([
+    'In ' + grp + ', find "' + t.name + '" in the member search and change their role to ' + newRole + '.',
+    'Search for "' + t.name + '" and make them ' + (newRole === 'Admin' ? 'an ' : 'a ') + newRole + ' of the ' + grp + ' group.',
+    'Set the member role of "' + t.name + '" to ' + newRole + ' (group: ' + grp + ').',
+  ]);
+};
+
+var render = function() {
+  var fv = state.filter;
+  var area = d3.select('#area'); area.html(''); ui = {role: {}, opt: {}};
+  closeModal();
+  var page = add(area, 'div', 'page');
+  var top = add(page, 'div', 'topbar').style('background', accent);
+  add(top, 'span', null, state.group); add(top, 'span', 'sub', state.ms.length + ' members');
+  var tabs = add(page, 'div', 'tabs'); ['Members', 'Requests', 'Settings'].forEach(function(t, i) { add(tabs, 'span', 'tab' + (i === 0 ? ' on' : ''), t); });
+  var main = add(page, 'div', 'main');
+  var bar = add(main, 'div', 'bar');
+  ui.find = bar.append('input').attr('type', 'text').attr('class', 'find').attr('placeholder', 'Find a member').node(); ui.find.value = fv;
+  ui.find.oninput = function() { state.filter = ui.find.value; render(); ui.find.focus(); ui.find.setSelectionRange(ui.find.value.length, ui.find.value.length); };
+  add(bar, 'button', 'btn small', 'Invite people').style('background', accent);
+  var t = add(main, 'table', 't'); var hr = add(add(t, 'thead'), 'tr'); ['Member', 'Joined', 'Role'].forEach(function(h) { add(hr, 'th', null, h); });
+  var tb = add(t, 'tbody');
+  state.ms.filter(function(m) { return m.name.toLowerCase().indexOf(state.filter.toLowerCase()) >= 0; }).forEach(function(m, i) {
+    var tr = add(tb, 'tr'); add(tr, 'td', null, m.name); add(tr, 'td', null, ['Jan 2023', 'Mar 2023', 'Aug 2024', 'May 2025'][m.id % 4]);
+    var td = add(tr, 'td', null);
+    if (m.role === 'Owner') { add(td, 'span', 'meta', 'Owner'); return; }
+    ui.role[m.id] = add(td, 'button', 'rolebtn', m.role + ' ▾').on('click', function() { state.menu = state.menu === m ? null : m; render(); }).node();
+    if (state.menu === m) {
+      var r = ui.role[m.id].getBoundingClientRect(), w = wrapEl().getBoundingClientRect();
+      var l = add(d3.select('#wrap'), 'div', 'rl').style('left', (r.left - w.left) + 'px').style('top', (r.bottom - w.top + wrapEl().scrollTop) + 'px');
+      ui.opt[m.id] = {};
+      ROLES.slice(1).forEach(function(ro) { ui.opt[m.id][ro] = add(l, 'div', 'dd-opt', ro).on('click', function() {
+        state.menu = null;
+        if (ro === 'Admin') { state.confirm = {m: m, role: ro}; render(); return; }
+        apply(m, ro);
+      }).node(); });
+    }
+  });
+  if (state.confirm) {
+    var box = openModal(320, 180); add(box, 'h3', null, 'Make ' + state.confirm.m.name + ' an admin?'); add(box, 'span', 'body', 'Admins can remove members and change group settings.');
+    var act = add(box, 'div', 'actions');
+    ui.cancel = add(act, 'button', 'btn ghost small', 'Cancel').on('click', function() { state.confirm = null; render(); }).node();
+    ui.ok = add(act, 'button', 'btn small', 'Make admin').style('background', accent).on('click', function() { var c = state.confirm; state.confirm = null; apply(c.m, c.role); }).node();
+  }
+};
+var apply = function(m, role) {
+  m.role = role;
+  var roles = state.ms.every(function(x) { return x.role === x.init || x === target.m; });
+  if (target.m.role === target.role && roles) { core.endEpisode(1.0); return; }
+  render();
+};
+
+window.oracle = function() {
+  if (state.confirm) return {type: 'click', el: state.confirm.m === target.m && state.confirm.role === target.role ? ui.ok : ui.cancel, step_text: state.confirm.m === target.m ? 'click Make admin' : 'cancel the dialog'};
+  var t = target.m;
+  for (var i = 0; i < state.ms.length; i++) {
+    var m = state.ms[i];
+    if (m !== t && m.role !== m.init) {
+      if (state.filter) { var s0 = typeInto(ui.find, '', 'search box'); if (s0) return s0; }
+      if (state.menu !== m) return go(ui.role[m.id], 'open the role menu of ' + m.name);
+      return go(ui.opt[m.id][m.init], 'set ' + m.name + ' back to ' + m.init);
+    }
+  }
+  if (t.role === target.role) return {type: 'done'};
+  if (state.filter !== t.name) {
+    if (state.filter && ui.find.value === state.filter) { var s1 = typeInto(ui.find, t.name, 'search box'); if (s1) return s1; }
+    var s = typeInto(ui.find, t.name, 'search box'); if (s) return s;
+  }
+  if (state.menu !== t) return go(ui.role[t.id], 'open the role menu of ' + t.name, 'A list of roles appears.');
+  return go(ui.opt[t.id][target.role], 'choose ' + target.role, t.name + ' becomes ' + target.role + '.');
+};
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

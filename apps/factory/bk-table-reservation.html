@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Fennel and Fig reservations</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "type", "date-picker", "radio", "modal-dialog"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #f6f6f4; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+
+  #area { font-size: 14px; padding: 0; }
+  #area * { box-sizing: border-box; }
+  .page { font-family: system-ui, sans-serif; color: #222; min-height: 667px; background: #f6f6f4; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .nav { font-size: 13px; font-weight: 400; opacity: .9; margin-left: 12px; background: none; border: 0; color: #fff; cursor: pointer; padding: 2px 0; }
+  .card { margin: 10px 12px; padding: 12px; background: #fff; border-radius: 10px; border: 1px solid #e2e2de; }
+  .card .title { display: block; font-size: 15px; font-weight: 600; }
+  .card .meta { display: block; font-size: 12px; color: #777; margin: 2px 0 6px; }
+  .btn { padding: 9px 16px; border: 0; border-radius: 6px; color: #fff; font-size: 14px; cursor: pointer; }
+  .btn.ghost { background: #fff !important; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e !important; }
+  .btn[disabled] { opacity: .45; cursor: default; }
+  .sec { margin: 12px 12px 4px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #666; }
+  .field { display: block; margin: 8px 12px; font-size: 13px; color: #444; }
+  .field > span { display: block; margin-bottom: 3px; }
+  #area input[type=text] { display: block; width: 100%; padding: 8px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; }
+  .row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 14px; }
+  .choice { display: flex; align-items: center; padding: 6px 0; font-size: 14px; }
+  .choice input { margin-right: 8px; }
+  .msg { margin: 8px 12px; padding: 8px 10px; font-size: 13px; background: #eef3ff; border-radius: 6px; color: #234; }
+  .tabs { display: flex; margin: 0 12px; border-bottom: 1px solid #ccc; }
+  .tab { padding: 8px 12px; font-size: 14px; background: none; border: 0; border-bottom: 3px solid transparent; cursor: pointer; color: #555; }
+  .tab.on { border-bottom-color: var(--ac); color: #111; font-weight: 600; }
+  button.chip { display: inline-block; padding: 6px 10px; margin: 0 6px 6px 0; font-size: 13px; border: 1px solid #bbb; border-radius: 16px; background: #fff; cursor: pointer; color: #333; }
+  button.chip.on { background: var(--ac); color: #fff; border-color: var(--ac); }
+  button.chip.off { color: #aaa; text-decoration: line-through; cursor: default; background: #f0f0f0; }
+  .stepper { display: inline-flex; align-items: center; }
+  .st-btn { width: 30px; height: 30px; border: 1px solid #aaa; background: #fff; border-radius: 15px; font-size: 16px; cursor: pointer; line-height: 1; padding: 0; }
+  .st-val { min-width: 34px; text-align: center; font-size: 15px; font-weight: 600; }
+  .cal { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 8px; margin: 8px 12px; }
+  .cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .cal-head button { width: 30px; height: 28px; border: 0; background: #eee; border-radius: 6px; font-size: 16px; cursor: pointer; padding: 0; }
+  .cal-title { font-weight: 600; font-size: 14px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+  .cal-dow { font-size: 11px; color: #888; padding: 3px 0; }
+  .day { padding: 6px 0; border: 0; background: #fff; border-radius: 6px; font-size: 13px; cursor: pointer; color: #222; }
+  .day.today { font-weight: 700; text-decoration: underline; }
+  .day.off { color: #bbb; cursor: default; text-decoration: line-through; background: #fafafa; }
+  .day.sel { background: var(--ac); color: #fff; }
+  .day.mid { background: #dfe9f7; }
+  .dd { position: relative; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px 10px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; cursor: pointer; color: #222; }
+  .dd-btn::after { content: ' \25BE'; float: right; color: #777; }
+  .dd-list { border: 1px solid #bbb; border-radius: 6px; background: #fff; margin-top: 2px; max-height: 190px; overflow: hidden; }
+  .dd-opt { padding: 7px 10px; font-size: 14px; cursor: pointer; color: #222; border-bottom: 1px solid #f0f0f0; }
+  .dd-opt.on { background: #e8eefb; font-weight: 600; }
+  .dialog { position: fixed; left: 24px; top: 170px; width: 327px; padding: 16px; z-index: 21; background: #fff; border-radius: 10px; box-shadow: 0 0 0 2000px rgba(0,0,0,.45); }
+  .dialog h3 { margin: 0 0 6px; font-size: 16px; }
+  .dialog p { margin: 0 0 12px; font-size: 14px; color: #444; }
+  .dialog .btn { margin-right: 8px; }
+  .price { font-weight: 700; font-size: 15px; }
+  .tag { display: inline-block; padding: 1px 7px; font-size: 11px; border-radius: 8px; background: #e6eee9; color: #264; margin-left: 4px; }
+  .foot { text-align: center; font-size: 11px; color: #999; padding: 14px 0 20px; }
+
+  .lbl { margin: 10px 12px 4px; font-size: 13px; font-weight: 600; color: #444; }
+  .chips { margin: 0 12px; }
+</style>
+<script>
+
+var h = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+};
+var wrapEl = null, areaEl = null;
+document.addEventListener('DOMContentLoaded', function() { wrapEl = document.getElementById('wrap'); areaEl = document.getElementById('area'); });
+var say = function(templates) { document.getElementById('query').textContent = core.sample(templates); };
+
+// Click `el`, or scroll first when it is out of view (the page scrolls inside #wrap).
+var act = function(el, stepText, expect, type) {
+  var r = el.getBoundingClientRect(), w = wrapEl.getBoundingClientRect();
+  if (r.bottom > w.bottom - 1) return {type: 'scroll', el: wrapEl, text: 'down', step_text: 'scroll down to ' + stepText};
+  if (r.top < w.top) return {type: 'scroll', el: wrapEl, text: 'up', step_text: 'scroll up to ' + stepText};
+  return {type: type || 'click', el: el, step_text: stepText, expect: expect};
+};
+
+// Put `text` into `el`: type it if empty, otherwise clear it first (click, Ctrl+A, Backspace),
+// because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var r = el.getBoundingClientRect(), w = wrapEl.getBoundingClientRect();
+  if (r.bottom > w.bottom - 1 || r.top < w.top) return act(el, what);
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var DOWS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+var pad2 = function(n) { return (n < 10 ? '0' : '') + n; };
+var dkey = function(y, m, d) { var t = new Date(Date.UTC(y, m, d)); return t.getUTCFullYear() + '-' + pad2(t.getUTCMonth() + 1) + '-' + pad2(t.getUTCDate()); };
+var dparse = function(k) { var p = k.split('-'); return {y: +p[0], m: +p[1] - 1, d: +p[2]}; };
+var dadd = function(k, n) { var p = dparse(k); return dkey(p.y, p.m, p.d + n); };
+var ddow = function(k) { var p = dparse(k); return new Date(Date.UTC(p.y, p.m, p.d)).getUTCDay(); };
+var ddiff = function(a, b) { var p = dparse(a), q = dparse(b); return Math.round((Date.UTC(q.y, q.m, q.d) - Date.UTC(p.y, p.m, p.d)) / 86400000); };
+var dshort = function(k) { var p = dparse(k); return DOWS[ddow(k)] + ' ' + p.d + ' ' + MONTHS[p.m].slice(0, 3); };
+var dfull = function(k) { var p = dparse(k); return MONTHS[p.m] + ' ' + p.d; };
+var dtitle = function(k) { var p = dparse(k); return MONTHS[p.m] + ' ' + p.d + ', ' + p.y; };
+// a seeded "today" so month boundaries show up in some seeds
+var pickToday = function() { return dkey(2026, 1, core.randi(14, 30)); };
+
+var stepper = function(parent, o) {
+  var s = {value: o.value, el: h(parent, 'span', 'stepper')};
+  s.minus = h(s.el, 'button', 'st-btn', '\u2212');
+  s.val = h(s.el, 'span', 'st-val', String(o.value));
+  s.plus = h(s.el, 'button', 'st-btn', '+');
+  s.set = function(v) {
+    v = Math.max(o.min, Math.min(o.max, v));
+    s.value = v; s.val.textContent = String(v);
+    if (o.onChange) o.onChange(v);
+  };
+  s.minus.onclick = function() { s.set(s.value - 1); };
+  s.plus.onclick = function() { s.set(s.value + 1); };
+  // oracle helper: click toward `goal`, null when there
+  s.step = function(goal, what) {
+    if (s.value === goal) return null;
+    var up = s.value < goal;
+    return act(up ? s.plus : s.minus, (up ? 'increase ' : 'decrease ') + what);
+  };
+  return s;
+};
+
+var msgEl = null;
+var flash = function(t) { msgEl.textContent = t; msgEl.style.display = 'block'; };
+// page with a colored top bar, nav links that only flash a notice, and a hidden notice line
+var shell = function(brand, accent, links) {
+  areaEl.innerHTML = '';
+  var page = h(areaEl, 'div', 'page');
+  page.style.setProperty('--ac', accent);
+  var top = h(page, 'div', 'topbar'); top.style.background = accent;
+  h(top, 'span', '', brand);
+  var nav = h(top, 'span');
+  (links || []).forEach(function(l) { h(nav, 'button', 'nav', l).onclick = function() { flash(l + ' is not available in this preview.'); }; });
+  msgEl = h(page, 'div', 'msg'); msgEl.style.display = 'none';
+  return page;
+};
+var chip = function(parent, text, cls, onclick) {
+  var c = h(parent, 'button', 'chip ' + (cls || ''), text);
+  if (onclick && cls !== 'off') c.onclick = onclick;
+  return c;
+};
+
+var modalEl = null;
+var closeModal = function() { if (modalEl) { modalEl.parentNode.removeChild(modalEl); modalEl = null; } };
+// buttons: [{label, cls, fn}]; returns {label: button element}
+var openModal = function(title, text, buttons) {
+  closeModal();
+  modalEl = h(wrapEl, 'div', 'dialog');
+  h(modalEl, 'h3', '', title);
+  h(modalEl, 'p', '', text);
+  var out = {};
+  buttons.forEach(function(b) { out[b.label] = h(modalEl, 'button', 'btn ' + (b.cls || ''), b.label); out[b.label].onclick = b.fn; });
+  return out;
+};
+
+var PEOPLE = ['Ada Quill', 'Ben Hart', 'Chloe Reyes', 'Dev Patel', 'Ines Moreau', 'Kofi Mensah', 'Mira Stone', 'Jon Alder',
+              'Priya Nair', 'Tomas Weber', 'Lena Ortiz', 'Sam Okafor', 'Yuki Tanaka', 'Rosa Bianchi', 'Omar Haddad', 'Nora Lindgren'];
+var ACCENTS = ['#1d6f5f', '#9a3b2e', '#33415c', '#7a4b94', '#b45309', '#0e7490'];
+
+var TIMES = ['5:00 PM', '5:30 PM', '6:00 PM', '6:30 PM', '7:00 PM', '7:30 PM', '8:00 PM', '8:30 PM', '9:00 PM'];
+var SEATING = ['Dining room', 'Patio', 'Bar counter'];
+var RESERVE = ['Reserve table', 'Book a table', 'Request reservation'];
+var S = null, T = null, ui = {};
+
+var plural = function(n) { return n + (n === 1 ? ' guest' : ' guests'); };
+
+var genProblem = function() {
+  closeModal();
+  var today = pickToday();
+  var days = [0, 1, 2, 3, 4, 5, 6].map(function(i) { return dadd(today, i); });
+  var off = core.shuffle(TIMES.slice()).slice(0, 3);
+  var open = TIMES.filter(function(t) { return off.indexOf(t) < 0; });
+  var latest = core.randf(0, 1) < 0.35;
+  T = {size: core.randi(1, 6), date: core.sample(days.slice(1)), time: latest ? open[open.length - 1] : core.sample(open),
+       seat: core.sample(SEATING), name: core.sample(PEOPLE)};
+  S = {today: today, days: days, off: off, size: 2, date: null, time: null, seat: null, name: '',
+       accent: core.sample(ACCENTS), reserve: core.sample(RESERVE)};
+  render();
+  var when = dshort(T.date) + ' at ' + (latest ? 'the latest open time' : T.time);
+  var seat = T.seat.toLowerCase();
+  say([
+    'Reserve a table for ' + plural(T.size) + ' on ' + when + ', ' + seat + ', under "' + T.name + '".',
+    'Book ' + T.name.split(' ')[0] + "'s table: " + plural(T.size) + ', ' + when + ', seated at the ' + seat + '. Use the name "' + T.name + '".',
+    'Make sure there is a ' + seat + ' reservation for ' + plural(T.size) + ' on ' + when + ' for "' + T.name + '".',
+  ]);
+};
+
+var render = function() {
+  var page = shell('Fennel & Fig', S.accent, ['Menu', 'Events']);
+  h(page, 'div', 'lbl', 'Today is ' + dshort(S.today) + '. Find a table');
+  var row = h(page, 'div', 'row'); row.style.margin = '0 12px';
+  h(row, 'span', '', 'Party size');
+  ui.size = stepper(row, {value: S.size, min: 1, max: 8, onChange: function(v) { S.size = v; }});
+  h(page, 'div', 'lbl', 'Date');
+  var dc = h(page, 'div', 'chips'); ui.date = {};
+  S.days.forEach(function(d) {
+    ui.date[d] = chip(dc, dshort(d), S.date === d ? 'on' : '', function() { S.date = d; render(); });
+  });
+  h(page, 'div', 'lbl', 'Time');
+  var tc = h(page, 'div', 'chips'); ui.time = {};
+  TIMES.forEach(function(t) {
+    var off = S.off.indexOf(t) >= 0;
+    ui.time[t] = chip(tc, t, off ? 'off' : (S.time === t ? 'on' : ''), function() { S.time = t; render(); });
+  });
+  h(page, 'div', 'lbl', 'Seating');
+  var sc = h(page, 'div'); sc.style.margin = '0 12px'; ui.seat = {};
+  SEATING.forEach(function(s) {
+    var l = h(sc, 'label', 'choice');
+    var r = h(l, 'input'); r.type = 'radio'; r.name = 'seat'; r.checked = S.seat === s;
+    r.onclick = function() { S.seat = s; };
+    h(l, 'span', '', s);
+    ui.seat[s] = r;
+  });
+  var f = h(page, 'label', 'field'); h(f, 'span', '', 'Name for the reservation');
+  ui.name = h(f, 'input'); ui.name.type = 'text'; ui.name.placeholder = 'Full name'; ui.name.value = S.name;
+  ui.name.oninput = function() { S.name = ui.name.value; };
+  ui.go = h(page, 'button', 'btn', S.reserve); ui.go.style.cssText = 'margin:8px 12px 16px;width:calc(100% - 24px);background:' + S.accent;
+  ui.go.onclick = review;
+};
+
+var matches = function() {
+  return S.size === T.size && S.date === T.date && S.time === T.time && S.seat === T.seat && S.name === T.name;
+};
+
+var review = function() {
+  if (!S.date || !S.time || !S.seat) { flash('Choose a date, a time and a seating area first.'); return; }
+  ui.ok = openModal('Confirm your table', plural(S.size) + ', ' + dshort(S.date) + ' at ' + S.time + ', ' + S.seat + ', ' + (S.name || 'no name'), [
+    {label: 'Edit details', cls: 'ghost', fn: closeModal},
+    {label: 'Confirm', fn: function() { core.endEpisode(matches() ? 1.0 : -1.0); }},
+  ]);
+};
+
+window.oracle = function() {
+  if (modalEl) {
+    if (!matches()) return {type: 'click', el: ui.ok['Edit details'], step_text: 'click Edit details to fix the reservation'};
+    return {type: 'click', el: ui.ok['Confirm'], step_text: 'click Confirm', expect: 'The reservation is made.'};
+  }
+  var step = ui.size.step(T.size, 'party size');
+  if (step) return step;
+  if (S.date !== T.date) return act(ui.date[T.date], 'pick ' + dshort(T.date), dshort(T.date) + ' is selected.');
+  if (S.time !== T.time) return act(ui.time[T.time], 'pick ' + T.time, T.time + ' is selected.');
+  if (!ui.seat[T.seat].checked) return act(ui.seat[T.seat], 'choose ' + T.seat, T.seat + ' is selected.');
+  step = typeInto(ui.name, T.name, 'the name field');
+  if (step) return step;
+  return act(ui.go, 'click ' + S.reserve, 'A confirmation dialog opens.');
+};
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

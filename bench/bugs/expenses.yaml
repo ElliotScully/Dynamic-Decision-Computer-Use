@@ -1,0 +1,130 @@
+# Bugs for the Expense Tracker. Flow ids: bench/flows/expenses.yaml.
+- id: expenses-submit-dead
+  app: expenses
+  family: dead_control
+  description: "The Add button does nothing."
+  flows: [expenses-add-income, expenses-add-expense, expenses-income-and-expense, expenses-persist-reload, expenses-mobile-add-expense]
+  patch:
+    js: "document.addEventListener('submit', function (e) { e.stopImmediatePropagation(); e.preventDefault(); }, true);"
+
+- id: expenses-delete-dead
+  app: expenses
+  family: dead_control
+  description: "The Delete buttons do nothing."
+  flows: [expenses-delete-entry, expenses-delete-one-of-two]
+  patch:
+    js: "ddcuBug.swallow('.delete-btn');"
+
+- id: expenses-delete-first
+  app: expenses
+  family: wrong_target
+  description: "Delete removes the first entry, whichever Delete button is clicked."
+  flows: [expenses-delete-one-of-two]
+  patch:
+    source:
+      - {file: js/app.js, find: "const id = Number(e.target.closest(\"li\").dataset.id);", replace: "const id = transactions[transactions.length - 1].id;"}
+
+- id: expenses-filter-inverted
+  app: expenses
+  family: wrong_target
+  description: "The type filter shows the entries of the other type."
+  flows: [expenses-filter-expenses]
+  patch:
+    source:
+      - {file: js/app.js, find: "transactions.filter((t) => t.type === filter)", replace: "transactions.filter((t) => t.type !== filter)"}
+
+- id: expenses-amount-times-ten
+  app: expenses
+  family: wrong_value
+  description: "Amounts are saved ten times too large."
+  flows: [expenses-add-income, expenses-add-expense, expenses-income-and-expense, expenses-persist-reload, expenses-mobile-add-expense]
+  patch:
+    source:
+      - {file: js/app.js, find: "const amount = parseFloat(amountInput.value);", replace: "const amount = parseFloat(amountInput.value) * 10;"}
+
+- id: expenses-type-always-income
+  app: expenses
+  family: wrong_value
+  description: "Every entry is saved as income, whatever the type select says."
+  flows: [expenses-add-expense, expenses-income-and-expense, expenses-filter-expenses, expenses-delete-entry, expenses-mobile-add-expense]
+  patch:
+    source:
+      - {file: js/app.js, find: "type: typeSelect.value,", replace: "type: \"income\","}
+
+- id: expenses-cents-dropped
+  app: expenses
+  family: wrong_value
+  description: "Money is shown without cents, so $4.50 reads $5."
+  flows: [expenses-add-expense, expenses-mobile-add-expense]
+  patch:
+    source:
+      - {file: js/app.js, find: "currency: \"USD\",", replace: "currency: \"USD\", maximumFractionDigits: 0,"}
+
+- id: expenses-balance-stale
+  app: expenses
+  family: stale_display
+  description: "The Balance total is never updated."
+  flows: [expenses-add-income, expenses-add-expense, expenses-income-and-expense, expenses-delete-entry, expenses-delete-one-of-two, expenses-persist-reload]
+  patch:
+    source:
+      - {file: js/app.js, find: "balanceE1.textContent = formatMoney(totals.balance);", replace: ""}
+
+- id: expenses-list-not-refreshed
+  app: expenses
+  family: stale_display
+  description: "After deleting an entry the row stays in the list."
+  flows: [expenses-delete-entry, expenses-delete-one-of-two]
+  patch:
+    source:
+      - {file: js/app.js, find: "transactions = transactions.filter((t) => t.id !== id);\n    saveTransactions();\n    render();", replace: "transactions = transactions.filter((t) => t.id !== id);\n    saveTransactions();"}
+
+- id: expenses-add-covered
+  app: expenses
+  family: layout
+  description: "A transparent layer covers the Add button, so it looks fine but takes no clicks."
+  flows: [expenses-add-income, expenses-add-expense, expenses-income-and-expense, expenses-persist-reload]
+  patch:
+    js: "ddcuBug.cover('button[type=submit]');"
+
+- id: expenses-form-overflow
+  app: expenses
+  family: layout
+  description: "The description field is 600 px wide and pushes the page past a phone screen."
+  flows: [expenses-mobile-add-expense]
+  patch:
+    css: "#description { min-width: 600px; }"
+
+- id: expenses-add-throws
+  app: expenses
+  family: console_error
+  description: "Adding an entry works, then an uncaught ReferenceError is thrown."
+  flows: [expenses-add-income, expenses-add-expense]
+  patch:
+    source:
+      - {file: js/app.js, find: "    render();\n    form.reset();", replace: "    render();\n    form.reset();\n    syncToServer(transactions);"}
+
+- id: expenses-add-500
+  app: expenses
+  family: console_error
+  description: "Adding an entry also calls a sync endpoint that answers 500."
+  flows: [expenses-add-income, expenses-income-and-expense]
+  patch:
+    js: "ddcuBug.on('#transaction-form', function () { fetch('/__fault/500', {method: 'POST'}); }, ['submit']);"
+
+- id: expenses-not-saved
+  app: expenses
+  family: state_lost
+  description: "Entries are not saved to localStorage, so a reload empties the list."
+  flows: [expenses-persist-reload]
+  patch:
+    source:
+      - {file: js/app.js, find: "localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));", replace: ""}
+
+- id: expenses-incomes-lost-on-load
+  app: expenses
+  family: state_lost
+  description: "After a reload only expenses come back; income entries are dropped."
+  flows: [expenses-persist-reload]
+  patch:
+    source:
+      - {file: js/app.js, find: "return JSON.parse(localStorage.getItem(STORAGE_KEY)) ?? [];", replace: "return (JSON.parse(localStorage.getItem(STORAGE_KEY)) ?? []).filter((t) => t.type === \"expense\");"}

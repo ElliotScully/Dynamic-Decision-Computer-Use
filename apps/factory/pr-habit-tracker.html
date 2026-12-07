@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Habit tracker</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "checkbox", "scroll"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+  * { box-sizing: border-box; }
+  #area { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #222; }
+  #area button { font-family: inherit; font-size: 14px; cursor: pointer; }
+  #area input[type=text] { font-family: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #bbb; border-radius: 6px; }
+  .dd { display: block; margin: 4px 0; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dd-list { border: 1px solid #ccc; border-radius: 6px; background: #fff; margin-top: 2px; }
+  .dd-opt { display: block; width: 100%; text-align: left; padding: 7px 10px; background: #fff; border: 0; border-bottom: 1px solid #eee; }
+  .dp { display: block; margin: 4px 0; }
+  .dp-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dp-pop { border: 1px solid #ccc; border-radius: 8px; background: #fff; margin-top: 2px; padding: 8px; }
+  .dp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .dp-head button { border: 1px solid #ccc; background: #fff; border-radius: 4px; padding: 2px 10px; }
+  .dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .dp-day { padding: 5px 0; text-align: center; background: #fff; border: 0; border-radius: 4px; font-size: 13px; }
+  .dp-day.sel { background: #2f6fed; color: #fff; }
+  .dp-wd { text-align: center; font-size: 11px; color: #888; }
+  .dlg-back { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,.35); z-index: 5; }
+  .dlg { position: absolute; z-index: 6; background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+  .dlg h3 { margin: 0 0 8px; font-size: 16px; }
+  .top { padding: 16px; color: #fff; }
+  .top .h { display: block; font-size: 20px; font-weight: 700; }
+  .top .s { display: block; font-size: 12px; opacity: .85; margin-top: 3px; }
+  .habit { display: flex; align-items: center; gap: 12px; margin: 10px 14px; padding: 12px; border: 1px solid #e3e3e3; border-radius: 10px; }
+  .habit .box { flex: 1; }
+  .habit .n { display: block; font-weight: 600; }
+  .habit .m { display: block; font-size: 12px; color: #888; margin-top: 2px; }
+  .habit input { width: 22px; height: 22px; }
+  .habit.on { background: #eaf6ee; border-color: #b8dfc4; }
+  .week { margin: 6px 16px; font-size: 12px; color: #666; }
+  .btm { display: flex; justify-content: space-around; padding: 14px; border-top: 1px solid #eee; margin-top: 10px; }
+  .btm button { background: transparent; border: 0; color: #556; }
+</style>
+<script>
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// create an element (with class and text) under parent
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+// click `el`, or scroll its container first (default #wrap) when `el` is outside the visible part
+var act = function(el, step, expect, box) {
+  box = box || document.getElementById('wrap');
+  var r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if (r.bottom > b.bottom) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + step};
+  if (r.top < b.top) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + step};
+  return {type: 'click', el: el, step_text: step, expect: expect};
+}
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+// Same as typeInto, but scrolls to the field first when it is out of view
+var typeVisible = function(el, text, what) {
+  var step = typeInto(el, text, what);
+  if (!step) return null;
+  var a = act(el, what);
+  return a.type === 'scroll' ? a : step;
+}
+
+// d3 v3 drag that tells where the pointer was released: onDrop(clientX, clientY)
+var makeDraggable = function(el, onDrop) {
+  d3.select(el).call(d3.behavior.drag().on('dragend', function() {
+    var e = d3.event.sourceEvent;
+    if (e) onDrop(e.clientX, e.clientY);
+  }));
+}
+
+// the element of `els` whose box contains the point, or null
+var hitTest = function(els, x, y) {
+  for (var i = 0; i < els.length; i++) {
+    var r = els[i].getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return els[i];
+  }
+  return null;
+}
+var HABITS = [['Drink 2L of water', 'Health'], ['Read 20 pages', 'Mind'], ['Morning stretch', 'Health'], ['Write in journal', 'Mind'], ['No phone after 10 PM', 'Sleep'],
+  ['Practice guitar', 'Hobby'], ['Walk 8,000 steps', 'Health'], ['Meditate 10 minutes', 'Mind'], ['Learn 10 Spanish words', 'Hobby'], ['Take vitamins', 'Health'], ['Tidy desk', 'Home']];
+var habits = [], ui = {}, accent = '', maxStreak = null;
+
+var genProblem = function() {
+  accent = core.sample(['#33415c', '#1d6f5f', '#7a4b94', '#9a3b2e']);
+  habits = core.shuffle(HABITS.slice()).slice(0, 8 + core.randi(0, 2)).map(function(h) {
+    var d = core.randf() < 0.25;
+    return {name: h[0], cat: h[1], streak: core.randi(1, 40), done: d, was: d};
+  });
+  var open = habits.filter(function(h) { return !h.done; });
+  var mode = core.sample(['names', 'names', 'category']);
+  var picks;
+  if (mode === 'category') {
+    var cats = {};
+    open.forEach(function(h) { cats[h.cat] = (cats[h.cat] || 0) + 1; });
+    var ok = Object.keys(cats).filter(function(c) { return cats[c] >= 2; });
+    if (!ok.length) mode = 'names'; else { var cat = core.sample(ok); picks = open.filter(function(h) { return h.cat === cat; }); picks.cat = cat; }
+  }
+  if (mode === 'names') picks = core.shuffle(open).slice(0, core.randi(3, 5));
+  habits.forEach(function(h) { h.want = h.was || picks.indexOf(h) >= 0; });
+  render(true);
+  var n = picks.map(function(h) { return h.name; });
+  var list = n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1];
+  d3.select('#query').html(mode === 'category'
+    ? core.sample(['Check off every unfinished ' + picks.cat + ' habit for today.', 'Mark all the ' + picks.cat + ' habits you have not done yet as done today.'])
+    : core.sample(['Today I did ' + list + '. Mark them as done.', 'Check in ' + list + ' for today.', 'Make sure ' + list + ' are ticked for today.']));
+}
+
+var check = function() {
+  if (habits.every(function(h) { return h.done === h.want; })) core.endEpisode(1.0);
+}
+
+var render = function(reset) {
+  var w = document.getElementById('wrap'), sc = reset ? 0 : w.scrollTop;
+  var area = document.getElementById('area'); area.innerHTML = '';
+  ui = {};
+  var top = mk(area, 'div', 'top'); top.style.background = accent;
+  mk(top, 'span', 'h', 'Today');
+  mk(top, 'span', 's', habits.filter(function(h) { return h.done; }).length + ' of ' + habits.length + ' habits completed');
+  habits.forEach(function(h) {
+    var row = mk(area, 'div', 'habit' + (h.done ? ' on' : ''));
+    var box = mk(row, 'div', 'box');
+    mk(box, 'span', 'n', h.name);
+    mk(box, 'span', 'm', h.cat + ' - ' + h.streak + ' day streak');
+    var cb = mk(row, 'input'); cb.type = 'checkbox'; cb.checked = h.done;
+    cb.onchange = function() { h.done = cb.checked; render(); check(); };
+    ui[h.name] = cb;
+  });
+  var b = mk(area, 'div', 'btm');
+  ['Today', 'Stats', 'Settings'].forEach(function(n) { mk(b, 'button', '', n).onclick = function() { render(); }; });
+  w.scrollTop = sc;
+}
+
+window.oracle = function() {
+  var wrong = habits.filter(function(h) { return h.done !== h.want; });
+  // undo wrong check-ins first, then the missing ones
+  wrong.sort(function(a, b) { return (a.done ? 0 : 1) - (b.done ? 0 : 1); });
+  var h = wrong[0];
+  return act(ui[h.name], (h.want ? 'check ' : 'uncheck ') + h.name, h.name + (h.want ? ' is checked.' : ' is unchecked.'));
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

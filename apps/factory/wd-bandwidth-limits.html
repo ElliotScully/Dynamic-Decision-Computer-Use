@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Traffic control</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "keyboard-shortcut", "scroll", "select-dropdown"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  /* app size: 375x667 task area, query kept outside the screenshot */
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+
+  #area { font-size: 14px; padding: 0; }
+  #area, #area button, #area input, #area select { font-family: system-ui, sans-serif; }
+  .page { color: #1f2328; min-height: 667px; background: #f6f7f9; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .sub { font-weight: 400; font-size: 12px; opacity: .85; }
+  .card { margin: 10px 12px; padding: 12px; background: #fff; border: 1px solid #dde1e6; border-radius: 8px; }
+  .card h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #5b6570; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; font-size: 14px; color: #fff; cursor: pointer; background: #2f6fed; }
+  .btn.ghost { background: #fff; color: #333; border: 1px solid #b9c0c8; }
+  .btn.danger { background: #b3261e; }
+  .btn.small { padding: 4px 9px; font-size: 12px; }
+  .hint { font-size: 12px; color: #77808a; margin: 3px 0; }
+  .toast { font-size: 12px; color: #1a7f4b; margin: 6px 12px; }
+  .field { display: block; margin: 8px 0; font-size: 13px; color: #44505c; }
+  .field input[type=text], .field input[type=password], .field input[type=number] { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #eef0f2; font-size: 14px; }
+  .row:last-child { border-bottom: 0; }
+  .tabs { display: flex; gap: 2px; padding: 0 10px; background: #fff; border-bottom: 1px solid #dde1e6; overflow: hidden; }
+  .tab { padding: 10px 10px; font-size: 13px; color: #5b6570; cursor: pointer; border: 0; background: none; border-bottom: 2px solid transparent; }
+  .tab.on { color: #1f2328; font-weight: 600; }
+  .dialog { position: fixed; left: 24px; top: 190px; width: 327px; padding: 16px; z-index: 20; background: #fff; border: 1px solid #7d8791; border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+  .dialog p { margin: 0 0 12px; font-size: 14px; }
+  .dialog .btn { margin-right: 8px; }
+  .switch { min-width: 44px; padding: 3px 8px; border-radius: 12px; border: 1px solid #b9c0c8; background: #e6e9ec; color: #555; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .switch.on { background: #1a7f4b; color: #fff; border-color: #1a7f4b; }
+  .combo { position: relative; }
+  .combo input { display: block; width: 100%; box-sizing: border-box; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+  .combo .list { border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; margin-top: 2px; max-height: 150px; overflow: hidden; }
+  .combo .opt { padding: 7px 9px; font-size: 13px; cursor: pointer; border-bottom: 1px solid #f0f1f3; }
+  .combo .opt:last-child { border-bottom: 0; }
+  .combo .opt.hi { background: #e3edff; }
+  .stepper { display: inline-flex; align-items: center; gap: 8px; }
+  .stepper .val { min-width: 34px; text-align: center; font-weight: 600; }
+  .stepper .btn { padding: 4px 11px; }
+  .chip { display: inline-block; margin: 0 4px 4px 0; padding: 3px 9px; border-radius: 11px; font-size: 12px; background: #e3edff; color: #1d4aa8; cursor: pointer; border: 0; }
+  .chip.on { background: #2f6fed; color: #fff; }
+  .star { background: none; border: 0; font-size: 26px; color: #c7ccd1; cursor: pointer; padding: 0 2px; }
+  .star.on { color: #e5a400; }
+  .tnode { padding: 5px 0; font-size: 14px; display: flex; align-items: center; }
+  .tnode .tog { width: 22px; text-align: center; color: #5b6570; cursor: pointer; font-size: 12px; }
+  .tnode .nm { cursor: pointer; padding: 2px 6px; border-radius: 4px; }
+  .tnode .nm.sel { background: #2f6fed; color: #fff; }
+  .acc-h { display: block; width: 100%; text-align: left; padding: 11px 12px; font-size: 14px; font-weight: 600; background: #fff; border: 1px solid #dde1e6; border-radius: 6px; margin-top: 6px; cursor: pointer; color: #1f2328; }
+  .acc-b { padding: 10px 12px; border: 1px solid #dde1e6; border-top: 0; background: #fff; border-radius: 0 0 6px 6px; }
+  table.tbl { border-collapse: collapse; width: 100%; font-size: 13px; background: #fff; }
+  .tbl th { text-align: left; padding: 7px 8px; background: #eef0f3; color: #5b6570; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .tbl td { padding: 7px 8px; border-bottom: 1px solid #eef0f2; }
+  .side { float: left; width: 170px; min-height: 667px; background: #20262d; box-sizing: border-box; padding-top: 6px; }
+  .side .nav { display: block; padding: 10px 14px; color: #c5ccd3; font-size: 14px; cursor: pointer; }
+  .side .nav.on { background: #2f3740; color: #fff; font-weight: 600; }
+  .main { margin-left: 170px; }
+
+
+  .rng { width: 100%; margin: 6px 0 2px; }
+  .lvl { display: flex; justify-content: space-between; font-size: 12px; color: #77808a; }
+  .big { font-size: 22px; font-weight: 700; margin: 4px 0; }
+
+</style>
+<script>
+
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+};
+var wrapEl = function() { return document.getElementById('wrap'); };
+var say = function(templates) { document.getElementById('query').textContent = core.sample(templates); };
+var cap = function(s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+
+// A scroll step when `el` is not fully inside the visible task area; otherwise null.
+var reveal = function(el) {
+  var w = wrapEl().getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > w.bottom - 2) return {type: 'scroll', el: wrapEl(), text: 'down', step_text: 'scroll down'};
+  if (r.top < w.top + 2) return {type: 'scroll', el: wrapEl(), text: 'up', step_text: 'scroll up'};
+  return null;
+};
+// Click `el`, scrolling to it first when it is off screen.
+var clickStep = function(el, stepText, expect) {
+  return reveal(el) || {type: 'click', el: el, step_text: stepText, expect: expect};
+};
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var r = reveal(el);
+  if (r) return r;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+
+// A confirm dialog inside #area. buttons: [[label, className, handler]]. Returns {box, btns}.
+var openDialog = function(message, buttons) {
+  closeDialog();
+  var box = mk(document.getElementById('area'), 'div', 'dialog');
+  mk(box, 'p', '', message);
+  var btns = {};
+  buttons.forEach(function(b) {
+    var x = mk(box, 'button', 'btn ' + b[1], b[0]);
+    x.onclick = b[2];
+    btns[b[0]] = x;
+  });
+  dialogBtns = btns;
+  return btns;
+};
+var dialogBtns = null;
+var closeDialog = function() {
+  var d = document.querySelector('#area .dialog');
+  if (d) d.parentNode.removeChild(d);
+  dialogBtns = null;
+};
+
+
+var DEVICES = ['Living room TV', 'Work laptop', 'Game console', 'Guest phone', 'Security camera', 'Smart speaker'];
+var LEVELS = ['Off', '1 Mbps', '2 Mbps', '5 Mbps', '10 Mbps', '25 Mbps', '50 Mbps'];
+var sliders = [], goals = [], applyBtn = null, note = null;
+
+var genProblem = function() {
+  var area = document.getElementById('area'); area.innerHTML = ''; wrapEl().scrollTop = 0; sliders = []; goals = [];
+  var accent = core.sample(['#0f8a5f', '#2f6fed', '#7c3aed', '#b45309']);
+  var page = mk(area, 'div', 'page');
+  var bar = mk(page, 'div', 'topbar'); bar.style.background = accent;
+  mk(bar, 'span', '', core.sample(['Traffic control', 'Bandwidth limits', 'QoS']));
+  var card = mk(page, 'div', 'card');
+  mk(card, 'h3', '', 'Per-device speed limit');
+  var devs = core.shuffle(DEVICES.slice()).slice(0, 4);
+  var picks = core.shuffle([0, 1, 2, 3]).slice(0, core.randi(1, 3));
+  devs.forEach(function(d, i) {
+    var wrap = mk(card, 'div', ''); wrap.style.marginBottom = '12px';
+    mk(wrap, 'div', '', d);
+    var r = mk(wrap, 'input', 'rng'); r.type = 'range'; r.min = 0; r.max = 6; r.step = 1; r.value = core.randi(0, 7);
+    var read = mk(wrap, 'div', 'hint', LEVELS[r.value]);
+    r.oninput = function() { read.textContent = LEVELS[r.value]; };
+    var s = {name: d, input: r, read: read};
+    sliders.push(s);
+    if (picks.indexOf(i) >= 0) {
+      var t = core.randi(0, 7);
+      while (t === +r.value) t = core.randi(0, 7);
+      goals.push({s: s, level: t});
+    }
+  });
+  applyBtn = mk(page, 'button', 'btn', core.sample(['Apply limits', 'Save', 'Apply']));
+  applyBtn.style.margin = '6px 12px 30px';
+  note = mk(page, 'p', 'toast', '');
+  applyBtn.onclick = function() {
+    var ok = goals.every(function(g) { return +g.s.input.value === g.level; });
+    if (ok) core.endEpisode(1.0); else note.textContent = 'Limits applied.';
+  };
+  var parts = goals.map(function(g) { return 'cap ' + g.s.name + ' at ' + LEVELS[g.level]; });
+  say([
+    cap(parts.join(' and ')) + ', then press ' + applyBtn.textContent + '.',
+    'Set the speed limit of ' + goals.map(function(g) { return g.s.name + ' to ' + LEVELS[g.level]; }).join(' and ') + ', then ' + applyBtn.textContent + '.',
+  ]);
+}
+
+window.oracle = function() {
+  for (var i = 0; i < goals.length; i++) {
+    var g = goals[i], cur = +g.s.input.value;
+    if (cur === g.level) continue;
+    var r = reveal(g.s.input); if (r) return r;
+    if (document.activeElement !== g.s.input) return {type: 'click', el: g.s.input, step_text: 'click the ' + g.s.name + ' slider'};
+    return {type: 'press_key', text: cur < g.level ? 'ArrowRight' : 'ArrowLeft', step_text: 'move the ' + g.s.name + ' slider to ' + LEVELS[g.level],
+            expect: 'The limit reads ' + LEVELS[g.level] + '.'};
+  }
+  return clickStep(applyBtn, 'click ' + applyBtn.textContent);
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

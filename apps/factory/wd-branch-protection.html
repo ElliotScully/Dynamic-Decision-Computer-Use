@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Branch rules</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "type", "checkbox", "modal-dialog", "scroll"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  /* app size: 375x667 task area, query kept outside the screenshot */
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+  #area, #area button, #area input, #area select { font-family: system-ui, sans-serif; }
+  .page { color: #1f2328; min-height: 667px; background: #f6f7f9; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .sub { font-weight: 400; font-size: 12px; opacity: .85; }
+  .card { margin: 10px 12px; padding: 12px; background: #fff; border: 1px solid #dde1e6; border-radius: 8px; }
+  .card h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #5b6570; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; font-size: 14px; color: #fff; cursor: pointer; background: #2f6fed; }
+  .btn.ghost { background: #fff; color: #333; border: 1px solid #b9c0c8; }
+  .btn.danger { background: #b3261e; }
+  .btn.small { padding: 4px 9px; font-size: 12px; }
+  .hint { font-size: 12px; color: #77808a; margin: 3px 0; }
+  .toast { font-size: 12px; color: #1a7f4b; margin: 6px 12px; }
+  .field { display: block; margin: 8px 0; font-size: 13px; color: #44505c; }
+  .field input[type=text], .field input[type=password], .field input[type=number] { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #eef0f2; font-size: 14px; }
+  .row:last-child { border-bottom: 0; }
+  .tabs { display: flex; gap: 2px; padding: 0 10px; background: #fff; border-bottom: 1px solid #dde1e6; overflow: hidden; }
+  .tab { padding: 10px 10px; font-size: 13px; color: #5b6570; cursor: pointer; border: 0; background: none; border-bottom: 2px solid transparent; }
+  .tab.on { color: #1f2328; font-weight: 600; }
+  .dialog { position: fixed; left: 24px; top: 190px; width: 327px; padding: 16px; z-index: 20; background: #fff; border: 1px solid #7d8791; border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+  .dialog p { margin: 0 0 12px; font-size: 14px; }
+  .dialog .btn { margin-right: 8px; }
+  .switch { min-width: 44px; padding: 3px 8px; border-radius: 12px; border: 1px solid #b9c0c8; background: #e6e9ec; color: #555; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .switch.on { background: #1a7f4b; color: #fff; border-color: #1a7f4b; }
+  .combo { position: relative; }
+  .combo input { display: block; width: 100%; box-sizing: border-box; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+  .combo .list { border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; margin-top: 2px; max-height: 150px; overflow: hidden; }
+  .combo .opt { padding: 7px 9px; font-size: 13px; cursor: pointer; border-bottom: 1px solid #f0f1f3; }
+  .combo .opt:last-child { border-bottom: 0; }
+  .combo .opt.hi { background: #e3edff; }
+  .stepper { display: inline-flex; align-items: center; gap: 8px; }
+  .stepper .val { min-width: 34px; text-align: center; font-weight: 600; }
+  .stepper .btn { padding: 4px 11px; }
+  .chip { display: inline-block; margin: 0 4px 4px 0; padding: 3px 9px; border-radius: 11px; font-size: 12px; background: #e3edff; color: #1d4aa8; cursor: pointer; border: 0; }
+  .chip.on { background: #2f6fed; color: #fff; }
+  .star { background: none; border: 0; font-size: 26px; color: #c7ccd1; cursor: pointer; padding: 0 2px; }
+  .star.on { color: #e5a400; }
+  .tnode { padding: 5px 0; font-size: 14px; display: flex; align-items: center; }
+  .tnode .tog { width: 22px; text-align: center; color: #5b6570; cursor: pointer; font-size: 12px; }
+  .tnode .nm { cursor: pointer; padding: 2px 6px; border-radius: 4px; }
+  .tnode .nm.sel { background: #2f6fed; color: #fff; }
+  .acc-h { display: block; width: 100%; text-align: left; padding: 11px 12px; font-size: 14px; font-weight: 600; background: #fff; border: 1px solid #dde1e6; border-radius: 6px; margin-top: 6px; cursor: pointer; color: #1f2328; }
+  .acc-b { padding: 10px 12px; border: 1px solid #dde1e6; border-top: 0; background: #fff; border-radius: 0 0 6px 6px; }
+  table.tbl { border-collapse: collapse; width: 100%; font-size: 13px; background: #fff; }
+  .tbl th { text-align: left; padding: 7px 8px; background: #eef0f3; color: #5b6570; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .tbl td { padding: 7px 8px; border-bottom: 1px solid #eef0f2; }
+  .side { float: left; width: 170px; min-height: 667px; background: #20262d; box-sizing: border-box; padding-top: 6px; }
+  .side .nav { display: block; padding: 10px 14px; color: #c5ccd3; font-size: 14px; cursor: pointer; }
+  .side .nav.on { background: #2f3740; color: #fff; font-weight: 600; }
+  .main { margin-left: 170px; }
+
+
+  .ddbtn { display: block; width: 100%; box-sizing: border-box; text-align: left; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; color: #1f2328; cursor: pointer; }
+
+
+  .chk { display: block; padding: 8px 0; font-size: 14px; border-bottom: 1px solid #eef0f2; }
+  .chk input { margin-right: 9px; }
+
+</style>
+<script>
+
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+};
+var wrapEl = function() { return document.getElementById('wrap'); };
+var say = function(templates) { document.getElementById('query').textContent = core.sample(templates); };
+var cap = function(s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+
+// A scroll step when `el` is not fully inside the visible task area; otherwise null.
+var reveal = function(el) {
+  var w = wrapEl().getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > w.bottom - 2) return {type: 'scroll', el: wrapEl(), text: 'down', step_text: 'scroll down'};
+  if (r.top < w.top + 2) return {type: 'scroll', el: wrapEl(), text: 'up', step_text: 'scroll up'};
+  return null;
+};
+// Click `el`, scrolling to it first when it is off screen.
+var clickStep = function(el, stepText, expect) {
+  return reveal(el) || {type: 'click', el: el, step_text: stepText, expect: expect};
+};
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var r = reveal(el);
+  if (r) return r;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+
+// A confirm dialog inside #area. buttons: [[label, className, handler]]. Returns {box, btns}.
+var openDialog = function(message, buttons) {
+  closeDialog();
+  var box = mk(document.getElementById('area'), 'div', 'dialog');
+  mk(box, 'p', '', message);
+  var btns = {};
+  buttons.forEach(function(b) {
+    var x = mk(box, 'button', 'btn ' + b[1], b[0]);
+    x.onclick = b[2];
+    btns[b[0]] = x;
+  });
+  dialogBtns = btns;
+  return btns;
+};
+var dialogBtns = null;
+var closeDialog = function() {
+  var d = document.querySelector('#area .dialog');
+  if (d) d.parentNode.removeChild(d);
+  dialogBtns = null;
+};
+
+
+
+var ACCENTS = ['#2f6fed', '#0f8a5f', '#8a3ffc', '#c2410c', '#0e7490', '#b4235a'];
+// Fresh page with a coloured top bar inside #area. Returns the page element.
+var startPage = function(title, sub, accent) {
+  var area = document.getElementById('area');
+  area.innerHTML = ''; wrapEl().scrollTop = 0; dialogBtns = null;
+  var page = mk(area, 'div', 'page');
+  var bar = mk(page, 'div', 'topbar'); bar.style.background = accent;
+  mk(bar, 'span', '', title);
+  if (sub) mk(bar, 'span', 'sub', sub);
+  return page;
+};
+// Oracle step that empties a text field; null once it is empty.
+var clearField = function(el, what) {
+  if (el.value === '') return null;
+  var r = reveal(el); if (r) return r;
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the text in ' + what};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the text in ' + what};
+};
+
+// Combobox: a text field with a filtered option list. combo.picked is the chosen label.
+var makeCombo = function(parent, options, placeholder, onPick) {
+  var c = {options: options, picked: null, input: null, list: null, open: false, hi: -1, shown: [], root: mk(parent, 'div', 'combo')};
+  c.input = mk(c.root, 'input');
+  c.input.type = 'text';
+  c.input.placeholder = placeholder;
+  var render = function() {
+    if (c.list) { c.root.removeChild(c.list); c.list = null; }
+    if (!c.open) return;
+    var q = c.input.value.toLowerCase();
+    c.shown = options.filter(function(o) { return o.toLowerCase().indexOf(q) >= 0; });
+    c.list = mk(c.root, 'div', 'list');
+    c.shown.forEach(function(o, i) {
+      var d = mk(c.list, 'div', 'opt' + (i === c.hi ? ' hi' : ''), o);
+      d.onclick = function() { c.pick(o); };
+    });
+    if (!c.shown.length) mk(c.list, 'div', 'opt', 'No matches');
+  };
+  c.pick = function(o) {
+    c.picked = o; c.input.value = o; c.open = false; c.hi = -1; render();
+    if (onPick) onPick(o);
+  };
+  c.render = render;
+  c.input.addEventListener('focus', function() { c.open = true; render(); });
+  c.input.addEventListener('click', function() { if (!c.open) { c.open = true; render(); } });
+  c.input.addEventListener('input', function() { c.picked = null; c.open = true; c.hi = -1; render(); if (onPick) onPick(null); });
+  c.input.addEventListener('keydown', function(e) {
+    if (!c.open) return;
+    if (e.key === 'ArrowDown') { c.hi = Math.min(c.hi + 1, c.shown.length - 1); render(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { c.hi = Math.max(c.hi - 1, 0); render(); e.preventDefault(); }
+    else if (e.key === 'Enter' && c.hi >= 0) { c.pick(c.shown[c.hi]); e.preventDefault(); }
+    else if (e.key === 'Escape') { c.open = false; render(); }
+  });
+  return c;
+};
+// Oracle step for a combobox that must end up holding `target` (null when it already does).
+var comboStep = function(c, target, what) {
+  if (c.picked === target) return null;
+  if (c.input.value === target) {
+    if (!c.open || !c.list) return clickStep(c.input, 'click ' + what + ' to show its options');
+    var opt = Array.prototype.filter.call(c.list.children, function(d) { return d.textContent === target; })[0];
+    if (opt) return clickStep(opt, 'pick ' + target, what + ' is set to ' + target + '.');
+  }
+  return typeInto(c.input, target, what);
+};
+
+var makeStepper = function(parent, min, max, value, step, unit) {
+  var s = {value: value, min: min, max: max, root: mk(parent, 'span', 'stepper')};
+  s.dec = mk(s.root, 'button', 'btn ghost', '−');
+  s.val = mk(s.root, 'span', 'val', '');
+  s.inc = mk(s.root, 'button', 'btn ghost', '+');
+  var draw = function() { s.val.textContent = s.value + (unit || ''); };
+  s.dec.onclick = function() { s.value = Math.max(s.min, s.value - step); draw(); };
+  s.inc.onclick = function() { s.value = Math.min(s.max, s.value + step); draw(); };
+  draw();
+  return s;
+};
+var stepperStep = function(s, target, what) {
+  if (s.value === target) return null;
+  var up = s.value < target;
+  return clickStep(up ? s.inc : s.dec, (up ? 'increase ' : 'decrease ') + what);
+};
+
+
+var PATTERNS = ['main', 'develop', 'release/*', 'hotfix/*', 'staging'];
+var RULES = ['Require a pull request before merging', 'Require status checks to pass', 'Dismiss stale approvals', 'Block force pushes', 'Require signed commits', 'Require linear history'];
+var cfg = {}, goal = {}, ui = {}, accent = '', saveBtn = null, note = null, pending = false;
+
+var genProblem = function() {
+  accent = core.sample(ACCENTS); pending = false;
+  cfg = {pattern: '', rules: RULES.map(function() { return core.randf(0, 1) < 0.4; }), reviewers: core.randi(1, 4)};
+  var flips = core.shuffle(RULES.map(function(r, i) { return i; })).slice(0, 2);
+  goal = {pattern: core.sample(PATTERNS), rules: cfg.rules.slice(), reviewers: cfg.reviewers + (cfg.reviewers > 2 ? -1 : 1)};
+  flips.forEach(function(i) { goal.rules[i] = !goal.rules[i]; });
+  draw();
+  var p = flips.map(function(i) { return (goal.rules[i] ? 'enable "' : 'disable "') + RULES[i] + '"'; }).map(function(s) { return s.replace(/"/g, ''); });
+  say([
+    'Protect the branch pattern "' + goal.pattern + '": ' + p.join(' and ') + ', and require ' + goal.reviewers + ' approving reviews. Save and confirm.',
+    'Edit the rule for "' + goal.pattern + '" so that you ' + p.join(' and ') + ' and ' + goal.reviewers + ' reviewers are required. Then save.',
+  ]);
+}
+
+var done = function() { return cfg.pattern === goal.pattern && cfg.reviewers === goal.reviewers && cfg.rules.every(function(v, i) { return v === goal.rules[i]; }); };
+
+var draw = function() {
+  closeDialog();
+  var page = startPage('Branches', 'acme/storefront', accent); ui = {};
+  var c = mk(page, 'div', 'card'); mk(c, 'h3', '', 'Branch name pattern');
+  ui.pattern = makeCombo(c, PATTERNS, 'Branch or pattern', function(o) { cfg.pattern = o || ''; });
+  if (cfg.pattern) { ui.pattern.picked = cfg.pattern; ui.pattern.input.value = cfg.pattern; }
+  var c2 = mk(page, 'div', 'card'); mk(c2, 'h3', '', 'Protect matching branches'); ui.rules = [];
+  RULES.forEach(function(r, i) {
+    var l = mk(c2, 'label', 'chk'); var cb = mk(l, 'input'); cb.type = 'checkbox'; cb.checked = cfg.rules[i]; mk(l, 'span', '', r);
+    cb.onclick = function() { cfg.rules[i] = cb.checked; };
+    ui.rules.push(cb);
+  });
+  var rr = mk(c2, 'div', 'row'); mk(rr, 'span', '', 'Required approvals'); ui.rev = makeStepper(rr, 0, 6, cfg.reviewers, 1, '');
+  var sync = function() { cfg.reviewers = ui.rev.value; }; ui.rev.dec.addEventListener('click', sync); ui.rev.inc.addEventListener('click', sync);
+  saveBtn = mk(page, 'button', 'btn', 'Save rule'); saveBtn.style.margin = '4px 12px 24px';
+  note = mk(page, 'p', 'toast', '');
+  saveBtn.onclick = function() {
+    pending = true;
+    openDialog('Apply this rule to ' + (cfg.pattern || 'no branch') + '?', [['Cancel', 'ghost', function() { pending = false; closeDialog(); }], ['Apply', '', function() {
+      pending = false; closeDialog();
+      if (done()) core.endEpisode(1.0); else note.textContent = 'Rule applied.';
+    }]]);
+  };
+};
+
+window.oracle = function() {
+  if (pending && dialogBtns) return done() ? {type: 'click', el: dialogBtns['Apply'], step_text: 'click Apply', expect: 'The rule is applied.'} : {type: 'click', el: dialogBtns['Cancel'], step_text: 'cancel and fix the rule first'};
+  var s = comboStep(ui.pattern, goal.pattern, 'the branch pattern'); if (s) return s;
+  for (var i = 0; i < RULES.length; i++) if (cfg.rules[i] !== goal.rules[i]) return clickStep(ui.rules[i], (goal.rules[i] ? 'check ' : 'uncheck ') + RULES[i], RULES[i] + (goal.rules[i] ? ' is checked.' : ' is unchecked.'));
+  if (cfg.reviewers !== goal.reviewers) return stepperStep(ui.rev, goal.reviewers, 'required approvals');
+  return clickStep(saveBtn, 'click Save rule', 'A confirmation dialog opens.');
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

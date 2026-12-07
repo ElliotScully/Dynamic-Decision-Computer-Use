@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>PriceScout comparison</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "desktop", "skills": ["click", "tabs", "table", "modal-dialog", "search-filter"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 800px; height: 600px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 810px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 810px; }
+  #area { font-size: 14px; padding: 0; }
+
+  .page { font-family: system-ui, sans-serif; color: #222; min-height: 100%; }
+  .page button, .page input, .page select { font-family: inherit; }
+  .top { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: var(--ac); color: #fff; font-weight: 600; }
+  .top .r { font-weight: 400; font-size: 13px; }
+  .nav { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 14px; background: #fff; border-bottom: 1px solid #e3e3e0; font-size: 13px; }
+  .nav .link { padding: 2px 0; }
+  .link { background: none; border: 0; color: #444; font-size: 13px; cursor: pointer; padding: 0; }
+  .link.on { color: var(--ac); font-weight: 600; }
+  .link.u { text-decoration: underline; color: var(--ac); }
+  h2 { margin: 14px 14px 4px; font-size: 17px; }
+  h3 { margin: 10px 14px 4px; font-size: 14px; }
+  .card { margin: 8px 12px; padding: 11px; background: #fff; border-radius: 10px; border: 1px solid #e0e0dc; }
+  .gray { background: #f6f6f4; }
+  .t { display: block; font-size: 15px; font-weight: 600; }
+  .m { display: block; font-size: 12px; color: #777; margin: 2px 0 6px; }
+  .p { font-weight: 600; font-size: 15px; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; background: var(--ac); color: #fff; font-size: 14px; cursor: pointer; }
+  .btn.ghost { background: #fff; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e; }
+  .btn.sm { padding: 5px 10px; font-size: 13px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .bar { margin: 12px 12px; }
+  .pad { padding: 0 14px; }
+  .field { display: block; margin: 10px 12px; font-size: 13px; }
+  .field > span { display: block; margin-bottom: 3px; color: #555; }
+  #area input[type=text], #area input[type=number], #area select { display: block; width: 100%; box-sizing: border-box; padding: 8px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; }
+  .choice { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; }
+  .chip { display: inline-block; margin: 0 6px 6px 0; padding: 6px 12px; border: 1px solid #bbb; border-radius: 16px; background: #fff; font-size: 13px; cursor: pointer; }
+  .chip.on { background: var(--ac); border-color: var(--ac); color: #fff; }
+  .tabs { display: flex; border-bottom: 1px solid #ddd; background: #fff; }
+  .tab { flex: 1; padding: 10px 4px; border: 0; background: none; font-size: 14px; color: #555; border-bottom: 3px solid transparent; cursor: pointer; }
+  .tab.on { color: var(--ac); border-bottom-color: var(--ac); font-weight: 600; }
+  .badge { display: inline-block; padding: 1px 7px; border-radius: 9px; font-size: 11px; background: #eef1ee; color: #355; }
+  .badge.sale { background: #fde7e4; color: #b3261e; }
+  .toast { margin: 8px 12px; padding: 8px 10px; background: #eef6ee; border: 1px solid #b9d9b9; border-radius: 6px; font-size: 13px; }
+  .toast.bad { background: #fdeceb; border-color: #e6b3b0; }
+  .dialog { position: fixed; left: 24px; top: 170px; width: 300px; padding: 16px; z-index: 20; background: #fff; border: 1px solid #888; border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.35); font-family: system-ui, sans-serif; }
+  .dialog h3 { margin: 0 0 8px; font-size: 16px; }
+  .dialog p { margin: 0 0 12px; font-size: 14px; }
+  .dialog .row { margin-top: 10px; justify-content: flex-end; }
+  .dd { position: relative; margin: 10px 12px; }
+  .dd .cur { display: block; width: 100%; box-sizing: border-box; text-align: left; padding: 8px; font-size: 14px; background: #fff; border: 1px solid #bbb; border-radius: 6px; cursor: pointer; }
+  .dd .list { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; background: #fff; border: 1px solid #999; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.2); }
+  .dd .opt { display: block; width: 100%; box-sizing: border-box; text-align: left; padding: 8px; border: 0; background: #fff; font-size: 14px; cursor: pointer; }
+  .dd .opt.on { background: #eef1ee; font-weight: 600; }
+  .cal { margin: 8px 12px; }
+  .cal .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-weight: 600; font-size: 14px; }
+  .cal .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .cal .dn { text-align: center; font-size: 11px; color: #888; }
+  .cal .day { padding: 7px 0; border: 1px solid #ddd; border-radius: 5px; background: #fff; font-size: 13px; cursor: pointer; }
+  .cal .day.on { background: var(--ac); color: #fff; border-color: var(--ac); }
+  .cal .day.off { color: #bbb; background: #f4f4f4; cursor: default; }
+  table.t2 { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.t2 th { text-align: left; padding: 7px 8px; background: #f1f1ee; border-bottom: 1px solid #ddd; font-weight: 600; }
+  table.t2 td { padding: 7px 8px; border-bottom: 1px solid #eee; }
+
+
+</style>
+<script>
+
+// the script runs in <head>, so look the page area up on use
+Object.defineProperty(window, 'wrapEl', {get: function() { return document.getElementById('wrap'); }});
+var $ = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined && text !== null) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+}
+var money = function(n) { return '$' + n.toFixed(2); }
+var themeAccent = function() {
+  var a = core.sample(['#1d6f5f', '#9a3b2e', '#33415c', '#7a4b94', '#b05a00', '#1f5fa8']);
+  document.documentElement.style.setProperty('--ac', a);
+  return a;
+}
+// clear #area and rebuild; keeps the scroll position unless `top` is true
+var rebuild = function(top, build) {
+  var keep = top ? 0 : wrapEl.scrollTop;
+  var area = document.getElementById('area');
+  area.innerHTML = '';
+  var page = $(area, 'div', 'page');
+  build(page);
+  wrapEl.scrollTop = keep;
+  return page;
+}
+var topbar = function(page, brand, right) {
+  var t = $(page, 'div', 'top');
+  $(t, 'span', '', brand);
+  if (right !== undefined) $(t, 'span', 'r', right);
+  return t;
+}
+// row of decoy links (no effect), `active` is highlighted
+var navbar = function(page, labels, active) {
+  var n = $(page, 'div', 'nav');
+  labels.forEach(function(l) { $(n, 'button', 'link' + (l === active ? ' on' : ''), l); });
+  return n;
+}
+var toast = function(parent, msg, bad) {
+  var old = parent.querySelectorAll('.toast');
+  for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
+  return $(parent, 'div', 'toast' + (bad ? ' bad' : ''), msg);
+}
+var offscreen = function(el) {
+  var w = wrapEl.getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > w.bottom - 2) return 'down';
+  if (r.top < w.top + 2) return 'up';
+  return null;
+}
+// scroll first if `el` is not fully inside the page area, then do `act` on it
+var reach = function(el, what, act) {
+  var dir = offscreen(el);
+  if (dir && el.offsetParent !== null && getComputedStyle(el).position !== 'fixed' && !el.closest('.dialog')) {
+    return {type: 'scroll', el: wrapEl, text: dir, step_text: 'scroll ' + dir + ' to ' + what};
+  }
+  act.el = el;
+  return act;
+}
+var clickOrScroll = function(el, what, expect) {
+  return reach(el, what, {type: 'click', step_text: 'click ' + what, expect: expect});
+}
+// type `text` into `el`; clears a wrong value first (click, Ctrl+A, Backspace). Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var dir = offscreen(el);
+  if (dir) return {type: 'scroll', el: wrapEl, text: dir, step_text: 'scroll ' + dir + ' to ' + what};
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+var makeTabs = function(parent, labels, active, onpick) {
+  var bar = $(parent, 'div', 'tabs');
+  var res = {};
+  labels.forEach(function(l) {
+    res[l] = $(bar, 'button', 'tab' + (l === active ? ' on' : ''), l);
+    res[l].onclick = function() { onpick(l); };
+  });
+  return res;
+}
+
+var modalEl = null;
+var closeModal = function() { if (modalEl && modalEl.parentNode) modalEl.parentNode.removeChild(modalEl); modalEl = null; }
+// buttons: [{label, cls, fn}]; returns {box, row, btns: {label: element}}
+var openModal = function(title, text, buttons) {
+  closeModal();
+  var box = $(wrapEl, 'div', 'dialog');
+  modalEl = box;
+  $(box, 'h3', '', title);
+  if (text) $(box, 'p', '', text);
+  var res = {box: box, btns: {}};
+  res.row = $(box, 'div', 'row');
+  buttons.forEach(function(b) {
+    var e = $(res.row, 'button', 'btn ' + (b.cls || ''), b.label);
+    e.onclick = b.fn;
+    res.btns[b.label] = e;
+  });
+  return res;
+}
+
+var SHOPS = ['MegaMart', 'TechBarn', 'ValueWorld', 'Gadget Galaxy', 'NorthStar Direct', 'ElectroHub', 'DealDepot', 'PixelPlace'];
+var PRODUCTS = ['Aero X2 Wireless Earbuds', 'Lumen 4K Webcam', 'Volt 20000 mAh Power Bank', 'Orbit Smart Plug 4-pack', 'Nova Mechanical Keyboard'];
+var rows = {}, cond = 'New', prod = '', target = null, ui = {}, leaving = null;
+
+var genProblem = function() {
+  themeAccent();
+  prod = core.sample(PRODUCTS);
+  var shops = core.shuffle(SHOPS.slice());
+  rows = {New: [], Refurbished: []};
+  var base = 40 + core.randi(0, 80);
+  ['New', 'Refurbished'].forEach(function(c) {
+    var totals = core.shuffle([0, 3, 5, 8, 11, 14, 17]).slice(0, 5);
+    for (var i = 0; i < 5; i++) {
+      var ship = core.sample([0, 0, 4.99, 6.5, 8.95]);
+      var price = base * (c === 'New' ? 1 : 0.75) + totals[i] * 1.0;
+      price = Math.round(price * 100) / 100;
+      rows[c].push({shop: shops[(i + (c === 'New' ? 0 : 2)) % shops.length], price: price, ship: ship, total: Math.round((price + ship) * 100) / 100,
+                    stock: core.randi(0, 5) > 0});
+    }
+  });
+  var c = core.sample(['New', 'Refurbished']);
+  var pool = rows[c].filter(function(r) { return r.stock; }).sort(function(a, b) { return a.total - b.total; });
+  // make the cheapest in stock unique by total
+  target = pool[0]; target.cond = c;
+  cond = 'New'; leaving = null; closeModal();
+  render(true);
+  d3.select('#query').html(core.sample([
+    'Find the ' + c.toLowerCase() + ' ' + prod + ' with the lowest total that is in stock and go to that store.',
+    'Open the store with the cheapest in-stock ' + c + ' offer for the ' + prod + '.',
+    'Under ' + c + ', visit the shop selling the ' + prod + ' for the least all-in (price plus shipping) among those with stock.',
+  ]));
+}
+
+var render = function(top) {
+  ui = {go: {}};
+  rebuild(top, function(page) {
+    topbar(page, 'PriceScout', 'Alerts  ·  Sign in');
+    navbar(page, ['Electronics', 'Audio', 'Computers', 'Smart home'], 'Audio');
+    $(page, 'h2', '', prod);
+    $(page, 'span', 'm pad', 'Compare prices from ' + rows[cond].length + ' shops. Prices updated today.');
+    ui.tabs = makeTabs(page, ['New', 'Refurbished'], cond, function(c) { cond = c; render(true); });
+    var t = $(page, 'table', 't2');
+    var hr = $(t, 'tr', '');
+    ['Shop', 'Price', 'Shipping', 'Total', ''].forEach(function(h) { $(hr, 'th', '', h); });
+    rows[cond].forEach(function(r) {
+      var tr = $(t, 'tr', '');
+      $(tr, 'td', '', r.shop);
+      $(tr, 'td', '', money(r.price));
+      $(tr, 'td', '', r.ship ? money(r.ship) : 'Free');
+      $(tr, 'td', '', money(r.total));
+      var td = $(tr, 'td', '');
+      if (r.stock) {
+        var b = $(td, 'button', 'btn sm', 'Go to store');
+        b.onclick = function() {
+          leaving = r;
+          ui.modal = openModal('Leaving PriceScout', 'Open ' + r.shop + ' in a new tab?', [
+            {label: 'Stay here', cls: 'ghost', fn: function() { closeModal(); }},
+            {label: 'Continue', fn: function() { closeModal(); if (r === target) core.endEpisode(1.0); }},
+          ]);
+          ui.modal.box.style.left = '220px';
+        };
+        ui.go[r.shop] = b;
+      } else {
+        $(td, 'span', 'badge', 'Out of stock');
+      }
+    });
+  });
+}
+
+window.oracle = function() {
+  if (modalEl) {
+    if (leaving === target) return {type: 'click', el: ui.modal.btns['Continue'], step_text: 'click Continue', expect: 'The store opens.'};
+    return {type: 'click', el: ui.modal.btns['Stay here'], step_text: 'click Stay here', expect: 'The dialog closes.'};
+  }
+  if (cond !== target.cond) return {type: 'click', el: ui.tabs[target.cond], step_text: 'open the ' + target.cond + ' tab', expect: 'The ' + target.cond + ' offers are shown.'};
+  return clickOrScroll(ui.go[target.shop], 'Go to store on ' + target.shop, 'A dialog asks to open the store.');
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

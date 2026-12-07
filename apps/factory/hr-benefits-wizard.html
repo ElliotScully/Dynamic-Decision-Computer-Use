@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Benefits enrolment</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "radio", "checkbox", "multi-page-nav"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+  * { box-sizing: border-box; }
+  #area { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #1f2328; }
+  #area button { font-family: inherit; cursor: pointer; }
+  #area input[type=text] { font-family: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #b9bec7; border-radius: 6px; background: #fff; width: 100%; }
+  .page { --accent: #2563eb; min-height: 667px; background: #f4f5f7; font-size: 14px; }
+  .page.mob { display: flex; flex-direction: column; }
+  .page.desk { display: flex; }
+  .top { background: var(--accent); color: #fff; padding: 13px 16px; display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 16px; }
+  .top .sub { font-size: 12px; font-weight: 400; opacity: .85; }
+  .body { padding: 10px 12px; flex: 1; min-width: 0; }
+  .desk .body { padding: 12px 16px; }
+  .dense .card { padding: 7px 10px; }
+  .side { width: 140px; background: #1f2937; color: #fff; padding: 12px 0; flex: none; }
+  .side .brand { padding: 4px 16px 12px; font-weight: 700; font-size: 15px; }
+  .nav-item { display: block; width: 100%; text-align: left; background: transparent; border: 0; color: #cbd5e1; padding: 9px 16px; font-size: 14px; }
+  .nav-item.on { background: rgba(255,255,255,.15); color: #fff; font-weight: 600; }
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .mtop { display: flex; justify-content: space-between; padding: 12px 16px; background: #fff; border-bottom: 1px solid #dde0e5; font-weight: 600; font-size: 16px; }
+  .mtop .sub { font-size: 12px; font-weight: 400; color: #667; }
+  .tabbar { display: flex; border-top: 1px solid #d8dbe0; background: #fff; }
+  .tabbar .nav-item { flex: 1; text-align: center; color: #667; padding: 11px 0; font-size: 13px; border-top: 2px solid transparent; }
+  .tabbar .nav-item.on { color: var(--accent); background: #fff; border-top-color: var(--accent); }
+  .stub { padding: 30px 16px; color: #667; text-align: center; }
+  .h { margin: 6px 0 6px; font-size: 13px; font-weight: 600; color: #4a5263; text-transform: uppercase; letter-spacing: .04em; }
+  .card { background: #fff; border: 1px solid #dde0e5; border-radius: 8px; padding: 10px 12px; margin: 0 0 8px; }
+  .card .t { display: block; font-weight: 600; font-size: 14px; }
+  .card .m { display: block; font-size: 12px; color: #667; margin-top: 2px; }
+  .btn { padding: 9px 14px; border: 1px solid transparent; border-radius: 6px; background: #e6e8ec; color: #1f2328; font-size: 14px; }
+  .btn.pri { background: var(--accent); color: #fff; }
+  .btn.dan { background: #b3261e; color: #fff; }
+  .btn.sm { padding: 4px 9px; font-size: 12px; }
+  .btn.ghost { background: #fff; border-color: #b9bec7; }
+  .btns { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; align-items: center; }
+  .note { margin: 8px 0; padding: 8px 10px; border-radius: 6px; font-size: 13px; }
+  .note.err { background: #fde8e6; color: #9b1c14; border: 1px solid #f3b8b3; }
+  .note.ok { background: #e3f4ea; color: #145a32; border: 1px solid #a9dcbd; }
+  .note.info { background: #e8eefc; color: #1e3a8a; border: 1px solid #b6c6f2; }
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid #cdd1d8; margin-bottom: 8px; }
+  .tab { padding: 8px 12px; background: transparent; border: 0; border-bottom: 2px solid transparent; font-size: 14px; color: #556; }
+  .tab.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  .crow { display: flex; align-items: center; gap: 10px; padding: 8px 4px; font-size: 14px; }
+  .crow input { width: 18px; height: 18px; flex: none; margin: 0; }
+  .crow .grow { flex: 1; min-width: 0; }
+  .crow .sm { font-size: 12px; color: #667; display: block; }
+  .tbl-wrap { overflow: hidden; background: #fff; border: 1px solid #dde0e5; border-radius: 8px; }
+  .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .tbl th { text-align: left; padding: 8px 8px; background: #eceff3; color: #444; font-weight: 600; border-bottom: 1px solid #dde0e5; }
+  .tbl th.sortable { cursor: pointer; }
+  .tbl td { padding: 7px 8px; border-bottom: 1px solid #eef0f3; vertical-align: middle; }
+  .tbl td input[type=checkbox], .tbl th input[type=checkbox] { width: 17px; height: 17px; margin: 0; }
+  .tbl tr.sel td { background: #eaf1fe; }
+  .badge { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 9px; background: #e4e7ee; color: #444; }
+  .badge.g { background: #d9f0e2; color: #14532d; }
+  .badge.r { background: #fbdcd9; color: #9b1c14; }
+  .badge.y { background: #fdf0c8; color: #6b4e00; }
+  .ov { position: fixed; left: 0; top: 0; width: 375px; height: 667px; background: rgba(0,0,0,.4); z-index: 30; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .dlg { background: #fff; border-radius: 10px; padding: 16px; width: 100%; max-width: 340px; box-shadow: 0 8px 28px rgba(0,0,0,.3); }
+  .dlg-title { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+  .dlg-text { margin: 0 0 10px; color: #444; }
+  .dlg-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+  .field { display: block; margin: 8px 0; font-size: 13px; color: #444; }
+  .field span { display: block; margin-bottom: 3px; }
+  .dd { position: relative; margin: 6px 0; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #b9bec7; border-radius: 6px; font-size: 14px; }
+  .dd-list { border: 1px solid #b9bec7; border-radius: 6px; background: #fff; margin-top: 2px; }
+  .dd-opt { display: block; width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 0; border-bottom: 1px solid #eee; font-size: 14px; }
+  .dd-opt.on { background: #eaf1fe; font-weight: 600; }
+  .chip { background: #fff; border: 1px solid #cdd1d8; border-radius: 16px; padding: 5px 11px; margin: 3px; display: inline-block; cursor: grab; font-size: 13px; }
+  .zone { background: #eceff3; border: 1px dashed #aab0bb; border-radius: 8px; padding: 6px; margin-bottom: 8px; min-height: 40px; }
+  .zone-h { display: block; font-weight: 600; font-size: 13px; padding: 3px 4px 6px; color: #3d4452; }
+  .drow { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid #dde0e5; border-radius: 8px; padding: 9px 10px; margin-bottom: 6px; cursor: grab; }
+  .drow .grip { color: #99a; font-size: 16px; }
+  .drow .grow { flex: 1; min-width: 0; }
+  .drow .t { display: block; font-weight: 600; }
+  .drow .m { display: block; font-size: 12px; color: #667; }
+
+</style>
+<script>
+var SIZE = "app";
+// ---- shared helpers (the same in every hr- app) ----
+var DESK = SIZE === 'desktop';
+var PAGE = null, S = null, T = null, ui = {}, LOOK = {}, wrapEl = null, LASTUP = null;
+var NAV = {cur: null, home: null, items: {}};
+var ACC = ['#2563eb', '#0f766e', '#7c3aed', '#b45309', '#be185d', '#1d4ed8', '#047857', '#c2410c'];
+var PEOPLE = ['Maya Brooks', 'Sam Ortega', 'Priya Nair', 'Leo Fischer', 'Hana Sato', 'Omar Haddad', 'Grace Liu', 'Tomas Novak',
+  'Aisha Khan', 'Noah Bennett', 'Elena Rossi', 'Ravi Menon', 'Chloe Martin', 'Jonas Berg', 'Fatima Zahra', 'Diego Alvarez',
+  'Nora Lindqvist', 'Ethan Walsh', 'Mei Tanaka', 'Lucas Moreau', 'Zoe Adeyemi', 'Victor Hugo', 'Ida Kowalski', 'Kai Nakamura'];
+var TEAMS = ['Engineering', 'Design', 'Sales', 'Support', 'Finance', 'Operations'];
+var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+var E = function(tag, cls, text, parent) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== null && text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+var pickN = function(n, list) { return core.shuffle(list.slice()).slice(0, n); }
+var look = function() {   // call first in genProblem
+  LOOK = {accent: core.sample(ACC), dense: core.randi(0, 2) === 1};
+  NAV = {cur: null, home: null, items: {}, real: []};
+  wrapEl = document.getElementById('wrap');
+  wrapEl.scrollTop = 0;
+}
+var done = function(ok) { core.endEpisode(ok ? 1.0 : -1.0); }
+var cap = function(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+var listAnd = function(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+var first = function(n) { return n.split(' ')[0]; }
+
+// rebuild the page from S (keeps the scroll position); render() is defined by the app
+var draw = function() {
+  var area = document.getElementById('area'), st = wrapEl.scrollTop;
+  area.innerHTML = '';
+  PAGE = E('div', 'page ' + (DESK ? 'desk' : 'mob') + (LOOK.dense ? ' dense' : ''), null, area);
+  PAGE.style.setProperty('--accent', LOOK.accent);
+  ui = {};
+  render();
+  wrapEl.scrollTop = st;
+}
+
+// page chrome: o = {title, sub, nav: [labels], home}. Returns the body element, or null while a stub tab is open.
+var shell = function(o) {
+  if (NAV.cur === null) NAV.cur = o.home;
+  NAV.home = o.home; NAV.items = {}; NAV.real = o.real || [];
+  var navBtn = function(label, parent) {
+    var b = E('button', 'nav-item' + (NAV.cur === label ? ' on' : ''), label, parent);
+    b.onclick = function() { NAV.cur = label; draw(); };
+    NAV.items[label] = b;
+  };
+  var body;
+  if (DESK) {
+    var side = E('div', 'side', null, PAGE);
+    E('div', 'brand', o.brand || 'PeopleHub', side);
+    o.nav.forEach(function(l) { navBtn(l, side); });
+    var main = E('div', 'main', null, PAGE);
+    var mtop = E('div', 'mtop', null, main);
+    E('span', null, o.title, mtop); E('span', 'sub', o.sub || '', mtop);
+    body = E('div', 'body', null, main);
+  } else {
+    var top = E('div', 'top', null, PAGE);
+    E('span', null, o.title, top); E('span', 'sub', o.sub || '', top);
+    body = E('div', 'body', null, PAGE);
+    var bar = E('div', 'tabbar', null, PAGE);
+    o.nav.forEach(function(l) { navBtn(l, bar); });
+  }
+  if (NAV.cur !== o.home && NAV.real.indexOf(NAV.cur) < 0) { E('div', 'stub', 'Nothing to show in ' + NAV.cur + ' yet.', body); return null; }
+  return body;
+}
+var navFix = function() {
+  if (NAV.cur === NAV.home || NAV.real.indexOf(NAV.cur) >= 0) return null;
+  return act(NAV.items[NAV.home], 'open ' + NAV.home, NAV.home + ' is shown.');
+}
+var Btn = function(parent, label, kind, fn) {
+  var b = E('button', 'btn ' + (kind || ''), label, parent);
+  b.onclick = fn;
+  return b;
+}
+var Check = function(parent, label, checked, onchange) {   // -> input; label text is a sibling span
+  var l = E('label', 'crow', null, parent);
+  var i = E('input', null, null, l);
+  i.type = 'checkbox'; i.checked = !!checked;
+  i.onchange = function() { onchange(i.checked); };
+  E('span', 'grow', label, l);
+  return i;
+}
+var Field = function(parent, label, placeholder, value) {
+  var l = E('label', 'field', null, parent);
+  E('span', null, label, l);
+  var i = E('input', null, null, l);
+  i.type = 'text'; i.placeholder = placeholder || ''; i.value = value || '';
+  return i;
+}
+var Note = function(parent) {   // shows S.note = {kind, text} when set
+  if (S && S.note) E('div', 'note ' + S.note.kind, S.note.text, parent);
+}
+var Tabs = function(parent, labels, cur, onpick) {
+  var t = {btns: {}};
+  var row = E('div', 'tabs', null, parent);
+  labels.forEach(function(l) {
+    var b = E('button', 'tab' + (l === cur ? ' on' : ''), l, row);
+    b.onclick = function() { onpick(l); };
+    t.btns[l] = b;
+  });
+  return t;
+}
+// button + option list; open state lives in S.open[id]
+var Menu = function(parent, id, options, value, placeholder, onpick) {
+  var m = {btn: null, items: {}, id: id, value: value, open: !!(S.open && S.open[id])};
+  var box = E('div', 'dd', null, parent);
+  m.btn = E('button', 'dd-btn', (value || placeholder) + ' ▾', box);
+  m.btn.onclick = function() { S.open = S.open || {}; S.open[id] = !S.open[id]; draw(); };
+  if (m.open) {
+    var list = E('div', 'dd-list', null, box);
+    options.forEach(function(o) {
+      var b = E('button', 'dd-opt' + (o === value ? ' on' : ''), o, list);
+      b.onclick = function() { S.open[id] = false; onpick(o); };
+      m.items[o] = b;
+    });
+  }
+  return m;
+}
+var setMenu = function(m, value, what) {   // oracle step, null when already chosen
+  if (m.value === value) return null;
+  if (!m.open) return act(m.btn, 'open the ' + what + ' menu', 'The ' + what + ' options are listed.');
+  return act(m.items[value], 'choose ' + value, 'The ' + what + ' shows ' + value + '.');
+}
+// o: {title, text, build(body), buttons: [{label, kind, fn}]} -> {btns, body}
+var Modal = function(o) {
+  var ov = E('div', 'ov', null, PAGE);
+  var d = E('div', 'dlg', null, ov);
+  E('div', 'dlg-title', o.title, d);
+  if (o.text) E('p', 'dlg-text', o.text, d);
+  var m = {btns: {}, body: E('div', null, null, d)};
+  if (o.build) o.build(m.body, m);
+  var row = E('div', 'dlg-btns', null, d);
+  o.buttons.forEach(function(b) { m.btns[b.label] = Btn(row, b.label, b.kind, b.fn); });
+  return m;
+}
+// table: cols = [{label, sort: fn(a, b)|null, w}], returns {tb, th: {label: el}}
+var Table = function(parent, cols, onsort, sortState) {
+  var wrap = E('div', 'tbl-wrap', null, parent);
+  var tbl = E('table', 'tbl', null, wrap);
+  var head = E('tr', null, null, E('thead', null, null, tbl));
+  var t = {th: {}, tb: E('tbody', null, null, tbl), head: head};
+  cols.forEach(function(c) {
+    var arrow = sortState && sortState.key === c.label ? (sortState.dir > 0 ? ' ↑' : ' ↓') : '';
+    var h = E('th', c.sort ? 'sortable' : '', c.label + arrow, head);
+    if (c.w) h.style.width = c.w;
+    if (c.sort) h.onclick = function() { onsort(c.label); };
+    t.th[c.label] = h;
+  });
+  return t;
+}
+
+// ---- oracle helpers ----
+var scrollersOf = function(el) {
+  var out = [];
+  for (var p = el.parentElement; p; p = p.parentElement) {
+    var o = getComputedStyle(p).overflowY;
+    if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) out.push(p);
+  }
+  return out;
+}
+// click `el`, or scroll its container first when it is not fully on screen
+var act = function(el, step, expect) {
+  var s = reveal(el, step);
+  return s || {type: 'click', el: el, step_text: step, expect: expect};
+}
+var reveal = function(el, step) {   // a scroll step when el is out of view, else null
+  var r = el.getBoundingClientRect(), sc = scrollersOf(el);
+  for (var i = 0; i < sc.length; i++) {
+    var b = sc[i].getBoundingClientRect();
+    if (r.bottom > b.bottom - 1) return {type: 'scroll', el: sc[i], text: 'down', step_text: 'scroll down to ' + step};
+    if (r.top < b.top + 1) return {type: 'scroll', el: sc[i], text: 'up', step_text: 'scroll up to ' + step};
+  }
+  return null;
+}
+var dragAct = function(el, target, step, expect) {
+  return reveal(el, step) || reveal(target, step) || {type: 'drag', el: el, target: target, step_text: step, expect: expect};
+}
+var typeInto = function(el, text, what) {   // null when el already holds text
+  var s = reveal(el, what);
+  if (s) return s;
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+var setCheck = function(input, want, what) {   // null when already right
+  if (input.checked === want) return null;
+  return act(input, (want ? 'tick ' : 'untick ') + what, what + ' is ' + (want ? 'checked.' : 'unchecked.'));
+}
+
+// ---- drag support: items call onDrop(elementUnderPointer) after a drag ----
+document.addEventListener('mouseup', function(e) { LASTUP = e; }, true);
+var Draggable = function(el, onDrop) {
+  d3.select(el).call(d3.behavior.drag().on('dragend', function() {
+    if (!LASTUP) return;
+    var u = document.elementFromPoint(LASTUP.clientX, LASTUP.clientY);
+    if (u) onDrop(u);
+  }));
+}
+var closestAttr = function(el, attr) { return el && el.closest ? el.closest('[' + attr + ']') : null; }
+
+var PLAN_NAMES = ['Essential', 'Plus', 'Premier', 'Family'];
+var ADDONS = ['Gym membership', 'Commuter pass', 'Life insurance', 'Pet cover'];
+var genProblem = function() {
+  look();
+  var costs = pickN(4, [40, 55, 70, 85, 100, 120, 140]).sort(function(a, b) { return a - b; });
+  var plans = PLAN_NAMES.map(function(n, i) { return {name: n, cost: costs[i], dental: core.randi(0, 2) === 1, vision: core.randi(0, 2) === 1}; });
+  plans = core.shuffle(plans);
+  var need = core.sample(['dental', 'vision', 'dental and vision']);
+  var okOf = function(p) { return (need.indexOf('dental') < 0 || p.dental) && (need.indexOf('vision') < 0 || p.vision); };
+  var priciest = plans.slice().sort(function(a, b) { return b.cost - a.cost; })[0];
+  priciest.dental = true; priciest.vision = true;
+  var goalPlan = plans.filter(okOf).sort(function(a, b) { return a.cost - b.cost; })[0].name;
+  var adds = pickN(2, ADDONS);
+  S = {plans: plans, step: 1, plan: '', adds: {}, note: null, label: core.sample(['Submit enrolment', 'Confirm enrolment'])};
+  T = {plan: goalPlan, adds: adds};
+  draw();
+  d3.select('#query').html(core.sample([
+    'Enrol in the cheapest plan that includes ' + need + ', add ' + listAnd(adds) + ', then ' + S.label + ' on the last step.',
+    'Pick the lowest-priced plan with ' + need + ' cover, tick ' + listAnd(adds) + ', continue to the review and click ' + S.label + '.',
+  ]));
+}
+var addsOk = function() { return ADDONS.every(function(a) { return !!S.adds[a] === (T.adds.indexOf(a) >= 0); }); }
+var render = function() {
+  var body = shell({title: 'Benefits', sub: 'Step ' + S.step + ' of 3', nav: ['Enrol', 'Claims', 'Help'], home: 'Enrol'});
+  if (!body) return;
+  ui.plan = {}; ui.add = {};
+  var bar = E('div', 'btns', null, body);
+  if (S.step === 1) {
+    E('div', 'h', 'Choose a plan', body);
+    S.plans.forEach(function(p) {
+      var card = E('label', 'card crow', null, body);
+      var r = E('input', null, null, card); r.type = 'radio'; r.name = 'plan'; r.checked = S.plan === p.name;
+      r.onchange = function() { S.plan = p.name; S.note = null; draw(); };
+      var box = E('span', 'grow', null, card);
+      E('span', 't', p.name + ' · $' + p.cost + '/month', box);
+      E('span', 'm', (p.dental ? 'Dental' : 'No dental') + ' · ' + (p.vision ? 'Vision' : 'No vision'), box);
+      ui.plan[p.name] = r;
+    });
+  } else if (S.step === 2) {
+    E('div', 'h', 'Optional add-ons', body);
+    var card2 = E('div', 'card', null, body);
+    ADDONS.forEach(function(a) { ui.add[a] = Check(card2, a, S.adds[a], function(on) { S.adds[a] = on; S.note = null; draw(); }); });
+  } else {
+    E('div', 'h', 'Review', body);
+    var card3 = E('div', 'card', null, body);
+    E('span', 't', 'Plan: ' + (S.plan || 'none'), card3);
+    E('span', 'm', 'Add-ons: ' + (ADDONS.filter(function(a) { return S.adds[a]; }).join(', ') || 'none'), card3);
+    Note(body);
+  }
+  if (S.step > 1) ui.back = Btn(bar, 'Back', 'ghost', function() { S.step--; S.note = null; draw(); });
+  if (S.step < 3) ui.next = Btn(bar, 'Next', 'pri', function() { S.step++; S.note = null; draw(); });
+  else ui.submit = Btn(bar, S.label, 'pri', function() {
+    if (S.plan === T.plan && addsOk()) { done(true); return; }
+    S.note = {kind: 'err', text: 'Not submitted: the plan or add-ons are not what was requested. Go back and check.'}; draw();
+  });
+}
+window.oracle = function() {
+  var s = navFix(); if (s) return s;
+  var planOk = S.plan === T.plan;
+  if (S.step === 1) {
+    if (!planOk) return act(ui.plan[T.plan], 'choose the ' + T.plan + ' plan', T.plan + ' is selected.');
+    return act(ui.next, 'click Next', 'The add-ons step is shown.');
+  }
+  if (S.step === 2) {
+    if (!planOk) return act(ui.back, 'click Back to fix the plan', 'The plan step is shown.');
+    for (var i = 0; i < ADDONS.length; i++) {
+      s = setCheck(ui.add[ADDONS[i]], T.adds.indexOf(ADDONS[i]) >= 0, ADDONS[i]);
+      if (s) return s;
+    }
+    return act(ui.next, 'click Next', 'The review step is shown.');
+  }
+  if (!planOk || !addsOk()) return act(ui.back, 'click Back to fix the choices', 'The add-ons step is shown.');
+  return act(ui.submit, 'click ' + S.label, 'The enrolment is submitted.');
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

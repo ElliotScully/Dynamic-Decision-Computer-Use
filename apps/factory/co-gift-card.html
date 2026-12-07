@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Send a gift card</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "type", "radio", "date-picker", "scroll"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+
+  .page { font-family: system-ui, sans-serif; color: #222; min-height: 100%; }
+  .page button, .page input, .page select { font-family: inherit; }
+  .top { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: var(--ac); color: #fff; font-weight: 600; }
+  .top .r { font-weight: 400; font-size: 13px; }
+  .nav { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 14px; background: #fff; border-bottom: 1px solid #e3e3e0; font-size: 13px; }
+  .nav .link { padding: 2px 0; }
+  .link { background: none; border: 0; color: #444; font-size: 13px; cursor: pointer; padding: 0; }
+  .link.on { color: var(--ac); font-weight: 600; }
+  .link.u { text-decoration: underline; color: var(--ac); }
+  h2 { margin: 14px 14px 4px; font-size: 17px; }
+  h3 { margin: 10px 14px 4px; font-size: 14px; }
+  .card { margin: 8px 12px; padding: 11px; background: #fff; border-radius: 10px; border: 1px solid #e0e0dc; }
+  .gray { background: #f6f6f4; }
+  .t { display: block; font-size: 15px; font-weight: 600; }
+  .m { display: block; font-size: 12px; color: #777; margin: 2px 0 6px; }
+  .p { font-weight: 600; font-size: 15px; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; background: var(--ac); color: #fff; font-size: 14px; cursor: pointer; }
+  .btn.ghost { background: #fff; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e; }
+  .btn.sm { padding: 5px 10px; font-size: 13px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .bar { margin: 12px 12px; }
+  .pad { padding: 0 14px; }
+  .field { display: block; margin: 10px 12px; font-size: 13px; }
+  .field > span { display: block; margin-bottom: 3px; color: #555; }
+  #area input[type=text], #area input[type=number], #area select { display: block; width: 100%; box-sizing: border-box; padding: 8px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; }
+  .choice { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; }
+  .chip { display: inline-block; margin: 0 6px 6px 0; padding: 6px 12px; border: 1px solid #bbb; border-radius: 16px; background: #fff; font-size: 13px; cursor: pointer; }
+  .chip.on { background: var(--ac); border-color: var(--ac); color: #fff; }
+  .tabs { display: flex; border-bottom: 1px solid #ddd; background: #fff; }
+  .tab { flex: 1; padding: 10px 4px; border: 0; background: none; font-size: 14px; color: #555; border-bottom: 3px solid transparent; cursor: pointer; }
+  .tab.on { color: var(--ac); border-bottom-color: var(--ac); font-weight: 600; }
+  .badge { display: inline-block; padding: 1px 7px; border-radius: 9px; font-size: 11px; background: #eef1ee; color: #355; }
+  .badge.sale { background: #fde7e4; color: #b3261e; }
+  .toast { margin: 8px 12px; padding: 8px 10px; background: #eef6ee; border: 1px solid #b9d9b9; border-radius: 6px; font-size: 13px; }
+  .toast.bad { background: #fdeceb; border-color: #e6b3b0; }
+  .dialog { position: fixed; left: 24px; top: 170px; width: 300px; padding: 16px; z-index: 20; background: #fff; border: 1px solid #888; border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.35); font-family: system-ui, sans-serif; }
+  .dialog h3 { margin: 0 0 8px; font-size: 16px; }
+  .dialog p { margin: 0 0 12px; font-size: 14px; }
+  .dialog .row { margin-top: 10px; justify-content: flex-end; }
+  .dd { position: relative; margin: 10px 12px; }
+  .dd .cur { display: block; width: 100%; box-sizing: border-box; text-align: left; padding: 8px; font-size: 14px; background: #fff; border: 1px solid #bbb; border-radius: 6px; cursor: pointer; }
+  .dd .list { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; background: #fff; border: 1px solid #999; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.2); }
+  .dd .opt { display: block; width: 100%; box-sizing: border-box; text-align: left; padding: 8px; border: 0; background: #fff; font-size: 14px; cursor: pointer; }
+  .dd .opt.on { background: #eef1ee; font-weight: 600; }
+  .cal { margin: 8px 12px; }
+  .cal .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-weight: 600; font-size: 14px; }
+  .cal .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .cal .dn { text-align: center; font-size: 11px; color: #888; }
+  .cal .day { padding: 7px 0; border: 1px solid #ddd; border-radius: 5px; background: #fff; font-size: 13px; cursor: pointer; }
+  .cal .day.on { background: var(--ac); color: #fff; border-color: var(--ac); }
+  .cal .day.off { color: #bbb; background: #f4f4f4; cursor: default; }
+  table.t2 { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.t2 th { text-align: left; padding: 7px 8px; background: #f1f1ee; border-bottom: 1px solid #ddd; font-weight: 600; }
+  table.t2 td { padding: 7px 8px; border-bottom: 1px solid #eee; }
+
+
+</style>
+<script>
+
+// the script runs in <head>, so look the page area up on use
+Object.defineProperty(window, 'wrapEl', {get: function() { return document.getElementById('wrap'); }});
+var $ = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined && text !== null) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+}
+var money = function(n) { return '$' + n.toFixed(2); }
+var themeAccent = function() {
+  var a = core.sample(['#1d6f5f', '#9a3b2e', '#33415c', '#7a4b94', '#b05a00', '#1f5fa8']);
+  document.documentElement.style.setProperty('--ac', a);
+  return a;
+}
+// clear #area and rebuild; keeps the scroll position unless `top` is true
+var rebuild = function(top, build) {
+  var keep = top ? 0 : wrapEl.scrollTop;
+  var area = document.getElementById('area');
+  area.innerHTML = '';
+  var page = $(area, 'div', 'page');
+  build(page);
+  wrapEl.scrollTop = keep;
+  return page;
+}
+var topbar = function(page, brand, right) {
+  var t = $(page, 'div', 'top');
+  $(t, 'span', '', brand);
+  if (right !== undefined) $(t, 'span', 'r', right);
+  return t;
+}
+// row of decoy links (no effect), `active` is highlighted
+var navbar = function(page, labels, active) {
+  var n = $(page, 'div', 'nav');
+  labels.forEach(function(l) { $(n, 'button', 'link' + (l === active ? ' on' : ''), l); });
+  return n;
+}
+var toast = function(parent, msg, bad) {
+  var old = parent.querySelectorAll('.toast');
+  for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
+  return $(parent, 'div', 'toast' + (bad ? ' bad' : ''), msg);
+}
+var offscreen = function(el) {
+  var w = wrapEl.getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > w.bottom - 2) return 'down';
+  if (r.top < w.top + 2) return 'up';
+  return null;
+}
+// scroll first if `el` is not fully inside the page area, then do `act` on it
+var reach = function(el, what, act) {
+  var dir = offscreen(el);
+  if (dir && el.offsetParent !== null && getComputedStyle(el).position !== 'fixed' && !el.closest('.dialog')) {
+    return {type: 'scroll', el: wrapEl, text: dir, step_text: 'scroll ' + dir + ' to ' + what};
+  }
+  act.el = el;
+  return act;
+}
+var clickOrScroll = function(el, what, expect) {
+  return reach(el, what, {type: 'click', step_text: 'click ' + what, expect: expect});
+}
+// type `text` into `el`; clears a wrong value first (click, Ctrl+A, Backspace). Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var dir = offscreen(el);
+  if (dir) return {type: 'scroll', el: wrapEl, text: dir, step_text: 'scroll ' + dir + ' to ' + what};
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+var DAYNAMES = ['Mo','Tu','We','Th','Fr','Sa','Su'];
+var daysIn = function(y, m) { return new Date(y, m + 1, 0).getDate(); }
+// month grid with prev/next; state {y, m, picked}; disabled(y, m, d) greys out days
+var makeCalendar = function(parent, state, onpick, disabled) {
+  var cal = {state: state, days: {}};
+  var box = $(parent, 'div', 'cal');
+  var head = $(box, 'div', 'head');
+  cal.prev = $(head, 'button', 'btn ghost sm', 'Prev');
+  cal.title = $(head, 'span', '', MONTHS[state.m] + ' ' + state.y);
+  cal.next = $(head, 'button', 'btn ghost sm', 'Next');
+  var step = function(d) { state.m += d; if (state.m < 0) { state.m = 11; state.y--; } if (state.m > 11) { state.m = 0; state.y++; } redraw(); };
+  cal.prev.onclick = function() { step(-1); };
+  cal.next.onclick = function() { step(1); };
+  var grid = $(box, 'div', 'grid');
+  var redraw = function() {
+    grid.innerHTML = '';
+    cal.days = {};
+    cal.title.textContent = MONTHS[state.m] + ' ' + state.y;
+    DAYNAMES.forEach(function(n) { $(grid, 'span', 'dn', n); });
+    var first = (new Date(state.y, state.m, 1).getDay() + 6) % 7;
+    for (var i = 0; i < first; i++) $(grid, 'span', 'dn', ' ');
+    for (var d = 1; d <= daysIn(state.y, state.m); d++) {
+      var off = disabled && disabled(state.y, state.m, d);
+      var on = state.picked && state.picked.y === state.y && state.picked.m === state.m && state.picked.d === d;
+      var b = $(grid, 'button', 'day' + (off ? ' off' : '') + (on ? ' on' : ''), String(d));
+      if (!off) (function(day) { b.onclick = function() { state.picked = {y: state.y, m: state.m, d: day}; redraw(); if (onpick) onpick(state.picked); }; })(d);
+      cal.days[d] = b;
+    }
+  };
+  cal.redraw = redraw;
+  redraw();
+  return cal;
+}
+// next step toward picking {y, m, d} in `cal`
+var chooseDay = function(cal, want, what) {
+  var s = cal.state;
+  if (s.picked && s.picked.y === want.y && s.picked.m === want.m && s.picked.d === want.d) return null;
+  var diff = (want.y - s.y) * 12 + want.m - s.m;
+  if (diff > 0) return clickOrScroll(cal.next, 'Next month', 'The calendar shows the next month.');
+  if (diff < 0) return clickOrScroll(cal.prev, 'Prev month', 'The calendar shows the previous month.');
+  return clickOrScroll(cal.days[want.d], 'day ' + want.d, 'Day ' + want.d + ' is highlighted.');
+}
+var fmtDate = function(p) { return MONTHS[p.m] + ' ' + p.d + ', ' + p.y; }
+
+var AMOUNTS = [25, 50, 75, 100, 150];
+var NAMES = ['ana.reyes', 'tom.hale', 'priya.n', 'leo.martin', 'sam.okoro', 'ines.p'];
+var DOMAINS = ['example.com', 'mailbox.net', 'inbox.org'];
+var target = null, amount = null, cal = null, ui = {}, calState = null, added = false;
+
+var genProblem = function() {
+  themeAccent();
+  var m = core.randi(0, 11), y = 2026;
+  calState = {y: y, m: m, picked: null};
+  var tm = m + core.randi(0, 2), ty = y;
+  if (tm > 11) { tm -= 12; ty++; }
+  target = {amount: core.sample(AMOUNTS), email: core.sample(NAMES) + '@' + core.sample(DOMAINS), day: {y: ty, m: tm, d: core.randi(5, 27)}};
+  amount = null; added = false;
+  render(true);
+  var t = target;
+  d3.select('#query').html(core.sample([
+    'Send a $' + t.amount + ' gift card to "' + t.email + '" to be delivered on ' + fmtDate(t.day) + ', then add it to the cart.',
+    'Buy a $' + t.amount + ' e-gift card for "' + t.email + '", scheduled for ' + fmtDate(t.day) + ', and add to cart.',
+    'Gift card: $' + t.amount + ', recipient "' + t.email + '", delivery date ' + fmtDate(t.day) + '. Add it to the cart.',
+  ]));
+}
+
+var render = function(top) {
+  var email = ui.email ? ui.email.value : '';
+  ui = {amt: {}};
+  rebuild(top, function(page) {
+    topbar(page, 'Giftly', 'Cart (' + (added ? 1 : 0) + ')');
+    $(page, 'h2', '', 'E-gift card');
+    $(page, 'span', 'm pad', 'Delivered by email, never expires.');
+    $(page, 'h3', '', 'Amount');
+    var ap = $(page, 'div', 'pad');
+    AMOUNTS.forEach(function(a) {
+      var b = $(ap, 'button', 'chip' + (amount === a ? ' on' : ''), '$' + a);
+      b.onclick = function() { amount = a; render(); };
+      ui.amt[a] = b;
+    });
+    var l = $(page, 'label', 'field'); $(l, 'span', '', 'Recipient email');
+    ui.email = $(l, 'input'); ui.email.type = 'text'; ui.email.value = email;
+    $(page, 'h3', '', 'Delivery date' + (calState.picked ? ': ' + fmtDate(calState.picked) : ''));
+    cal = makeCalendar(page, calState, function() { render(); }, function(y, mo, d) { return false; });
+    ui.add = $(page, 'button', 'btn', 'Add to cart');
+    ui.add.style.margin = '12px 14px'; ui.add.style.display = 'block';
+    ui.add.onclick = function() {
+      var p = calState.picked;
+      var ok = amount === target.amount && ui.email.value === target.email && p && p.y === target.day.y && p.m === target.day.m && p.d === target.day.d;
+      if (ok) core.endEpisode(1.0); else toast(page, 'Check the amount, email and date.', true);
+    };
+  });
+}
+
+window.oracle = function() {
+  if (amount !== target.amount) return clickOrScroll(ui.amt[target.amount], '$' + target.amount, '$' + target.amount + ' is highlighted.');
+  var s = typeInto(ui.email, target.email, 'the recipient email field');
+  if (s) return s;
+  var d = chooseDay(cal, target.day, 'delivery date');
+  if (d) return d;
+  return clickOrScroll(ui.add, 'Add to cart', 'The gift card is in the cart.');
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

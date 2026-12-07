@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Files - Downloads folder</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "desktop", "skills": ["click", "table", "multi-page-nav"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 800px; height: 600px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 810px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 810px; }
+  #area { font-size: 14px; padding: 0; font-family: system-ui, sans-serif; color: #222; }
+  #area button { font-family: inherit; }
+  .top { padding: 14px 16px; color: #fff; font-weight: 600; font-size: 17px; display: flex; justify-content: space-between; align-items: center; }
+  .search { margin: 10px 12px; padding: 9px 12px; background: #f1f1ef; border-radius: 20px; color: #888; font-size: 13px; }
+  .sec { margin: 8px 16px 4px; font-size: 12px; color: #777; text-transform: uppercase; }
+  .row { display: flex; align-items: center; padding: 10px 16px; border-bottom: 1px solid #eee; font-size: 14px; }
+  .row .nm { flex: 1; }
+  .row .sz { width: 64px; font-size: 12px; color: #888; }
+  .btn { padding: 9px 16px; border: 0; border-radius: 6px; color: #fff; font-size: 14px; cursor: pointer; }
+  .btn.ghost { background: #fff !important; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e !important; }
+  .bar { margin: 12px 16px; display: flex; gap: 8px; }
+  .veil { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,.4); z-index: 4; }
+  .dlg { position: absolute; left: 24px; right: 24px; top: 190px; background: #fff; border-radius: 10px; padding: 16px; z-index: 6; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+  .dlg h3 { margin: 0 0 10px; font-size: 17px; }
+  .dlg input[type=text], .dlg select { width: 100%; box-sizing: border-box; padding: 9px; font-size: 15px; border: 1px solid #999; border-radius: 6px; }
+  .dlg .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .toast { margin: 10px 16px; padding: 9px 12px; background: #eaf5ea; border-radius: 6px; font-size: 13px; }
+  .note { margin: 8px 16px; font-size: 13px; color: #b3261e; }
+  .lbl { display: block; font-size: 12px; color: #666; margin: 10px 0 4px; }
+  .field { display: block; margin: 10px 16px; font-size: 14px; }
+  .field input[type=text], .field select, .field textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 9px; font-size: 15px; border: 1px solid #bbb; border-radius: 6px; font-family: inherit; background: #fff; }
+  .tabs { display: flex; border-bottom: 1px solid #ddd; font-size: 14px; color: #666; }
+  .tabs button { flex: 1; padding: 11px 6px; border: 0; background: none; font-size: 14px; color: #666; border-bottom: 2px solid transparent; }
+  .tabs button.on { color: #111; font-weight: 600; border-bottom-color: currentColor; }
+  .chk { display: flex; align-items: center; gap: 10px; padding: 9px 16px; font-size: 14px; }
+  h2 { margin: 12px 16px 4px; font-size: 17px; }
+  .wb { display: flex; height: 600px; }
+  .nav { width: 170px; background: #f3f4f6; border-right: 1px solid #ddd; padding-top: 8px; }
+  .nav div { padding: 9px 16px; font-size: 14px; }
+  .nav div.cur { background: #dbe4f5; font-weight: 600; }
+  .mn { flex: 1; padding: 0 16px; }
+  .tb { display: flex; align-items: center; gap: 8px; padding: 12px 0; }
+  .tb b { flex: 1; font-size: 17px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 8px 6px; border-bottom: 2px solid #ccc; color: #555; cursor: pointer; font-weight: 600; }
+  td { padding: 8px 6px; border-bottom: 1px solid #eee; }
+  tr.sel td { background: #dbe4f5; }
+  .prev { margin-top: 14px; padding: 12px; border: 1px solid #cde; border-radius: 6px; background: #f5f9ff; font-size: 14px; }
+</style>
+<script>
+// ---- shared helpers (copied into every app) ----
+var E = function(tag, attrs, kids) {            // build a DOM element
+  var e = document.createElement(tag);
+  for (var k in (attrs || {})) {
+    var v = attrs[k];
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.slice(0, 2) === 'on') e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  (kids || []).forEach(function(c) { if (c) e.appendChild(c); });
+  return e;
+}
+var wrapEl = function() { return document.getElementById('wrap'); }
+var mount = function(node) { var a = document.getElementById('area'); a.innerHTML = ''; a.appendChild(node); }
+
+// Put `text` into `el`: type it if empty, else clear first (click, Ctrl+A, Backspace). Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+// A scroll step when `el` is outside `box` (default: the page), else null.
+var scrollTo = function(el, stepText, box) {
+  box = box || wrapEl();
+  var b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > b.bottom - 2) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + stepText};
+  if (r.top < b.top + 2) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + stepText};
+  return null;
+}
+// Click `el`, scrolling to it first when needed.
+var clickEl = function(el, stepText, expect, box) {
+  return scrollTo(el, stepText, box) || {type: 'click', el: el, step_text: stepText, expect: expect};
+}
+var dragEl = function(el, target, stepText, expect) {
+  return scrollTo(el, stepText) || scrollTo(target, stepText) ||
+         {type: 'drag', el: el, target: target, step_text: stepText, expect: expect};
+}
+var pick = function(list) { return core.sample(list); }
+var pickN = function(list, n) { return core.shuffle(list.slice()).slice(0, n); }
+// ---- end shared helpers ----
+// What the page last copied (Ctrl+C / Cut) so the oracle knows what Ctrl+V will paste.
+var clip = '';
+document.addEventListener('copy', function() {
+  var a = document.activeElement;
+  clip = (a && typeof a.selectionStart === 'number') ? a.value.substring(a.selectionStart, a.selectionEnd) : String(window.getSelection());
+});
+
+var FILES = [['annual-report.pdf', 4200], ['setup-win64.exe', 88000], ['holiday.jpg', 3100], ['lecture-01.mp4', 152000], ['notes.txt', 8],
+  ['budget.xlsx', 240], ['slides.pptx', 12400], ['cv.docx', 64], ['archive.zip', 31000], ['song.mp3', 5600], ['scan.png', 1900], ['manual.pdf', 7300]];
+var COLS = [['name', 'Name'], ['size', 'Size'], ['mod', 'Modified'], ['kind', 'Type']];
+var OPEN = ['Open', 'Open file'];
+var DAYS = ['Oct 02', 'Oct 05', 'Oct 09', 'Oct 11', 'Oct 14', 'Oct 17', 'Oct 21', 'Oct 24', 'Oct 28', 'Nov 01', 'Nov 03', 'Nov 06'];
+
+var st = null, ui = null, target = null;
+var fmtSize = function(k) { return k >= 1000 ? (k / 1000).toFixed(1) + ' MB' : k + ' KB'; }
+
+var genProblem = function() {
+  var picked = pickN(FILES, 7);
+  var dates = pickN(DAYS, 7);
+  var files = picked.map(function(f, i) { return {name: f[0], size: f[1], mod: dates[i], kind: f[0].split('.').pop().toUpperCase()}; });
+  var col = pick(['size', 'mod', 'name']);
+  var dir = pick(['asc', 'desc']);
+  var words = {size: ['smallest', 'largest'], mod: ['oldest', 'newest'], name: ['first alphabetically', 'last alphabetically']};
+  var dirLabel = {size: ['smallest first', 'largest first'], mod: ['oldest first', 'newest first'], name: ['A to Z', 'Z to A']}[col][dir === 'asc' ? 0 : 1];
+  target = {col: col, dir: dir, file: null, word: words[col][dir === 'asc' ? 0 : 1]};
+  st = {accent: pick(['#2b5fb4', '#2f7d5b', '#6b3fa0', '#b45309']), files: files, col: 'name', dir: 'asc', sel: null, opened: null, openLabel: pick(OPEN)};
+  target.file = sorted(col, dir)[0].name;
+  var colLabel = COLS.filter(function(c) { return c[0] === col; })[0][1];
+  d3.select('#query').html(pick([
+    'Sort Downloads by ' + colLabel + ' (' + dirLabel + ') and open the top file.',
+    'Open the ' + target.word + ' file in Downloads: sort the list by ' + colLabel + ' and use the first row.',
+    'In Downloads, order by ' + colLabel + ', ' + dirLabel + ', then ' + st.openLabel.toLowerCase() + ' the file at the top.',
+  ]));
+  render();
+}
+
+var cmp = function(col) {
+  return function(a, b) {
+    var x = a[col], y = b[col];
+    if (col === 'mod') { x = DAYS.indexOf(a.mod); y = DAYS.indexOf(b.mod); }
+    return x < y ? -1 : x > y ? 1 : 0;
+  };
+}
+var sorted = function(col, dir) { var l = st.files.slice().sort(cmp(col)); return dir === 'desc' ? l.reverse() : l; }
+
+var render = function() {
+  ui = {th: {}, row: {}};
+  var nav = E('div', {class: 'nav'}, ['Desktop', 'Documents', 'Downloads', 'Pictures', 'Music'].map(function(n) { return E('div', {class: n === 'Downloads' ? 'cur' : '', text: n}); }));
+  var head = E('tr', {}, COLS.map(function(c) {
+    var th = E('th', {text: c[1] + (st.col === c[0] ? (st.dir === 'asc' ? ' ▲' : ' ▼') : '')});
+    th.onclick = function() { if (st.col === c[0]) st.dir = st.dir === 'asc' ? 'desc' : 'asc'; else { st.col = c[0]; st.dir = 'asc'; } render(); };
+    ui.th[c[0]] = th;
+    return th;
+  }));
+  var body = sorted(st.col, st.dir).map(function(f) {
+    var tr = E('tr', {class: st.sel === f.name ? 'sel' : ''}, [E('td', {text: f.name}), E('td', {text: fmtSize(f.size)}), E('td', {text: f.mod}), E('td', {text: f.kind})]);
+    tr.firstChild.onclick = function() { st.sel = f.name; render(); };
+    ui.row[f.name] = tr.firstChild;
+    return tr;
+  });
+  ui.open = E('button', {class: 'btn', style: 'background:' + st.accent, text: st.openLabel});
+  ui.open.onclick = function() {
+    if (!st.sel) return;
+    st.opened = st.sel;
+    if (st.opened === target.file && st.col === target.col && st.dir === target.dir) core.endEpisode(1.0);
+    else { st.note = 'Opened ' + st.opened; render(); }
+  };
+  var tb = E('div', {class: 'tb'}, [E('b', {text: 'Downloads'}), E('button', {class: 'btn ghost', text: 'New folder'}), ui.open]);
+  var kids = [tb, E('table', {}, [E('thead', {}, [head]), E('tbody', {}, body)])];
+  if (st.note) kids.push(E('div', {class: 'prev'}, [E('span', {text: st.note + ' - not the file you wanted.'})]));
+  mount(E('div', {class: 'wb'}, [nav, E('div', {class: 'mn'}, kids)]));
+}
+
+window.oracle = function() {
+  if (st.col !== target.col || st.dir !== target.dir) {
+    if (st.col !== target.col) return {type: 'click', el: ui.th[target.col], step_text: 'click the ' + target.col + ' column header to sort by it'};
+    return {type: 'click', el: ui.th[target.col], step_text: 'click the header again to reverse the order'};
+  }
+  if (st.sel !== target.file) return {type: 'click', el: ui.row[target.file], step_text: 'select ' + target.file};
+  return {type: 'click', el: ui.open, step_text: 'click ' + st.openLabel, expect: target.file + ' opens.'};
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Appearance</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "scroll"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  /* app size: 375x667 task area, query kept outside the screenshot */
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+  #area, #area button, #area input, #area select { font-family: system-ui, sans-serif; }
+  .page { color: #1f2328; min-height: 667px; background: #f6f7f9; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .sub { font-weight: 400; font-size: 12px; opacity: .85; }
+  .card { margin: 10px 12px; padding: 12px; background: #fff; border: 1px solid #dde1e6; border-radius: 8px; }
+  .card h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #5b6570; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; font-size: 14px; color: #fff; cursor: pointer; background: #2f6fed; }
+  .btn.ghost { background: #fff; color: #333; border: 1px solid #b9c0c8; }
+  .btn.danger { background: #b3261e; }
+  .btn.small { padding: 4px 9px; font-size: 12px; }
+  .hint { font-size: 12px; color: #77808a; margin: 3px 0; }
+  .toast { font-size: 12px; color: #1a7f4b; margin: 6px 12px; }
+  .field { display: block; margin: 8px 0; font-size: 13px; color: #44505c; }
+  .field input[type=text], .field input[type=password], .field input[type=number] { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #eef0f2; font-size: 14px; }
+  .row:last-child { border-bottom: 0; }
+  .tabs { display: flex; gap: 2px; padding: 0 10px; background: #fff; border-bottom: 1px solid #dde1e6; overflow: hidden; }
+  .tab { padding: 10px 10px; font-size: 13px; color: #5b6570; cursor: pointer; border: 0; background: none; border-bottom: 2px solid transparent; }
+  .tab.on { color: #1f2328; font-weight: 600; }
+  .dialog { position: fixed; left: 24px; top: 190px; width: 327px; padding: 16px; z-index: 20; background: #fff; border: 1px solid #7d8791; border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+  .dialog p { margin: 0 0 12px; font-size: 14px; }
+  .dialog .btn { margin-right: 8px; }
+  .switch { min-width: 44px; padding: 3px 8px; border-radius: 12px; border: 1px solid #b9c0c8; background: #e6e9ec; color: #555; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .switch.on { background: #1a7f4b; color: #fff; border-color: #1a7f4b; }
+  .combo { position: relative; }
+  .combo input { display: block; width: 100%; box-sizing: border-box; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+  .combo .list { border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; margin-top: 2px; max-height: 150px; overflow: hidden; }
+  .combo .opt { padding: 7px 9px; font-size: 13px; cursor: pointer; border-bottom: 1px solid #f0f1f3; }
+  .combo .opt:last-child { border-bottom: 0; }
+  .combo .opt.hi { background: #e3edff; }
+  .stepper { display: inline-flex; align-items: center; gap: 8px; }
+  .stepper .val { min-width: 34px; text-align: center; font-weight: 600; }
+  .stepper .btn { padding: 4px 11px; }
+  .chip { display: inline-block; margin: 0 4px 4px 0; padding: 3px 9px; border-radius: 11px; font-size: 12px; background: #e3edff; color: #1d4aa8; cursor: pointer; border: 0; }
+  .chip.on { background: #2f6fed; color: #fff; }
+  .star { background: none; border: 0; font-size: 26px; color: #c7ccd1; cursor: pointer; padding: 0 2px; }
+  .star.on { color: #e5a400; }
+  .tnode { padding: 5px 0; font-size: 14px; display: flex; align-items: center; }
+  .tnode .tog { width: 22px; text-align: center; color: #5b6570; cursor: pointer; font-size: 12px; }
+  .tnode .nm { cursor: pointer; padding: 2px 6px; border-radius: 4px; }
+  .tnode .nm.sel { background: #2f6fed; color: #fff; }
+  .acc-h { display: block; width: 100%; text-align: left; padding: 11px 12px; font-size: 14px; font-weight: 600; background: #fff; border: 1px solid #dde1e6; border-radius: 6px; margin-top: 6px; cursor: pointer; color: #1f2328; }
+  .acc-b { padding: 10px 12px; border: 1px solid #dde1e6; border-top: 0; background: #fff; border-radius: 0 0 6px 6px; }
+  table.tbl { border-collapse: collapse; width: 100%; font-size: 13px; background: #fff; }
+  .tbl th { text-align: left; padding: 7px 8px; background: #eef0f3; color: #5b6570; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .tbl td { padding: 7px 8px; border-bottom: 1px solid #eef0f2; }
+  .side { float: left; width: 170px; min-height: 667px; background: #20262d; box-sizing: border-box; padding-top: 6px; }
+  .side .nav { display: block; padding: 10px 14px; color: #c5ccd3; font-size: 14px; cursor: pointer; }
+  .side .nav.on { background: #2f3740; color: #fff; font-weight: 600; }
+  .main { margin-left: 170px; }
+
+
+
+
+  .grid { display: flex; flex-wrap: wrap; gap: 8px; }
+  .sw { width: 100px; height: 54px; border: 3px solid transparent; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: flex-end; justify-content: flex-start; padding: 4px 6px; box-sizing: border-box; }
+  .sw.sel { border-color: #2f6fed; box-shadow: 0 0 0 2px #fff inset; }
+  .dot { width: 78px; height: 38px; border: 3px solid transparent; border-radius: 19px; color: #fff; font-size: 11px; font-weight: 600; cursor: pointer; }
+  .dot.sel { border-color: #1f2328; }
+  .preview { margin: 10px 12px; padding: 12px; border-radius: 8px; border: 1px solid #dde1e6; }
+
+</style>
+<script>
+
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+};
+var wrapEl = function() { return document.getElementById('wrap'); };
+var say = function(templates) { document.getElementById('query').textContent = core.sample(templates); };
+var cap = function(s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+
+// A scroll step when `el` is not fully inside the visible task area; otherwise null.
+var reveal = function(el) {
+  var w = wrapEl().getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > w.bottom - 2) return {type: 'scroll', el: wrapEl(), text: 'down', step_text: 'scroll down'};
+  if (r.top < w.top + 2) return {type: 'scroll', el: wrapEl(), text: 'up', step_text: 'scroll up'};
+  return null;
+};
+// Click `el`, scrolling to it first when it is off screen.
+var clickStep = function(el, stepText, expect) {
+  return reveal(el) || {type: 'click', el: el, step_text: stepText, expect: expect};
+};
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var r = reveal(el);
+  if (r) return r;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+
+// A confirm dialog inside #area. buttons: [[label, className, handler]]. Returns {box, btns}.
+var openDialog = function(message, buttons) {
+  closeDialog();
+  var box = mk(document.getElementById('area'), 'div', 'dialog');
+  mk(box, 'p', '', message);
+  var btns = {};
+  buttons.forEach(function(b) {
+    var x = mk(box, 'button', 'btn ' + b[1], b[0]);
+    x.onclick = b[2];
+    btns[b[0]] = x;
+  });
+  dialogBtns = btns;
+  return btns;
+};
+var dialogBtns = null;
+var closeDialog = function() {
+  var d = document.querySelector('#area .dialog');
+  if (d) d.parentNode.removeChild(d);
+  dialogBtns = null;
+};
+
+
+
+var ACCENTS = ['#2f6fed', '#0f8a5f', '#8a3ffc', '#c2410c', '#0e7490', '#b4235a'];
+// Fresh page with a coloured top bar inside #area. Returns the page element.
+var startPage = function(title, sub, accent) {
+  var area = document.getElementById('area');
+  area.innerHTML = ''; wrapEl().scrollTop = 0; dialogBtns = null;
+  var page = mk(area, 'div', 'page');
+  var bar = mk(page, 'div', 'topbar'); bar.style.background = accent;
+  mk(bar, 'span', '', title);
+  if (sub) mk(bar, 'span', 'sub', sub);
+  return page;
+};
+// Oracle step that empties a text field; null once it is empty.
+var clearField = function(el, what) {
+  if (el.value === '') return null;
+  var r = reveal(el); if (r) return r;
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the text in ' + what};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the text in ' + what};
+};
+
+var makeStepper = function(parent, min, max, value, step, unit) {
+  var s = {value: value, min: min, max: max, root: mk(parent, 'span', 'stepper')};
+  s.dec = mk(s.root, 'button', 'btn ghost', '−');
+  s.val = mk(s.root, 'span', 'val', '');
+  s.inc = mk(s.root, 'button', 'btn ghost', '+');
+  var draw = function() { s.val.textContent = s.value + (unit || ''); };
+  s.dec.onclick = function() { s.value = Math.max(s.min, s.value - step); draw(); };
+  s.inc.onclick = function() { s.value = Math.min(s.max, s.value + step); draw(); };
+  draw();
+  return s;
+};
+var stepperStep = function(s, target, what) {
+  if (s.value === target) return null;
+  var up = s.value < target;
+  return clickStep(up ? s.inc : s.dec, (up ? 'increase ' : 'decrease ') + what);
+};
+
+
+var THEMES = [['Dracula', '#282a36', '#f8f8f2'], ['Nord', '#2e3440', '#d8dee9'], ['Solarized Light', '#fdf6e3', '#657b83'], ['Gruvbox', '#282828', '#ebdbb2'],
+  ['Monokai', '#272822', '#f8f8f2'], ['GitHub Light', '#ffffff', '#24292f'], ['One Dark', '#21252b', '#abb2bf'], ['Paper', '#f4ecd8', '#5b4636']];
+var ACCENT_SET = [['Teal', '#0f8a8a'], ['Crimson', '#b3261e'], ['Amber', '#b7791f'], ['Indigo', '#4338ca'], ['Forest', '#2f7d3b'], ['Magenta', '#a21caf'], ['Slate', '#475569'], ['Coral', '#e0614a']];
+var cur = {}, goal = {}, ui = {}, themeEls = {}, accentEls = {}, fontStep = null, applyBtn = null, preview = null, note = null, accent = '';
+
+var genProblem = function() {
+  accent = core.sample(ACCENTS);
+  var themes = core.shuffle(THEMES.slice()), accents = core.shuffle(ACCENT_SET.slice());
+  cur = {theme: themes[0][0], accent: accents[0][0], font: core.randi(12, 17)};
+  goal = {theme: themes[core.randi(1, 6)][0], accent: accents[core.randi(1, 6)][0], font: cur.font + core.sample([-2, -1, 1, 2, 3])};
+  if (core.randf(0, 1) < 0.3) goal.theme = cur.theme;
+  themes = core.shuffle(THEMES.slice()); accents = core.shuffle(ACCENT_SET.slice());
+  draw(themes, accents);
+  var third = goal.theme === cur.theme ? '' : ', the theme ' + goal.theme;
+  say([
+    'Choose the accent colour ' + goal.accent + third + ' and a font size of ' + goal.font + ' px, then Apply.',
+    'In Appearance pick ' + goal.accent + ' as the accent' + third + ', set the font size to ' + goal.font + ' and click Apply.',
+  ]);
+}
+
+var draw = function(themes, accents) {
+  var page = startPage('Appearance', 'Editor preferences', accent);
+  var c1 = mk(page, 'div', 'card'); mk(c1, 'h3', '', 'Colour theme'); var g1 = mk(c1, 'div', 'grid'); themeEls = {};
+  themes.forEach(function(t) {
+    var b = mk(g1, 'button', 'sw' + (cur.theme === t[0] ? ' sel' : ''), t[0]); b.style.background = t[1]; b.style.color = t[2];
+    b.onclick = function() { cur.theme = t[0]; draw(themes, accents); };
+    themeEls[t[0]] = b;
+  });
+  var c2 = mk(page, 'div', 'card'); mk(c2, 'h3', '', 'Accent colour'); var g2 = mk(c2, 'div', 'grid'); accentEls = {};
+  accents.forEach(function(a) {
+    var b = mk(g2, 'button', 'dot' + (cur.accent === a[0] ? ' sel' : ''), a[0]); b.style.background = a[1];
+    b.onclick = function() { cur.accent = a[0]; draw(themes, accents); };
+    accentEls[a[0]] = b;
+  });
+  var c3 = mk(page, 'div', 'card'); mk(c3, 'h3', '', 'Font size');
+  var r = mk(c3, 'div', 'row'); mk(r, 'span', '', 'Editor font');
+  fontStep = makeStepper(r, 10, 22, cur.font, 1, ' px');
+  var sync = function() { cur.font = fontStep.value; };
+  fontStep.dec.addEventListener('click', sync); fontStep.inc.addEventListener('click', sync);
+  var th = THEMES.filter(function(t) { return t[0] === cur.theme; })[0];
+  preview = mk(page, 'div', 'preview', 'const answer = 42;'); preview.style.background = th[1]; preview.style.color = th[2]; preview.style.fontSize = cur.font + 'px';
+  applyBtn = mk(page, 'button', 'btn', 'Apply'); applyBtn.style.margin = '4px 12px 24px';
+  note = mk(page, 'p', 'toast', '');
+  applyBtn.onclick = function() {
+    if (cur.theme === goal.theme && cur.accent === goal.accent && cur.font === goal.font) core.endEpisode(1.0); else note.textContent = 'Preferences applied.';
+  };
+};
+
+window.oracle = function() {
+  if (cur.theme !== goal.theme) return clickStep(themeEls[goal.theme], 'choose the ' + goal.theme + ' theme', goal.theme + ' is selected.');
+  if (cur.accent !== goal.accent) return clickStep(accentEls[goal.accent], 'choose the ' + goal.accent + ' accent', goal.accent + ' is selected.');
+  if (cur.font !== goal.font) return stepperStep(fontStep, goal.font, 'the font size');
+  return clickStep(applyBtn, 'click Apply', 'The preferences are applied.');
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

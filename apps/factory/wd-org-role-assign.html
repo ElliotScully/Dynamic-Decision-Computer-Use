@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Access control</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "select-dropdown", "multi-page-nav", "scroll"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  /* app size: 375x667 task area, query kept outside the screenshot */
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+  #area, #area button, #area input, #area select { font-family: system-ui, sans-serif; }
+  .page { color: #1f2328; min-height: 667px; background: #f6f7f9; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .sub { font-weight: 400; font-size: 12px; opacity: .85; }
+  .card { margin: 10px 12px; padding: 12px; background: #fff; border: 1px solid #dde1e6; border-radius: 8px; }
+  .card h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #5b6570; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; font-size: 14px; color: #fff; cursor: pointer; background: #2f6fed; }
+  .btn.ghost { background: #fff; color: #333; border: 1px solid #b9c0c8; }
+  .btn.danger { background: #b3261e; }
+  .btn.small { padding: 4px 9px; font-size: 12px; }
+  .hint { font-size: 12px; color: #77808a; margin: 3px 0; }
+  .toast { font-size: 12px; color: #1a7f4b; margin: 6px 12px; }
+  .field { display: block; margin: 8px 0; font-size: 13px; color: #44505c; }
+  .field input[type=text], .field input[type=password], .field input[type=number] { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #eef0f2; font-size: 14px; }
+  .row:last-child { border-bottom: 0; }
+  .tabs { display: flex; gap: 2px; padding: 0 10px; background: #fff; border-bottom: 1px solid #dde1e6; overflow: hidden; }
+  .tab { padding: 10px 10px; font-size: 13px; color: #5b6570; cursor: pointer; border: 0; background: none; border-bottom: 2px solid transparent; }
+  .tab.on { color: #1f2328; font-weight: 600; }
+  .dialog { position: fixed; left: 24px; top: 190px; width: 327px; padding: 16px; z-index: 20; background: #fff; border: 1px solid #7d8791; border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+  .dialog p { margin: 0 0 12px; font-size: 14px; }
+  .dialog .btn { margin-right: 8px; }
+  .switch { min-width: 44px; padding: 3px 8px; border-radius: 12px; border: 1px solid #b9c0c8; background: #e6e9ec; color: #555; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .switch.on { background: #1a7f4b; color: #fff; border-color: #1a7f4b; }
+  .combo { position: relative; }
+  .combo input { display: block; width: 100%; box-sizing: border-box; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+  .combo .list { border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; margin-top: 2px; max-height: 150px; overflow: hidden; }
+  .combo .opt { padding: 7px 9px; font-size: 13px; cursor: pointer; border-bottom: 1px solid #f0f1f3; }
+  .combo .opt:last-child { border-bottom: 0; }
+  .combo .opt.hi { background: #e3edff; }
+  .stepper { display: inline-flex; align-items: center; gap: 8px; }
+  .stepper .val { min-width: 34px; text-align: center; font-weight: 600; }
+  .stepper .btn { padding: 4px 11px; }
+  .chip { display: inline-block; margin: 0 4px 4px 0; padding: 3px 9px; border-radius: 11px; font-size: 12px; background: #e3edff; color: #1d4aa8; cursor: pointer; border: 0; }
+  .chip.on { background: #2f6fed; color: #fff; }
+  .star { background: none; border: 0; font-size: 26px; color: #c7ccd1; cursor: pointer; padding: 0 2px; }
+  .star.on { color: #e5a400; }
+  .tnode { padding: 5px 0; font-size: 14px; display: flex; align-items: center; }
+  .tnode .tog { width: 22px; text-align: center; color: #5b6570; cursor: pointer; font-size: 12px; }
+  .tnode .nm { cursor: pointer; padding: 2px 6px; border-radius: 4px; }
+  .tnode .nm.sel { background: #2f6fed; color: #fff; }
+  .acc-h { display: block; width: 100%; text-align: left; padding: 11px 12px; font-size: 14px; font-weight: 600; background: #fff; border: 1px solid #dde1e6; border-radius: 6px; margin-top: 6px; cursor: pointer; color: #1f2328; }
+  .acc-b { padding: 10px 12px; border: 1px solid #dde1e6; border-top: 0; background: #fff; border-radius: 0 0 6px 6px; }
+  table.tbl { border-collapse: collapse; width: 100%; font-size: 13px; background: #fff; }
+  .tbl th { text-align: left; padding: 7px 8px; background: #eef0f3; color: #5b6570; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .tbl td { padding: 7px 8px; border-bottom: 1px solid #eef0f2; }
+  .side { float: left; width: 170px; min-height: 667px; background: #20262d; box-sizing: border-box; padding-top: 6px; }
+  .side .nav { display: block; padding: 10px 14px; color: #c5ccd3; font-size: 14px; cursor: pointer; }
+  .side .nav.on { background: #2f3740; color: #fff; font-weight: 600; }
+  .main { margin-left: 170px; }
+
+
+  .ddbtn { display: block; width: 100%; box-sizing: border-box; text-align: left; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; color: #1f2328; cursor: pointer; }
+
+
+  .treebox { padding: 6px 4px; }
+  .sel-info { font-size: 13px; color: #44505c; margin: 6px 0 10px; }
+
+</style>
+<script>
+
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+};
+var wrapEl = function() { return document.getElementById('wrap'); };
+var say = function(templates) { document.getElementById('query').textContent = core.sample(templates); };
+var cap = function(s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+
+// A scroll step when `el` is not fully inside the visible task area; otherwise null.
+var reveal = function(el) {
+  var w = wrapEl().getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > w.bottom - 2) return {type: 'scroll', el: wrapEl(), text: 'down', step_text: 'scroll down'};
+  if (r.top < w.top + 2) return {type: 'scroll', el: wrapEl(), text: 'up', step_text: 'scroll up'};
+  return null;
+};
+// Click `el`, scrolling to it first when it is off screen.
+var clickStep = function(el, stepText, expect) {
+  return reveal(el) || {type: 'click', el: el, step_text: stepText, expect: expect};
+};
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var r = reveal(el);
+  if (r) return r;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+
+// A confirm dialog inside #area. buttons: [[label, className, handler]]. Returns {box, btns}.
+var openDialog = function(message, buttons) {
+  closeDialog();
+  var box = mk(document.getElementById('area'), 'div', 'dialog');
+  mk(box, 'p', '', message);
+  var btns = {};
+  buttons.forEach(function(b) {
+    var x = mk(box, 'button', 'btn ' + b[1], b[0]);
+    x.onclick = b[2];
+    btns[b[0]] = x;
+  });
+  dialogBtns = btns;
+  return btns;
+};
+var dialogBtns = null;
+var closeDialog = function() {
+  var d = document.querySelector('#area .dialog');
+  if (d) d.parentNode.removeChild(d);
+  dialogBtns = null;
+};
+
+
+
+var ACCENTS = ['#2f6fed', '#0f8a5f', '#8a3ffc', '#c2410c', '#0e7490', '#b4235a'];
+// Fresh page with a coloured top bar inside #area. Returns the page element.
+var startPage = function(title, sub, accent) {
+  var area = document.getElementById('area');
+  area.innerHTML = ''; wrapEl().scrollTop = 0; dialogBtns = null;
+  var page = mk(area, 'div', 'page');
+  var bar = mk(page, 'div', 'topbar'); bar.style.background = accent;
+  mk(bar, 'span', '', title);
+  if (sub) mk(bar, 'span', 'sub', sub);
+  return page;
+};
+// Oracle step that empties a text field; null once it is empty.
+var clearField = function(el, what) {
+  if (el.value === '') return null;
+  var r = reveal(el); if (r) return r;
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the text in ' + what};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the text in ' + what};
+};
+
+// Tree: nodes {name, children?}. Folders expand on click; clicking a name selects it.
+var makeTree = function(parent, nodes, onSelect) {
+  var t = {selected: null, open: {}, root: mk(parent, 'div', 'tree'), nodes: nodes, rows: {}};
+  var draw = function() {
+    t.root.innerHTML = ''; t.rows = {};
+    var walk = function(list, depth, path) {
+      list.forEach(function(n) {
+        var p = path + '/' + n.name;
+        var row = mk(t.root, 'div', 'tnode');
+        row.style.paddingLeft = (depth * 16) + 'px';
+        var tog = mk(row, 'span', 'tog', n.children ? (t.open[p] ? '▾' : '▸') : ' ');
+        if (n.children) tog.onclick = function() { t.open[p] = !t.open[p]; draw(); };
+        var nm = mk(row, 'span', 'nm' + (t.selected === p ? ' sel' : ''), n.name);
+        nm.onclick = function() { t.selected = p; draw(); if (onSelect) onSelect(p); };
+        t.rows[p] = {tog: tog, nm: nm, folder: !!n.children};
+        if (n.children && t.open[p]) walk(n.children, depth + 1, p);
+      });
+    };
+    walk(nodes, 0, '');
+  };
+  t.draw = draw; draw();
+  return t;
+};
+// Oracle step to select the node at `path` ('/a/b/c'): expand collapsed ancestors, then click it.
+var treeStep = function(t, path) {
+  if (t.selected === path) return null;
+  var parts = path.split('/').slice(1), acc = '';
+  for (var i = 0; i < parts.length - 1; i++) {
+    acc += '/' + parts[i];
+    if (!t.open[acc]) return clickStep(t.rows[acc].tog, 'expand ' + parts[i], parts[i] + ' shows its children.');
+  }
+  return clickStep(t.rows[path].nm, 'select ' + parts[parts.length - 1], parts[parts.length - 1] + ' is selected.');
+};
+
+// Custom dropdown (a native <select> is not a candidate): a button plus a list of option rows.
+var makeDropdown = function(parent, options, value, onPick) {
+  var d = {value: value, open: false, root: mk(parent, 'div', 'combo'), btn: null, list: null, opts: {}};
+  d.btn = mk(d.root, 'button', 'ddbtn', '');
+  var render = function() {
+    d.btn.textContent = d.value + ' ▾';
+    if (d.list) { d.root.removeChild(d.list); d.list = null; }
+    d.opts = {};
+    if (!d.open) return;
+    d.list = mk(d.root, 'div', 'list');
+    options.forEach(function(o) {
+      var r = mk(d.list, 'div', 'opt' + (o === d.value ? ' hi' : ''), o);
+      r.onclick = function() { d.value = o; d.open = false; render(); if (onPick) onPick(o); };
+      d.opts[o] = r;
+    });
+  };
+  d.btn.onclick = function() { d.open = !d.open; render(); };
+  render();
+  return d;
+};
+// Oracle step: open the dropdown, then click the wanted option. Null when it already has the value.
+var dropdownStep = function(d, target, what) {
+  if (d.value === target) return null;
+  if (!d.open) return clickStep(d.btn, 'open the ' + what + ' dropdown', 'The ' + what + ' options are listed.');
+  return clickStep(d.opts[target], 'choose ' + target, what + ' is ' + target + '.');
+};
+
+
+var ROLES = ['Viewer', 'Editor', 'Billing admin', 'Security reviewer', 'Owner'];
+var ORG = ['Acme Corp'];
+var tree = null, goalPath = '', goalRole = '', ui = {}, accent = '', assignBtn = null, note = null, role = null, who = '';
+
+var genProblem = function() {
+  accent = core.sample(ACCENTS);
+  var depts = core.shuffle(['Engineering', 'Finance', 'Marketing', 'Support', 'Legal']).slice(0, 3);
+  var subs = {Engineering: ['Platform', 'Mobile', 'Data'], Finance: ['Payroll', 'Procurement'], Marketing: ['Brand', 'Growth'], Support: ['Tier 1', 'Tier 2'], Legal: ['Contracts', 'Privacy']};
+  var nodes = [{name: 'Acme Corp', children: depts.map(function(d) { return {name: d, children: core.shuffle(subs[d].slice()).map(function(s) { return {name: s}; })}; })}];
+  var d = depts[core.randi(0, 3)], s = core.sample(subs[d]);
+  goalPath = '/Acme Corp/' + d + '/' + s; goalRole = core.sample(ROLES);
+  who = core.sample(['svc-deploy@acme.dev', 'priya@acme.dev', 'audit-bot@acme.dev', 'tomas@acme.dev']);
+  var page = startPage('Access', 'Organization', accent); ui = {};
+  var c = mk(page, 'div', 'card'); mk(c, 'h3', '', 'Organization units'); var box = mk(c, 'div', 'treebox');
+  tree = makeTree(box, nodes, function() { draw2(); });
+  ui.info = mk(c, 'div', 'sel-info', 'No unit selected');
+  var c2 = mk(page, 'div', 'card'); mk(c2, 'h3', '', 'Grant access'); mk(c2, 'p', 'hint', 'Principal: ' + who);
+  var rf = mk(c2, 'div', 'field'); mk(rf, 'span', '', 'Role');
+  role = makeDropdown(rf, ROLES, 'Choose a role', null);
+  assignBtn = mk(page, 'button', 'btn', 'Assign role'); assignBtn.style.margin = '4px 12px'; note = mk(page, 'p', 'toast', '');
+  assignBtn.onclick = function() {
+    if (!tree.selected || role.value === 'Choose a role') { note.textContent = 'Select a unit and a role.'; return; }
+    if (tree.selected === goalPath && role.value === goalRole) core.endEpisode(1.0); else note.textContent = 'Role assigned to ' + tree.selected.split('/').pop() + '.';
+  };
+  say([
+    'Give ' + who + ' the ' + goalRole + ' role on the ' + s + ' unit under ' + d + '.',
+    'In the org tree find ' + s + ' (inside ' + d + '), select it and assign the role ' + goalRole + '.',
+    'Assign ' + goalRole + ' to the ' + d + ' > ' + s + ' unit.',
+  ]);
+}
+var draw2 = function() { ui.info.textContent = 'Selected: ' + tree.selected.split('/').slice(1).join(' › '); };
+
+window.oracle = function() {
+  var st = treeStep(tree, goalPath); if (st) return st;
+  var r = dropdownStep(role, goalRole, 'role'); if (r) return r;
+  return clickStep(assignBtn, 'click Assign role', 'The role is assigned.');
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

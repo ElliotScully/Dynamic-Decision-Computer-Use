@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Pop-up shop - drag to cart</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "desktop", "skills": ["click", "drag", "multi-page-nav", "scroll"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 800px; height: 600px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 810px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 810px; }
+  #area { font-size: 14px; padding: 0; }
+
+  .page { font-family: system-ui, sans-serif; color: #222; min-height: 100%; }
+  .page button, .page input, .page select { font-family: inherit; }
+  .top { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: var(--ac); color: #fff; font-weight: 600; }
+  .top .r { font-weight: 400; font-size: 13px; }
+  .nav { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 14px; background: #fff; border-bottom: 1px solid #e3e3e0; font-size: 13px; }
+  .nav .link { padding: 2px 0; }
+  .link { background: none; border: 0; color: #444; font-size: 13px; cursor: pointer; padding: 0; }
+  .link.on { color: var(--ac); font-weight: 600; }
+  .link.u { text-decoration: underline; color: var(--ac); }
+  h2 { margin: 14px 14px 4px; font-size: 17px; }
+  h3 { margin: 10px 14px 4px; font-size: 14px; }
+  .card { margin: 8px 12px; padding: 11px; background: #fff; border-radius: 10px; border: 1px solid #e0e0dc; }
+  .gray { background: #f6f6f4; }
+  .t { display: block; font-size: 15px; font-weight: 600; }
+  .m { display: block; font-size: 12px; color: #777; margin: 2px 0 6px; }
+  .p { font-weight: 600; font-size: 15px; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; background: var(--ac); color: #fff; font-size: 14px; cursor: pointer; }
+  .btn.ghost { background: #fff; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e; }
+  .btn.sm { padding: 5px 10px; font-size: 13px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .bar { margin: 12px 12px; }
+  .pad { padding: 0 14px; }
+  .field { display: block; margin: 10px 12px; font-size: 13px; }
+  .field > span { display: block; margin-bottom: 3px; color: #555; }
+  #area input[type=text], #area input[type=number], #area select { display: block; width: 100%; box-sizing: border-box; padding: 8px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; }
+  .choice { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; }
+  .chip { display: inline-block; margin: 0 6px 6px 0; padding: 6px 12px; border: 1px solid #bbb; border-radius: 16px; background: #fff; font-size: 13px; cursor: pointer; }
+  .chip.on { background: var(--ac); border-color: var(--ac); color: #fff; }
+  .tabs { display: flex; border-bottom: 1px solid #ddd; background: #fff; }
+  .tab { flex: 1; padding: 10px 4px; border: 0; background: none; font-size: 14px; color: #555; border-bottom: 3px solid transparent; cursor: pointer; }
+  .tab.on { color: var(--ac); border-bottom-color: var(--ac); font-weight: 600; }
+  .badge { display: inline-block; padding: 1px 7px; border-radius: 9px; font-size: 11px; background: #eef1ee; color: #355; }
+  .badge.sale { background: #fde7e4; color: #b3261e; }
+  .toast { margin: 8px 12px; padding: 8px 10px; background: #eef6ee; border: 1px solid #b9d9b9; border-radius: 6px; font-size: 13px; }
+  .toast.bad { background: #fdeceb; border-color: #e6b3b0; }
+  .dialog { position: fixed; left: 24px; top: 170px; width: 300px; padding: 16px; z-index: 20; background: #fff; border: 1px solid #888; border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.35); font-family: system-ui, sans-serif; }
+  .dialog h3 { margin: 0 0 8px; font-size: 16px; }
+  .dialog p { margin: 0 0 12px; font-size: 14px; }
+  .dialog .row { margin-top: 10px; justify-content: flex-end; }
+  .dd { position: relative; margin: 10px 12px; }
+  .dd .cur { display: block; width: 100%; box-sizing: border-box; text-align: left; padding: 8px; font-size: 14px; background: #fff; border: 1px solid #bbb; border-radius: 6px; cursor: pointer; }
+  .dd .list { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; background: #fff; border: 1px solid #999; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.2); }
+  .dd .opt { display: block; width: 100%; box-sizing: border-box; text-align: left; padding: 8px; border: 0; background: #fff; font-size: 14px; cursor: pointer; }
+  .dd .opt.on { background: #eef1ee; font-weight: 600; }
+  .cal { margin: 8px 12px; }
+  .cal .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-weight: 600; font-size: 14px; }
+  .cal .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .cal .dn { text-align: center; font-size: 11px; color: #888; }
+  .cal .day { padding: 7px 0; border: 1px solid #ddd; border-radius: 5px; background: #fff; font-size: 13px; cursor: pointer; }
+  .cal .day.on { background: var(--ac); color: #fff; border-color: var(--ac); }
+  .cal .day.off { color: #bbb; background: #f4f4f4; cursor: default; }
+  table.t2 { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.t2 th { text-align: left; padding: 7px 8px; background: #f1f1ee; border-bottom: 1px solid #ddd; font-weight: 600; }
+  table.t2 td { padding: 7px 8px; border-bottom: 1px solid #eee; }
+
+
+</style>
+<script>
+
+// the script runs in <head>, so look the page area up on use
+Object.defineProperty(window, 'wrapEl', {get: function() { return document.getElementById('wrap'); }});
+var $ = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined && text !== null) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+}
+var money = function(n) { return '$' + n.toFixed(2); }
+var themeAccent = function() {
+  var a = core.sample(['#1d6f5f', '#9a3b2e', '#33415c', '#7a4b94', '#b05a00', '#1f5fa8']);
+  document.documentElement.style.setProperty('--ac', a);
+  return a;
+}
+// clear #area and rebuild; keeps the scroll position unless `top` is true
+var rebuild = function(top, build) {
+  var keep = top ? 0 : wrapEl.scrollTop;
+  var area = document.getElementById('area');
+  area.innerHTML = '';
+  var page = $(area, 'div', 'page');
+  build(page);
+  wrapEl.scrollTop = keep;
+  return page;
+}
+var topbar = function(page, brand, right) {
+  var t = $(page, 'div', 'top');
+  $(t, 'span', '', brand);
+  if (right !== undefined) $(t, 'span', 'r', right);
+  return t;
+}
+// row of decoy links (no effect), `active` is highlighted
+var navbar = function(page, labels, active) {
+  var n = $(page, 'div', 'nav');
+  labels.forEach(function(l) { $(n, 'button', 'link' + (l === active ? ' on' : ''), l); });
+  return n;
+}
+var toast = function(parent, msg, bad) {
+  var old = parent.querySelectorAll('.toast');
+  for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
+  return $(parent, 'div', 'toast' + (bad ? ' bad' : ''), msg);
+}
+var offscreen = function(el) {
+  var w = wrapEl.getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > w.bottom - 2) return 'down';
+  if (r.top < w.top + 2) return 'up';
+  return null;
+}
+// scroll first if `el` is not fully inside the page area, then do `act` on it
+var reach = function(el, what, act) {
+  var dir = offscreen(el);
+  if (dir && el.offsetParent !== null && getComputedStyle(el).position !== 'fixed' && !el.closest('.dialog')) {
+    return {type: 'scroll', el: wrapEl, text: dir, step_text: 'scroll ' + dir + ' to ' + what};
+  }
+  act.el = el;
+  return act;
+}
+var clickOrScroll = function(el, what, expect) {
+  return reach(el, what, {type: 'click', step_text: 'click ' + what, expect: expect});
+}
+// type `text` into `el`; clears a wrong value first (click, Ctrl+A, Backspace). Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var dir = offscreen(el);
+  if (dir) return {type: 'scroll', el: wrapEl, text: dir, step_text: 'scroll ' + dir + ' to ' + what};
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+// make `el` draggable with the mouse; onDrop(elementUnderPointer) runs on release after a move
+var makeDraggable = function(el, onDrop) {
+  el.classList.add('ui-draggable');
+  el.style.userSelect = 'none'; el.style.cursor = 'grab';
+  el.addEventListener('mousedown', function(e) {
+    if (e.button !== 0) return;
+    var moved = false;
+    var move = function() { moved = true; };
+    var up = function(ev) {
+      document.removeEventListener('mousemove', move);
+      document.removeEventListener('mouseup', up);
+      if (moved) onDrop(document.elementFromPoint(ev.clientX, ev.clientY));
+    };
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', up);
+    e.preventDefault();
+  });
+}
+
+var STOCK = [['Ceramic Vase', 38], ['Beeswax Candle', 16], ['Linen Tea Towel', 14], ['Brass Bookends', 44], ['Wooden Spoon Set', 19], ['Glass Carafe', 27], ['Enamel Pin Pack', 9], ['Woven Basket', 33]];
+var items = [], cart = [], target = [], view = 'shop', ui = {};
+
+var genProblem = function() {
+  themeAccent();
+  items = core.shuffle(STOCK.slice()).slice(0, 6).map(function(s, i) { return {id: i, name: s[0], price: s[1]}; });
+  cart = []; view = 'shop';
+  target = core.shuffle(items.slice()).slice(0, core.randi(1, 3)).map(function(x) { return x.id; });
+  render(true);
+  var names = target.map(function(id) { return items[id].name; });
+  var what = names.join(' and the ');
+  d3.select('#query').html(core.sample([
+    'Drag the ' + what + ' into the cart box, then click Checkout.',
+    'Add the ' + what + ' by dragging it onto the cart, and check out.',
+    'Check out with only the ' + what + ': drag it to the cart area first.',
+  ]));
+}
+
+var matches = function() { return cart.slice().sort().join() === target.slice().sort().join(); }
+
+var render = function(top) {
+  ui = {tile: {}, rm: {}};
+  rebuild(top, function(page) {
+    topbar(page, 'Pop-up Shop', 'Cart: ' + cart.length + ' item(s)');
+    navbar(page, ['Home', 'Gifts', 'Kitchen', 'About'], 'Gifts');
+    var cols = $(page, 'div', ''); cols.style.display = 'flex';
+    var left = $(cols, 'div', ''); left.style.width = '520px';
+    var right = $(cols, 'div', ''); right.style.width = '280px';
+    $(left, 'h2', '', 'Shop');
+    var grid = $(left, 'div', ''); grid.style.cssText = 'display:flex;flex-wrap:wrap;';
+    items.forEach(function(x) {
+      var inCart = cart.indexOf(x.id) >= 0;
+      var t = $(grid, 'div', 'card');
+      t.style.width = '140px'; t.style.opacity = inCart ? '0.45' : '1';
+      var a = $(t, 'span', 't', x.name);
+      $(t, 'span', 'm', money(x.price));
+      makeDraggable(t, function(under) {
+        if (under && under.closest('.dz') && cart.indexOf(x.id) < 0) { cart.push(x.id); render(); }
+      });
+      ui.tile[x.id] = t;
+    });
+    $(right, 'h2', '', 'Your cart');
+    var dz = $(right, 'div', 'card dz gray'); dz.style.minHeight = '230px'; dz.style.border = '2px dashed #999';
+    ui.zone = $(dz, 'span', 'm ui-droppable', cart.length ? 'Drop more items here' : 'Drop items here');
+    cart.forEach(function(id) {
+      var r = $(dz, 'div', 'between');
+      $(r, 'span', '', items[id].name);
+      ui.rm[id] = $(r, 'button', 'link u', 'Remove');
+      ui.rm[id].onclick = function() { cart.splice(cart.indexOf(id), 1); render(); };
+    });
+    ui.checkout = $(right, 'button', 'btn', 'Checkout'); ui.checkout.style.margin = '6px 12px';
+    ui.checkout.onclick = function() {
+      if (matches()) core.endEpisode(1.0); else toast(right, 'Your cart is not what you asked for.', true);
+    };
+  });
+}
+
+window.oracle = function() {
+  for (var i = 0; i < cart.length; i++) if (target.indexOf(cart[i]) < 0) return clickOrScroll(ui.rm[cart[i]], 'Remove on ' + items[cart[i]].name, 'The item leaves the cart.');
+  for (var j = 0; j < target.length; j++) {
+    if (cart.indexOf(target[j]) < 0) return {type: 'drag', el: ui.tile[target[j]], target: ui.zone, step_text: 'drag ' + items[target[j]].name + ' into the cart box', expect: items[target[j]].name + ' is listed in the cart.'};
+  }
+  return clickOrScroll(ui.checkout, 'Checkout', 'The order is placed.');
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

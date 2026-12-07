@@ -1,0 +1,174 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  body { font-family: var(--font-sans, system-ui, sans-serif); margin: 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 28px 24px; }
+  h3 { font-size: 14px; margin: 0 0 2px; font-weight: 600; }
+  .sub { font-size: 12px; color: var(--muted-foreground, #777); margin: 0 0 8px; line-height: 1.35; }
+  .legend { display: flex; gap: 14px; font-size: 12px; margin-bottom: 6px; flex-wrap: wrap; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px;
+    margin-right: 5px; vertical-align: -1px; background: var(--c); }
+  svg { width: 100%; display: block; overflow: visible; }
+  svg text { font-size: 11px; fill: var(--foreground, #222); }
+  svg .muted { fill: var(--muted-foreground, #777); }
+  svg .gridline { stroke: var(--border, #ddd); stroke-width: 1; }
+  .bar:hover, .dot:hover { opacity: .8; }
+  #tip { position: fixed; pointer-events: none; background: var(--popover, #fff); color: var(--popover-foreground, #222);
+    border: 1px solid var(--border, #ddd); border-radius: 6px; padding: 5px 8px; font-size: 12px; display: none; z-index: 9; }
+  .note { font-size: 11px; color: var(--muted-foreground, #777); margin-top: 4px; line-height: 1.4; }
+</style></head>
+<body>
+<div class="grid">
+  <div>
+    <h3>MiniWoB++, 25-task v1 suite</h3>
+    <p class="sub">Episode success, held-out seeds. Each stage builds on the last.</p>
+    <div id="c1"></div>
+    <p class="note">Base model: 3 seeds per task. All others: 10 seeds per task. SFT-a and SFT-b trained on some tasks that later became held-out in v2.</p>
+  </div>
+  <div>
+    <h3>MiniWoB++, 94-task v2 suite</h3>
+    <p class="sub">74 training tasks vs 20 tasks never seen in any training stage.</p>
+    <div class="legend"><span style="--c:var(--chart-1)">Training tasks</span><span style="--c:var(--chart-2)">Held-out tasks</span></div>
+    <div id="c2"></div>
+    <p class="note">Dashed line: the Qwen3.8-27B teacher on the training tasks (73.6%). The base model was not run on the training tasks.</p>
+  </div>
+  <div>
+    <h3>ScreenSpot-v2: point at the named element</h3>
+    <p class="sub">Accuracy. Ours vs published models of similar size.</p>
+    <div class="legend"><span style="--c:var(--chart-1)">Ours (300-example subset)</span><span style="--c:var(--chart-3)">Published, full benchmark</span></div>
+    <div id="c3"></div>
+    <p class="note">Qwen3-VL-2B is our base model; UI-Venus-1.5 measured it at 85.6%, close to our 85.3%. SFT-c scored 0% because choice-only fine-tuning erased its coordinate output; SFT-d mixes grounding replay into SFT and recovers it.</p>
+  </div>
+  <div>
+    <h3>Mind2Web real websites: step success</h3>
+    <p class="sub">Correct element and operation, 100 steps per split.</p>
+    <div class="legend"><span style="--c:var(--chart-3)">Base zero-shot</span><span style="--c:var(--chart-2)">SFT-c (MiniWoB only)</span><span style="--c:var(--chart-1)">SFT-d (+ Mind2Web train)</span></div>
+    <div id="c4"></div>
+    <p class="note">Our setup offers ~30 candidate elements per step, so these numbers are not comparable to published Mind2Web leaderboards.</p>
+  </div>
+  <div>
+    <h3>S2-c mid-training</h3>
+    <p class="sub">Pointer head accuracy on validation screens by training step.</p>
+    <div class="legend"><span style="--c:var(--chart-1)">Real screens (OS-Atlas)</span><span style="--c:var(--chart-2)">MiniWoB screens</span></div>
+    <div id="c5"></div>
+    <p class="note">Stopped at step 1500 (crash at 1610). On ScreenSpot-v2 the S2-c pointer scores 76.3%, up from 41.3% for S2-b (MiniWoB only).</p>
+  </div>
+</div>
+<div id="tip"></div>
+<script>
+const NS = "http://www.w3.org/2000/svg", tip = document.getElementById("tip");
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  parent.appendChild(e); return e;
+}
+function hover(e, html) {
+  e.addEventListener("mousemove", ev => { tip.innerHTML = html; tip.style.display = "block";
+    tip.style.left = ev.clientX + 12 + "px"; tip.style.top = ev.clientY + 12 + "px"; });
+  e.addEventListener("mouseleave", () => tip.style.display = "none");
+}
+// Horizontal bars. rows: [{label, value, color, note}] ; values in %.
+function hbars(id, rows, labelW = 170) {
+  const host = document.getElementById(id), W = host.clientWidth || 360, rowH = 24, H = rows.length * rowH + 18;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H }, host);
+  const x0 = labelW, x1 = W - 40, sx = v => x0 + (x1 - x0) * v / 100;
+  for (const t of [0, 25, 50, 75, 100]) {
+    el("line", { x1: sx(t), x2: sx(t), y1: 0, y2: H - 16, class: "gridline" }, svg);
+    el("text", { x: sx(t), y: H - 3, "text-anchor": "middle", class: "muted" }, svg, t + "%");
+  }
+  rows.forEach((r, i) => {
+    const y = i * rowH + 4, w = Math.max(sx(r.value) - x0, 2);
+    el("text", { x: x0 - 8, y: y + 12, "text-anchor": "end", "font-weight": r.bold ? 600 : 400 }, svg, r.label);
+    const b = el("rect", { x: x0, y: y + 2, width: w, height: 14, rx: 3, fill: r.color, class: "bar" }, svg);
+    el("text", { x: x0 + w + 5, y: y + 13 }, svg, r.value.toFixed(1) + "%");
+    hover(b, `<b>${r.label}</b>: ${r.value.toFixed(1)}%${r.note ? "<br>" + r.note : ""}`);
+  });
+}
+// Vertical grouped bars. groups: [{label, values:[v|null]}], series: [{name,color}]
+function vbars(id, groups, series, ref) {
+  const host = document.getElementById(id), W = host.clientWidth || 360, H = 220, top = 10, bot = 34, left = 34;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H }, host);
+  const sy = v => top + (H - top - bot) * (1 - v / 100);
+  for (const t of [0, 25, 50, 75, 100]) {
+    el("line", { x1: left, x2: W, y1: sy(t), y2: sy(t), class: "gridline" }, svg);
+    el("text", { x: left - 6, y: sy(t) + 4, "text-anchor": "end", class: "muted" }, svg, t + "%");
+  }
+  const gw = (W - left) / groups.length, bw = Math.min(28, (gw - 16) / series.length - 2);
+  groups.forEach((g, gi) => {
+    const cx = left + gw * gi + gw / 2, n = series.length, start = cx - (n * (bw + 2) - 2) / 2;
+    g.values.forEach((v, si) => {
+      if (v == null) return;
+      const x = start + si * (bw + 2);
+      const b = el("rect", { x, y: sy(v), width: bw, height: sy(0) - sy(v), rx: 3, fill: series[si].color, class: "bar" }, svg);
+      el("text", { x: x + bw / 2, y: sy(v) - 4, "text-anchor": "middle" }, svg, Math.round(v));
+      hover(b, `<b>${g.label}</b> · ${series[si].name}: ${v.toFixed(1)}%`);
+    });
+    g.label.split("\n").forEach((line, li) =>
+      el("text", { x: cx, y: H - bot + 15 + li * 12, "text-anchor": "middle" }, svg, line));
+  });
+  if (ref) {
+    el("line", { x1: left, x2: W, y1: sy(ref.value), y2: sy(ref.value), stroke: "var(--muted-foreground, #777)",
+      "stroke-dasharray": "4 3", "stroke-width": 1.5 }, svg);
+    el("text", { x: W - 2, y: sy(ref.value) - 4, "text-anchor": "end", class: "muted" }, svg, ref.label);
+  }
+}
+function lines(id, xs, series) {
+  const host = document.getElementById(id), W = host.clientWidth || 360, H = 200, top = 10, bot = 30, left = 34, right = 14;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H }, host);
+  const xmax = 1500, sx = x => left + (W - left - right) * x / xmax, sy = v => top + (H - top - bot) * (1 - v / 100);
+  for (const t of [0, 25, 50, 75, 100]) {
+    el("line", { x1: left, x2: W - right, y1: sy(t), y2: sy(t), class: "gridline" }, svg);
+    el("text", { x: left - 6, y: sy(t) + 4, "text-anchor": "end", class: "muted" }, svg, t + "%");
+  }
+  for (const t of [0, 500, 1000, 1500])
+    el("text", { x: sx(t), y: H - 10, "text-anchor": "middle", class: "muted" }, svg, t);
+  for (const s of series) {
+    el("polyline", { points: xs.map((x, i) => `${sx(x)},${sy(s.values[i])}`).join(" "), fill: "none",
+      stroke: s.color, "stroke-width": 2 }, svg);
+    xs.forEach((x, i) => {
+      const d = el("circle", { cx: sx(x), cy: sy(s.values[i]), r: 4, fill: s.color, stroke: "var(--background, #fff)", "stroke-width": 2, class: "dot" }, svg);
+      hover(d, `<b>${s.name}</b>, step ${x}: ${s.values[i].toFixed(1)}%`);
+    });
+    const last = s.values.length - 1;
+    el("text", { x: sx(xs[last]) - 8, y: sy(s.values[last]) + (s.labelDy || -10), "text-anchor": "end" }, svg, s.values[last].toFixed(0) + "%");
+  }
+}
+const C1 = "var(--chart-1)", C2 = "var(--chart-2)", C3 = "var(--chart-3)";
+hbars("c1", [
+  { label: "Base, decide", value: 52, color: C3 },
+  { label: "Base, reason", value: 67, color: C3 },
+  { label: "SFT-a, decide", value: 86, color: C1 },
+  { label: "SFT-b (on S2), decide", value: 94.8, color: C1 },
+  { label: "SFT-b + 27B escalation", value: 96.0, color: C1, bold: true, note: "13% of steps sent to Qwen3.8-27B" },
+], 150);
+vbars("c2", [
+  { label: "Base", values: [null, 31] },
+  { label: "SFT-c", values: [78.8, 48] },
+  { label: "RL (rl-b)", values: [80.2, 47] },
+  { label: "SFT-d", values: [81.1, 46] },
+  { label: "SFT-c +\n27B escalation", values: [null, 64] },
+], [{ name: "Training tasks", color: C1 }, { name: "Held-out tasks", color: C2 }],
+  { value: 73.6, label: "teacher 73.6%" });
+hbars("c3", [
+  { label: "Ours: SFT-d text output", value: 86.3, color: C1, bold: true, note: "Grounding replay in SFT" },
+  { label: "Qwen3-VL-2B (our base)", value: 85.3, color: C1, note: "Our measurement, native point_2d output" },
+  { label: "UI-TARS-2B", value: 84.7, color: C3, note: "UI-TARS paper" },
+  { label: "Qwen2.5-VL-3B", value: 80.9, color: C3, note: "GUI-Actor paper; other papers report 70.4" },
+  { label: "ShowUI-2B", value: 77.3, color: C3, note: "GUI-Eyes paper" },
+  { label: "Ours: S2-c pointer head", value: 76.3, color: C1, note: "Single pass, no generated tokens" },
+  { label: "OS-Atlas-4B", value: 71.9, color: C3, note: "OS-Atlas / UI-TARS papers" },
+  { label: "Ours: S2-b pointer head", value: 41.3, color: C1, note: "Trained on MiniWoB only, 2048 visual tokens" },
+  { label: "Ours: SFT-c text output", value: 0, color: C1, note: "Forgot coordinate output after choice-only SFT" },
+], 165);
+vbars("c4", [
+  { label: "Cross-task", values: [18, 40, 73] },
+  { label: "Cross-website", values: [13, 29, 67] },
+  { label: "Cross-domain", values: [13, 40, 74] },
+], [{ name: "Base zero-shot", color: C3 }, { name: "SFT-c", color: C2 }, { name: "SFT-d", color: C1 }]);
+lines("c5", [0, 250, 500, 750, 1000, 1250, 1500], [
+  { name: "Real screens (OS-Atlas)", color: C1, values: [0, 40.5, 65.5, 71, 74, 74.5, 72.5] },
+  { name: "MiniWoB screens", color: C2, values: [1.3, 28.4, 51.7, 59, 61.6, 68.1, 72.1], labelDy: 18 },
+]);
+</script>
+</body></html>

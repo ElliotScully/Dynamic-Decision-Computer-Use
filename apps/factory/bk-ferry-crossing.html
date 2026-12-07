@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Blue Strait Ferries</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "type", "radio", "checkbox", "date-picker", "multi-page-nav"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #f6f6f4; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+
+  #area { font-size: 14px; padding: 0; }
+  #area * { box-sizing: border-box; }
+  .page { font-family: system-ui, sans-serif; color: #222; min-height: 667px; background: #f6f6f4; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .nav { font-size: 13px; font-weight: 400; opacity: .9; margin-left: 12px; background: none; border: 0; color: #fff; cursor: pointer; padding: 2px 0; }
+  .card { margin: 10px 12px; padding: 12px; background: #fff; border-radius: 10px; border: 1px solid #e2e2de; }
+  .card .title { display: block; font-size: 15px; font-weight: 600; }
+  .card .meta { display: block; font-size: 12px; color: #777; margin: 2px 0 6px; }
+  .btn { padding: 9px 16px; border: 0; border-radius: 6px; color: #fff; font-size: 14px; cursor: pointer; }
+  .btn.ghost { background: #fff !important; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e !important; }
+  .btn[disabled] { opacity: .45; cursor: default; }
+  .sec { margin: 12px 12px 4px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #666; }
+  .field { display: block; margin: 8px 12px; font-size: 13px; color: #444; }
+  .field > span { display: block; margin-bottom: 3px; }
+  #area input[type=text] { display: block; width: 100%; padding: 8px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; }
+  .row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 14px; }
+  .choice { display: flex; align-items: center; padding: 6px 0; font-size: 14px; }
+  .choice input { margin-right: 8px; }
+  .msg { margin: 8px 12px; padding: 8px 10px; font-size: 13px; background: #eef3ff; border-radius: 6px; color: #234; }
+  .tabs { display: flex; margin: 0 12px; border-bottom: 1px solid #ccc; }
+  .tab { padding: 8px 12px; font-size: 14px; background: none; border: 0; border-bottom: 3px solid transparent; cursor: pointer; color: #555; }
+  .tab.on { border-bottom-color: var(--ac); color: #111; font-weight: 600; }
+  button.chip { display: inline-block; padding: 6px 10px; margin: 0 6px 6px 0; font-size: 13px; border: 1px solid #bbb; border-radius: 16px; background: #fff; cursor: pointer; color: #333; }
+  button.chip.on { background: var(--ac); color: #fff; border-color: var(--ac); }
+  button.chip.off { color: #aaa; text-decoration: line-through; cursor: default; background: #f0f0f0; }
+  .stepper { display: inline-flex; align-items: center; }
+  .st-btn { width: 30px; height: 30px; border: 1px solid #aaa; background: #fff; border-radius: 15px; font-size: 16px; cursor: pointer; line-height: 1; padding: 0; }
+  .st-val { min-width: 34px; text-align: center; font-size: 15px; font-weight: 600; }
+  .cal { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 8px; margin: 8px 12px; }
+  .cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .cal-head button { width: 30px; height: 28px; border: 0; background: #eee; border-radius: 6px; font-size: 16px; cursor: pointer; padding: 0; }
+  .cal-title { font-weight: 600; font-size: 14px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+  .cal-dow { font-size: 11px; color: #888; padding: 3px 0; }
+  .day { padding: 6px 0; border: 0; background: #fff; border-radius: 6px; font-size: 13px; cursor: pointer; color: #222; }
+  .day.today { font-weight: 700; text-decoration: underline; }
+  .day.off { color: #bbb; cursor: default; text-decoration: line-through; background: #fafafa; }
+  .day.sel { background: var(--ac); color: #fff; }
+  .day.mid { background: #dfe9f7; }
+  .dd { position: relative; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px 10px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; cursor: pointer; color: #222; }
+  .dd-btn::after { content: ' \25BE'; float: right; color: #777; }
+  .dd-list { border: 1px solid #bbb; border-radius: 6px; background: #fff; margin-top: 2px; max-height: 190px; overflow: hidden; }
+  .dd-opt { padding: 7px 10px; font-size: 14px; cursor: pointer; color: #222; border-bottom: 1px solid #f0f0f0; }
+  .dd-opt.on { background: #e8eefb; font-weight: 600; }
+  .dialog { position: fixed; left: 24px; top: 170px; width: 327px; padding: 16px; z-index: 21; background: #fff; border-radius: 10px; box-shadow: 0 0 0 2000px rgba(0,0,0,.45); }
+  .dialog h3 { margin: 0 0 6px; font-size: 16px; }
+  .dialog p { margin: 0 0 12px; font-size: 14px; color: #444; }
+  .dialog .btn { margin-right: 8px; }
+  .price { font-weight: 700; font-size: 15px; }
+  .tag { display: inline-block; padding: 1px 7px; font-size: 11px; border-radius: 8px; background: #e6eee9; color: #264; margin-left: 4px; }
+  .foot { text-align: center; font-size: 11px; color: #999; padding: 14px 0 20px; }
+
+  .box { margin: 4px 12px; }
+  .pax { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; }
+  .sail { display: flex; justify-content: space-between; align-items: center; }
+  .big { font-size: 18px; font-weight: 700; }
+</style>
+<script>
+
+var h = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+};
+var wrapEl = null, areaEl = null;
+document.addEventListener('DOMContentLoaded', function() { wrapEl = document.getElementById('wrap'); areaEl = document.getElementById('area'); });
+var say = function(templates) { document.getElementById('query').textContent = core.sample(templates); };
+
+// Click `el`, or scroll first when it is out of view (the page scrolls inside #wrap).
+var act = function(el, stepText, expect, type) {
+  var r = el.getBoundingClientRect(), w = wrapEl.getBoundingClientRect();
+  if (r.bottom > w.bottom - 1) return {type: 'scroll', el: wrapEl, text: 'down', step_text: 'scroll down to ' + stepText};
+  if (r.top < w.top) return {type: 'scroll', el: wrapEl, text: 'up', step_text: 'scroll up to ' + stepText};
+  return {type: type || 'click', el: el, step_text: stepText, expect: expect};
+};
+
+// Put `text` into `el`: type it if empty, otherwise clear it first (click, Ctrl+A, Backspace),
+// because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var r = el.getBoundingClientRect(), w = wrapEl.getBoundingClientRect();
+  if (r.bottom > w.bottom - 1 || r.top < w.top) return act(el, what);
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var DOWS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+var pad2 = function(n) { return (n < 10 ? '0' : '') + n; };
+var dkey = function(y, m, d) { var t = new Date(Date.UTC(y, m, d)); return t.getUTCFullYear() + '-' + pad2(t.getUTCMonth() + 1) + '-' + pad2(t.getUTCDate()); };
+var dparse = function(k) { var p = k.split('-'); return {y: +p[0], m: +p[1] - 1, d: +p[2]}; };
+var dadd = function(k, n) { var p = dparse(k); return dkey(p.y, p.m, p.d + n); };
+var ddow = function(k) { var p = dparse(k); return new Date(Date.UTC(p.y, p.m, p.d)).getUTCDay(); };
+var ddiff = function(a, b) { var p = dparse(a), q = dparse(b); return Math.round((Date.UTC(q.y, q.m, q.d) - Date.UTC(p.y, p.m, p.d)) / 86400000); };
+var dshort = function(k) { var p = dparse(k); return DOWS[ddow(k)] + ' ' + p.d + ' ' + MONTHS[p.m].slice(0, 3); };
+var dfull = function(k) { var p = dparse(k); return MONTHS[p.m] + ' ' + p.d; };
+var dtitle = function(k) { var p = dparse(k); return MONTHS[p.m] + ' ' + p.d + ', ' + p.y; };
+// a seeded "today" so month boundaries show up in some seeds
+var pickToday = function() { return dkey(2026, 1, core.randi(14, 30)); };
+
+var stepper = function(parent, o) {
+  var s = {value: o.value, el: h(parent, 'span', 'stepper')};
+  s.minus = h(s.el, 'button', 'st-btn', '\u2212');
+  s.val = h(s.el, 'span', 'st-val', String(o.value));
+  s.plus = h(s.el, 'button', 'st-btn', '+');
+  s.set = function(v) {
+    v = Math.max(o.min, Math.min(o.max, v));
+    s.value = v; s.val.textContent = String(v);
+    if (o.onChange) o.onChange(v);
+  };
+  s.minus.onclick = function() { s.set(s.value - 1); };
+  s.plus.onclick = function() { s.set(s.value + 1); };
+  // oracle helper: click toward `goal`, null when there
+  s.step = function(goal, what) {
+    if (s.value === goal) return null;
+    var up = s.value < goal;
+    return act(up ? s.plus : s.minus, (up ? 'increase ' : 'decrease ') + what);
+  };
+  return s;
+};
+
+var msgEl = null;
+var flash = function(t) { msgEl.textContent = t; msgEl.style.display = 'block'; };
+// page with a colored top bar, nav links that only flash a notice, and a hidden notice line
+var shell = function(brand, accent, links) {
+  areaEl.innerHTML = '';
+  var page = h(areaEl, 'div', 'page');
+  page.style.setProperty('--ac', accent);
+  var top = h(page, 'div', 'topbar'); top.style.background = accent;
+  h(top, 'span', '', brand);
+  var nav = h(top, 'span');
+  (links || []).forEach(function(l) { h(nav, 'button', 'nav', l).onclick = function() { flash(l + ' is not available in this preview.'); }; });
+  msgEl = h(page, 'div', 'msg'); msgEl.style.display = 'none';
+  return page;
+};
+var chip = function(parent, text, cls, onclick) {
+  var c = h(parent, 'button', 'chip ' + (cls || ''), text);
+  if (onclick && cls !== 'off') c.onclick = onclick;
+  return c;
+};
+
+var PEOPLE = ['Ada Quill', 'Ben Hart', 'Chloe Reyes', 'Dev Patel', 'Ines Moreau', 'Kofi Mensah', 'Mira Stone', 'Jon Alder',
+              'Priya Nair', 'Tomas Weber', 'Lena Ortiz', 'Sam Okafor', 'Yuki Tanaka', 'Rosa Bianchi', 'Omar Haddad', 'Nora Lindgren'];
+var ACCENTS = ['#1d6f5f', '#9a3b2e', '#33415c', '#7a4b94', '#b45309', '#0e7490'];
+
+var VEHICLES = [['Foot passenger', 0], ['Car', 55], ['Motorcycle', 24], ['Camper van', 98]];
+var ROUTES = ['Harbor to Isla Verde', 'Harbor to Port Sable'];
+var TIMES = ['06:45', '09:30', '12:15', '15:00', '17:45', '20:30'];
+var SHOW = ['Show sailings', 'Check availability', 'Find a crossing'];
+var BOOK = ['Book crossing', 'Confirm booking', 'Pay and book'];
+var S = null, T = null, ui = {};
+
+var dmy = function(k) { var p = dparse(k); return pad2(p.d) + '/' + pad2(p.m + 1) + '/' + p.y; };
+
+var genProblem = function() {
+  var today = pickToday();
+  var veh = core.sample(VEHICLES);
+  var times = core.shuffle(TIMES.slice()).slice(0, 4).sort();
+  var fares = core.shuffle([12, 15, 18, 22]).slice(0, 4);
+  var sails = times.map(function(t, i) { return {time: t, fare: fares[i]}; });
+  var mode = core.sample(['at', 'earliest', 'cheapest']);
+  var pick = mode === 'earliest' ? sails[0] : mode === 'cheapest' ? sails.slice().sort(function(a, b) { return a.fare - b.fare; })[0] : core.sample(sails);
+  T = {veh: veh[0], date: dadd(today, core.randi(2, 30)), pax: core.randi(1, 5), time: pick.time, flex: core.randf(0, 1) < 0.5, route: core.sample(ROUTES)};
+  S = {today: today, sails: sails, route: ROUTES[0], veh: null, date: '', pax: 2, view: 'search', searched: null, chosen: null, flex: false,
+       accent: core.sample(['#0369a1', '#0f766e', '#7c2d12', '#4c1d95']), show: core.sample(SHOW), book: core.sample(BOOK)};
+  render();
+  var which = mode === 'earliest' ? 'the earliest sailing' : mode === 'cheapest' ? 'the cheapest sailing' : 'the ' + pick.time + ' sailing';
+  var flex = T.flex ? 'with the flexible ticket' : 'without the flexible ticket';
+  var pax = T.pax + (T.pax === 1 ? ' passenger' : ' passengers');
+  say([
+    'Book ' + which + ' on ' + T.route + ' for ' + pax + ' with a ' + T.veh.toLowerCase() + ' on "' + dmy(T.date) + '", ' + flex + '.',
+    'Travel on "' + dmy(T.date) + '": ' + T.route + ', ' + T.veh.toLowerCase() + ', ' + pax + ', ' + which + ', ' + flex + '.',
+    'Make sure ' + pax + ' and a ' + T.veh.toLowerCase() + ' are booked on ' + which + ' of ' + T.route + ' on "' + dmy(T.date) + '" ' + flex + '.',
+  ]);
+};
+
+var render = function() {
+  var page = shell('Blue Strait', S.accent, ['Timetable', 'Help']);
+  if (S.view === 'search') renderSearch(page);
+  else if (S.view === 'sailings') renderSailings(page);
+  else renderConfirm(page);
+};
+
+var renderSearch = function(page) {
+  h(page, 'div', 'sec', 'Route');
+  var rb = h(page, 'div', 'box'); ui.route = {};
+  ROUTES.forEach(function(r) {
+    var l = h(rb, 'label', 'choice'), i = h(l, 'input'); i.type = 'radio'; i.name = 'route'; i.checked = S.route === r;
+    i.onclick = function() { S.route = r; };
+    h(l, 'span', '', r); ui.route[r] = i;
+  });
+  h(page, 'div', 'sec', 'Vehicle');
+  var vb = h(page, 'div', 'box'); ui.veh = {};
+  VEHICLES.forEach(function(v) {
+    var l = h(vb, 'label', 'choice'), i = h(l, 'input'); i.type = 'radio'; i.name = 'veh'; i.checked = S.veh === v[0];
+    i.onclick = function() { S.veh = v[0]; };
+    h(l, 'span', '', v[0] + (v[1] ? ' · +$' + v[1] : '')); ui.veh[v[0]] = i;
+  });
+  var f = h(page, 'label', 'field'); h(f, 'span', '', 'Travel date (DD/MM/YYYY)');
+  ui.date = h(f, 'input'); ui.date.type = 'text'; ui.date.placeholder = 'DD/MM/YYYY'; ui.date.value = S.date;
+  ui.date.oninput = function() { S.date = ui.date.value; };
+  var r = h(page, 'div', 'pax'); h(r, 'span', '', 'Passengers');
+  ui.pax = stepper(r, {value: S.pax, min: 1, max: 9, onChange: function(v) { S.pax = v; }});
+  ui.go = h(page, 'button', 'btn', S.show); ui.go.style.cssText = 'margin:8px 12px 16px;background:' + S.accent;
+  ui.go.onclick = function() {
+    if (!S.veh || !/^\d\d\/\d\d\/\d{4}$/.test(S.date)) { flash('Choose a vehicle and enter the date as DD/MM/YYYY.'); return; }
+    S.searched = {route: S.route, veh: S.veh, date: S.date, pax: S.pax}; S.view = 'sailings'; render();
+  };
+};
+
+var searchOk = function() {
+  var s = S.searched;
+  return s && s.route === T.route && s.veh === T.veh && s.date === dmy(T.date) && s.pax === T.pax;
+};
+
+var renderSailings = function(page) {
+  var s = S.searched;
+  var c = h(page, 'div', 'card');
+  h(c, 'span', 'title', s.route);
+  h(c, 'span', 'meta', s.date + ' · ' + s.veh + ' · ' + s.pax + ' passengers');
+  ui.edit = h(c, 'button', 'btn ghost', 'Edit search');
+  ui.edit.onclick = function() { S.view = 'search'; render(); };
+  ui.pick = {};
+  S.sails.forEach(function(x) {
+    var card = h(page, 'div', 'card'), r = h(card, 'div', 'sail');
+    h(r, 'span', 'big', x.time);
+    h(r, 'span', 'price', '$' + x.fare + ' per adult');
+    ui.pick[x.time] = h(card, 'button', 'btn', 'Select sailing'); ui.pick[x.time].style.cssText = 'margin-top:6px;background:' + S.accent;
+    ui.pick[x.time].onclick = function() { S.chosen = x.time; S.view = 'confirm'; render(); };
+  });
+};
+
+var renderConfirm = function(page) {
+  ui.back = h(page, 'button', 'btn ghost', 'Back to sailings'); ui.back.style.margin = '10px 12px 0';
+  ui.back.onclick = function() { S.view = 'sailings'; render(); };
+  var c = h(page, 'div', 'card');
+  h(c, 'span', 'title', S.searched.route + ' · ' + S.chosen);
+  h(c, 'span', 'meta', S.searched.date + ' · ' + S.searched.veh);
+  var l = h(page, 'label', 'choice'); l.style.margin = '8px 12px';
+  ui.flex = h(l, 'input'); ui.flex.type = 'checkbox'; ui.flex.checked = S.flex;
+  ui.flex.onclick = function() { S.flex = ui.flex.checked; };
+  h(l, 'span', '', 'Flexible ticket (change free of charge) · $10');
+  ui.go = h(page, 'button', 'btn', S.book); ui.go.style.cssText = 'margin:8px 12px;background:' + S.accent;
+  ui.go.onclick = function() { core.endEpisode(searchOk() && S.chosen === T.time && S.flex === T.flex ? 1.0 : -1.0); };
+};
+
+window.oracle = function() {
+  if (S.view === 'confirm') {
+    if (S.chosen !== T.time || !searchOk()) return {type: 'click', el: ui.back, step_text: 'go back to the sailings'};
+    if (ui.flex.checked !== T.flex) return {type: 'click', el: ui.flex, step_text: (T.flex ? 'tick' : 'untick') + ' the flexible ticket'};
+    return {type: 'click', el: ui.go, step_text: 'click ' + S.book, expect: 'The crossing is booked.'};
+  }
+  if (S.view === 'sailings') {
+    if (!searchOk()) return {type: 'click', el: ui.edit, step_text: 'click Edit search to fix the search'};
+    return act(ui.pick[T.time], 'select the ' + T.time + ' sailing', 'The booking summary is shown.');
+  }
+  if (!ui.route[T.route].checked) return act(ui.route[T.route], 'choose ' + T.route, T.route + ' is selected.');
+  if (!ui.veh[T.veh].checked) return act(ui.veh[T.veh], 'choose ' + T.veh, T.veh + ' is selected.');
+  var step = typeInto(ui.date, dmy(T.date), 'the travel date field');
+  if (step) return step;
+  step = ui.pax.step(T.pax, 'passengers');
+  if (step) return step;
+  return act(ui.go, 'click ' + S.show, 'The sailings are listed.');
+};
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Reminder inbox</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "tabs", "radio", "modal-dialog", "scroll"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+  * { box-sizing: border-box; }
+  #area { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #222; }
+  #area button { font-family: inherit; font-size: 14px; cursor: pointer; }
+  #area input[type=text] { font-family: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #bbb; border-radius: 6px; }
+  .dd { display: block; margin: 4px 0; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dd-list { border: 1px solid #ccc; border-radius: 6px; background: #fff; margin-top: 2px; }
+  .dd-opt { display: block; width: 100%; text-align: left; padding: 7px 10px; background: #fff; border: 0; border-bottom: 1px solid #eee; }
+  .dp { display: block; margin: 4px 0; }
+  .dp-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dp-pop { border: 1px solid #ccc; border-radius: 8px; background: #fff; margin-top: 2px; padding: 8px; }
+  .dp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .dp-head button { border: 1px solid #ccc; background: #fff; border-radius: 4px; padding: 2px 10px; }
+  .dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .dp-day { padding: 5px 0; text-align: center; background: #fff; border: 0; border-radius: 4px; font-size: 13px; }
+  .dp-day.sel { background: #2f6fed; color: #fff; }
+  .dp-wd { text-align: center; font-size: 11px; color: #888; }
+  .dlg-back { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,.35); z-index: 5; }
+  .dlg { position: absolute; z-index: 6; background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+  .dlg h3 { margin: 0 0 8px; font-size: 16px; }
+  .top { padding: 14px 16px; color: #fff; font-weight: 700; font-size: 17px; }
+  .tabs { display: flex; border-bottom: 1px solid #ddd; }
+  .tab { flex: 1; padding: 10px 0; border: 0; background: #fff; border-bottom: 3px solid transparent; color: #666; }
+  .tab.on { border-bottom-color: #2f6fed; color: #111; font-weight: 600; }
+  .rem { padding: 11px 16px; border-bottom: 1px solid #eee; }
+  .rem .t { display: block; font-weight: 600; }
+  .rem .m { display: block; font-size: 12px; color: #777; margin: 2px 0 8px; }
+  .rem .b { display: flex; gap: 8px; }
+  .rem button { padding: 6px 14px; border: 1px solid #bbb; background: #fff; border-radius: 6px; font-size: 13px; }
+  .empty { padding: 30px; text-align: center; color: #888; }
+  .dlg { left: 30px; top: 170px; width: 315px; }
+  .dlg label { display: block; padding: 5px 0; }
+  .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  .acts button { padding: 8px 16px; border-radius: 6px; border: 1px solid #bbb; background: #fff; }
+  .acts .go { background: #2f6fed; border: 0; color: #fff; }
+</style>
+<script>
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// create an element (with class and text) under parent
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+// click `el`, or scroll its container first (default #wrap) when `el` is outside the visible part
+var act = function(el, step, expect, box) {
+  box = box || document.getElementById('wrap');
+  var r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if (r.bottom > b.bottom) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + step};
+  if (r.top < b.top) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + step};
+  return {type: 'click', el: el, step_text: step, expect: expect};
+}
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+// Same as typeInto, but scrolls to the field first when it is out of view
+var typeVisible = function(el, text, what) {
+  var step = typeInto(el, text, what);
+  if (!step) return null;
+  var a = act(el, what);
+  return a.type === 'scroll' ? a : step;
+}
+
+// d3 v3 drag that tells where the pointer was released: onDrop(clientX, clientY)
+var makeDraggable = function(el, onDrop) {
+  d3.select(el).call(d3.behavior.drag().on('dragend', function() {
+    var e = d3.event.sourceEvent;
+    if (e) onDrop(e.clientX, e.clientY);
+  }));
+}
+
+// the element of `els` whose box contains the point, or null
+var hitTest = function(els, x, y) {
+  for (var i = 0; i < els.length; i++) {
+    var r = els[i].getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return els[i];
+  }
+  return null;
+}
+var TEXTS = ['Call the plumber', 'Submit expense report', 'Pick up dry cleaning', 'Water the herbs', 'Email Dana about the contract', 'Renew library books', 'Order contact lenses', 'Back up laptop'];
+var TIMES = ['8:00 AM', '9:15 AM', '11:00 AM', '1:30 PM', '3:45 PM', '5:00 PM', '6:30 PM'];
+var SNOOZE = ['10 minutes', '1 hour', 'Tomorrow morning'];
+var CLEAR = 'Clear snooze';
+var rems = [], tab = 'Upcoming', dlg = null, ui = {}, accent = '', snoozeChoice = SNOOZE[0];
+
+var genProblem = function() {
+  accent = core.sample(['#33415c', '#1d6f5f', '#7a4b94', '#9a3b2e']);
+  var times = core.shuffle(TIMES.slice());
+  rems = core.shuffle(TEXTS.slice()).slice(0, 6).map(function(t, i) { return {text: t, time: times[i], snooze: '', dismissed: false, wantSnooze: '', wantDismiss: false}; });
+  var picks = core.shuffle(rems.slice());
+  picks[0].wantSnooze = core.sample(SNOOZE.slice(1)); picks[1].wantDismiss = true;
+  rems.forEach(function(r) { r.timeKey = r.time; });
+  tab = 'Upcoming'; dlg = null; snoozeChoice = SNOOZE[0];
+  render();
+  var a = picks[0], b = picks[1];
+  d3.select('#query').html(core.sample([
+    'Snooze "' + a.text + '" for ' + a.wantSnooze + ' and dismiss "' + b.text + '".'.replace(/"/g, ''),
+    'Dismiss ' + b.text + ', and snooze ' + a.text + ' until ' + a.wantSnooze.toLowerCase() + '.',
+    'Push ' + a.text + ' back by ' + a.wantSnooze.toLowerCase() + ' and clear ' + b.text + ' from the list.']).replace(/"/g, ''));
+}
+
+var check = function() { if (rems.every(function(r) { return r.dismissed === r.wantDismiss && r.snooze === r.wantSnooze; })) core.endEpisode(1.0); }
+
+var render = function() {
+  var w = document.getElementById('wrap'), sc = w.scrollTop;
+  var area = document.getElementById('area'); area.innerHTML = '';
+  ui = {tabs: {}, snooze: {}, dismiss: {}, restore: {}};
+  var top = mk(area, 'div', 'top', 'Reminders'); top.style.background = accent;
+  var bar = mk(area, 'div', 'tabs');
+  ['Upcoming', 'Dismissed'].forEach(function(t) {
+    var n = rems.filter(function(r) { return r.dismissed === (t === 'Dismissed'); }).length;
+    ui.tabs[t] = mk(bar, 'button', 'tab' + (t === tab ? ' on' : ''), t + ' (' + n + ')');
+    ui.tabs[t].onclick = function() { tab = t; render(); w.scrollTop = 0; };
+  });
+  var shown = rems.filter(function(r) { return r.dismissed === (tab === 'Dismissed'); });
+  shown.forEach(function(r) {
+    var row = mk(area, 'div', 'rem');
+    mk(row, 'span', 't', r.text); mk(row, 'span', 'm', r.time + (r.snooze ? ' - snoozed ' + r.snooze : ''));
+    var b = mk(row, 'div', 'b');
+    if (r.dismissed) { ui.restore[r.text] = mk(b, 'button', '', 'Restore'); ui.restore[r.text].onclick = function() { r.dismissed = false; render(); check(); }; }
+    else {
+      ui.snooze[r.text] = mk(b, 'button', '', 'Snooze'); ui.dismiss[r.text] = mk(b, 'button', '', 'Dismiss');
+      ui.snooze[r.text].onclick = function() { dlg = {kind: 'snooze', r: r}; snoozeChoice = SNOOZE[0]; render(); };
+      ui.dismiss[r.text].onclick = function() { dlg = {kind: 'dismiss', r: r}; render(); };
+    }
+  });
+  if (!shown.length) mk(area, 'div', 'empty', 'Nothing here.');
+  if (dlg) {
+    mk(area, 'div', 'dlg-back');
+    var d = mk(area, 'div', 'dlg');
+    var a = null;
+    if (dlg.kind === 'snooze') {
+      mk(d, 'h3', '', 'Snooze for how long?'); ui.opts = {};
+      SNOOZE.concat([CLEAR]).forEach(function(s) {
+        var lab = mk(d, 'label', ''); var rb = mk(lab, 'input'); rb.type = 'radio'; rb.name = 'sn'; rb.checked = snoozeChoice === s;
+        rb.onchange = function() { snoozeChoice = s; }; mk(lab, 'span', '', ' ' + s); ui.opts[s] = rb;
+      });
+      a = mk(d, 'div', 'acts'); ui.cancel = mk(a, 'button', '', 'Cancel'); ui.ok = mk(a, 'button', 'go', 'Snooze it');
+      ui.ok.onclick = function() { dlg.r.snooze = snoozeChoice === CLEAR ? '' : snoozeChoice; dlg = null; render(); check(); };
+    } else {
+      mk(d, 'h3', '', 'Dismiss reminder?'); mk(d, 'p', '', dlg.r.text + ' will move to the Dismissed tab.');
+      a = mk(d, 'div', 'acts'); ui.cancel = mk(a, 'button', '', 'Keep it'); ui.ok = mk(a, 'button', 'go', 'Dismiss');
+      ui.ok.onclick = function() { dlg.r.dismissed = true; dlg = null; render(); check(); };
+    }
+    ui.cancel.onclick = function() { dlg = null; render(); };
+  }
+  w.scrollTop = sc;
+}
+
+window.oracle = function() {
+  if (dlg) {
+    var r = dlg.r;
+    if (dlg.kind === 'snooze') {
+      var want = r.wantSnooze || CLEAR;
+      if (r.wantDismiss) return {type: 'click', el: ui.cancel, step_text: 'cancel snoozing ' + r.text};
+      if (snoozeChoice !== want) return {type: 'click', el: ui.opts[want], step_text: 'choose ' + want, expect: want + ' is selected.'};
+      return {type: 'click', el: ui.ok, step_text: 'click Snooze it', expect: r.text + ' is updated.'};
+    }
+    if (r.wantDismiss) return {type: 'click', el: ui.ok, step_text: 'confirm dismissing ' + r.text, expect: r.text + ' moves to Dismissed.'};
+    return {type: 'click', el: ui.cancel, step_text: 'keep ' + r.text};
+  }
+  var bad = rems.filter(function(x) { return x.dismissed !== x.wantDismiss || x.snooze !== x.wantSnooze; })[0];
+  if (bad.dismissed && !bad.wantDismiss) {
+    if (tab !== 'Dismissed') return {type: 'click', el: ui.tabs.Dismissed, step_text: 'open the Dismissed tab'};
+    return act(ui.restore[bad.text], 'restore ' + bad.text, bad.text + ' is back in Upcoming.');
+  }
+  if (tab !== 'Upcoming') return {type: 'click', el: ui.tabs.Upcoming, step_text: 'open the Upcoming tab'};
+  if (bad.wantDismiss) return act(ui.dismiss[bad.text], 'dismiss ' + bad.text, 'A confirmation dialog appears.');
+  return act(ui.snooze[bad.text], 'snooze ' + bad.text, 'The snooze dialog appears.');
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

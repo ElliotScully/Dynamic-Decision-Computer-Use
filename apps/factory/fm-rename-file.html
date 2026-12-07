@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Drive - Rename a file</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "type", "modal-dialog", "keyboard-shortcut"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; font-family: system-ui, sans-serif; color: #222; }
+  #area button { font-family: inherit; }
+  .top { padding: 14px 16px; color: #fff; font-weight: 600; font-size: 17px; display: flex; justify-content: space-between; }
+  .search { margin: 10px 12px; padding: 9px 12px; background: #f1f1ef; border-radius: 20px; color: #888; font-size: 13px; }
+  .sec { margin: 6px 16px; font-size: 12px; color: #777; text-transform: uppercase; }
+  .row { display: flex; align-items: center; padding: 10px 16px; border-bottom: 1px solid #eee; }
+  .row .nm { flex: 1; font-size: 15px; }
+  .row .sz { width: 64px; font-size: 12px; color: #888; }
+  .row .more { border: 0; background: none; font-size: 18px; padding: 4px 8px; color: #555; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; box-shadow: 0 -4px 16px rgba(0,0,0,.25); padding: 8px 0 12px; z-index: 5; }
+  .sheet .ttl { padding: 8px 16px; font-size: 13px; color: #777; }
+  .sheet button { display: block; width: 100%; text-align: left; padding: 13px 16px; border: 0; background: #fff; font-size: 15px; }
+  .sheet button.danger { color: #b3261e; }
+  .veil { position: absolute; left: 0; top: 0; width: 375px; height: 667px; background: rgba(0,0,0,.4); z-index: 4; }
+  .dlg { position: absolute; left: 24px; right: 24px; top: 190px; background: #fff; border-radius: 10px; padding: 16px; z-index: 6; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+  .dlg h3 { margin: 0 0 10px; font-size: 17px; }
+  .dlg input { width: 100%; box-sizing: border-box; padding: 9px; font-size: 15px; border: 1px solid #999; border-radius: 6px; }
+  .dlg .err { color: #b3261e; font-size: 12px; margin-top: 6px; }
+  .dlg .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .dlg .acts button { padding: 8px 14px; border-radius: 6px; border: 1px solid #bbb; background: #fff; font-size: 14px; }
+  .dlg .acts button.go { color: #fff; border: 0; }
+  .toast { position: absolute; left: 12px; right: 12px; bottom: 12px; background: #222; color: #fff; border-radius: 8px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; z-index: 3; }
+  .toast button { background: none; border: 0; color: #8cf; font-size: 13px; font-weight: 700; }
+</style>
+<script>
+// ---- shared helpers (copied into every app) ----
+var E = function(tag, attrs, kids) {            // build a DOM element
+  var e = document.createElement(tag);
+  for (var k in (attrs || {})) {
+    var v = attrs[k];
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.slice(0, 2) === 'on') e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  (kids || []).forEach(function(c) { if (c) e.appendChild(c); });
+  return e;
+}
+var wrapEl = function() { return document.getElementById('wrap'); }
+var mount = function(node) { var a = document.getElementById('area'); a.innerHTML = ''; a.appendChild(node); }
+
+// Put `text` into `el`: type it if empty, else clear first (click, Ctrl+A, Backspace). Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+// A scroll step when `el` is outside `box` (default: the page), else null.
+var scrollTo = function(el, stepText, box) {
+  box = box || wrapEl();
+  var b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > b.bottom - 2) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + stepText};
+  if (r.top < b.top + 2) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + stepText};
+  return null;
+}
+// Click `el`, scrolling to it first when needed.
+var clickEl = function(el, stepText, expect, box) {
+  return scrollTo(el, stepText, box) || {type: 'click', el: el, step_text: stepText, expect: expect};
+}
+var dragEl = function(el, target, stepText, expect) {
+  return scrollTo(el, stepText) || scrollTo(target, stepText) ||
+         {type: 'drag', el: el, target: target, step_text: stepText, expect: expect};
+}
+var pick = function(list) { return core.sample(list); }
+var pickN = function(list, n) { return core.shuffle(list.slice()).slice(0, n); }
+// ---- end shared helpers ----
+// What the page last copied (Ctrl+C / Cut) so the oracle knows what Ctrl+V will paste.
+var clip = '';
+document.addEventListener('copy', function() {
+  var a = document.activeElement;
+  clip = (a && typeof a.selectionStart === 'number') ? a.value.substring(a.selectionStart, a.selectionEnd) : String(window.getSelection());
+});
+
+var BASES = ['budget', 'meeting-notes', 'site-plan', 'invoice', 'itinerary', 'contract', 'roadmap', 'resume', 'lease', 'expenses', 'proposal', 'schedule'];
+var EXTS = ['pdf', 'docx', 'xlsx', 'txt', 'pptx'];
+var NEWWORDS = ['final', 'v2', 'signed', 'reviewed', 'archive', '2025', 'draft-2', 'clean'];
+var RENAME_LABELS = ['Rename', 'Rename'];
+var DIALOG_GO = ['Rename', 'OK', 'Save'];
+
+var st = null, ui = null, target = null;
+
+var genProblem = function() {
+  var bases = pickN(BASES, 6);
+  var files = bases.map(function(b, i) {
+    return {id: i, name: b + '.' + pick(EXTS), size: core.randi(12, 900) + ' KB', orig: null};
+  });
+  files.forEach(function(f) { f.orig = f.name; });
+  var f = pick(files);
+  var ext = f.name.split('.').pop();
+  var base = f.name.slice(0, f.name.length - ext.length - 1);
+  var newName = base + '-' + pick(NEWWORDS) + '.' + ext;
+  target = {id: f.id, newName: newName};
+  st = {accent: pick(['#2563eb', '#0f766e', '#7c3aed', '#be123c']), files: files, menu: null, dlg: null, undo: [], go: pick(DIALOG_GO), err: ''};
+  d3.select('#query').html(pick([
+    'Rename ' + f.name + ' to "' + newName + '".',
+    'Change the name of the file ' + f.name + ' so it reads "' + newName + '".',
+    'Make sure ' + f.name + ' is called "' + newName + '" from now on.',
+  ]));
+  render();
+}
+
+var fileById = function(id) { return st.files.filter(function(f) { return f.id === id; })[0]; }
+
+var render = function() {
+  ui = {more: {}};
+  var kids = [E('div', {class: 'top', style: 'background:' + st.accent}, [E('span', {text: 'My Drive'}), E('span', {text: 'Sort'})]),
+              E('div', {class: 'search', text: 'Search in Drive'}), E('div', {class: 'sec', text: 'Recent files'})];
+  st.files.forEach(function(f) {
+    var more = E('button', {class: 'more', text: 'More'});
+    more.onclick = function() { st.menu = f.id; render(); };
+    ui.more[f.id] = more;
+    kids.push(E('div', {class: 'row'}, [E('span', {class: 'nm', text: f.name}), E('span', {class: 'sz', text: f.size}), more]));
+  });
+  if (st.menu !== null && !st.dlg) {
+    var f = fileById(st.menu);
+    var items = [['Share', 'share'], ['Rename', 'rename'], ['Make a copy', 'copy'], ['Delete', 'delete'], ['Cancel', 'cancel']];
+    var sheet = E('div', {class: 'sheet'}, [E('div', {class: 'ttl', text: f.name})]);
+    ui.menu = {};
+    items.forEach(function(it) {
+      var b = E('button', {class: it[1] === 'delete' ? 'danger' : '', text: it[0]});
+      b.onclick = function() { if (it[1] === 'cancel') st.menu = null; else st.dlg = it[1]; st.err = ''; render(); };
+      ui.menu[it[1]] = b;
+      sheet.appendChild(b);
+    });
+    kids.push(E('div', {class: 'veil'}), sheet);
+  }
+  if (st.dlg) {
+    var f = fileById(st.menu);
+    kids.push(E('div', {class: 'veil'}));
+    ui.cancel = E('button', {text: 'Cancel'});
+    ui.cancel.onclick = function() { st.dlg = null; st.menu = null; render(); };
+    var dlg;
+    if (st.dlg === 'rename') {
+      ui.input = E('input', {type: 'text', placeholder: f.name});
+      ui.go = E('button', {class: 'go', style: 'background:' + st.accent, text: st.go});
+      var commit = function() {
+        var v = ui.input.value.trim();
+        if (!v) { st.err = 'Enter a name'; render(); return; }
+        st.undo.push({id: f.id, old: f.name});
+        f.name = v; st.dlg = null; st.menu = null; st.last = f.name; render();
+        if (f.id === target.id && v === target.newName && allOthersOriginal()) core.endEpisode(1.0);
+      };
+      ui.go.onclick = commit;
+      ui.input.onkeydown = function(e) { if (e.key === 'Enter') commit(); };
+      dlg = E('div', {class: 'dlg'}, [E('h3', {text: 'Rename file'}), ui.input, st.err ? E('div', {class: 'err', text: st.err}) : null,
+                                      E('div', {class: 'acts'}, [ui.cancel, ui.go])]);
+    } else {
+      ui.go = E('button', {class: 'go', style: 'background:#b3261e', text: 'Continue'});
+      ui.go.onclick = function() { st.dlg = null; st.menu = null; render(); };   // the other actions only close the dialog
+      dlg = E('div', {class: 'dlg'}, [E('h3', {text: cap1(st.dlg)}), E('div', {text: 'Nothing is changed until you confirm in the next step.'}),
+                                      E('div', {class: 'acts'}, [ui.cancel, ui.go])]);
+    }
+    kids.push(dlg);
+  } else if (st.undo.length) {
+    ui.undo = E('button', {text: 'Undo'});
+    ui.undo.onclick = function() { var u = st.undo.pop(); fileById(u.id).name = u.old; render(); };
+    kids.push(E('div', {class: 'toast'}, [E('span', {text: 'File renamed'}), ui.undo]));
+  }
+  mount(E('div', {}, kids));
+}
+var cap1 = function(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+var allOthersOriginal = function() { return st.files.every(function(f) { return f.id === target.id || f.name === f.orig; }); }
+
+window.oracle = function() {
+  var f = fileById(target.id);
+  if (st.dlg && st.dlg !== 'rename') return {type: 'click', el: ui.cancel, step_text: 'cancel this dialog'};
+  if (st.dlg === 'rename') {
+    if (st.menu !== target.id) return {type: 'click', el: ui.cancel, step_text: 'cancel renaming the wrong file'};
+    var s = typeInto(ui.input, target.newName, 'the name box');
+    if (s) return s;
+    return {type: 'press_key', text: 'Enter', step_text: 'press Enter to confirm', expect: 'The file is renamed.'};
+  }
+  if (!allOthersOriginal() && ui.undo) return {type: 'click', el: ui.undo, step_text: 'undo the wrong rename'};
+  if (f.name === target.newName) return {type: 'done'};
+  if (st.menu !== null && st.menu !== target.id) return {type: 'click', el: ui.menu.cancel, step_text: 'close the wrong menu'};
+  if (st.menu !== target.id) return clickEl(ui.more[target.id], 'open the menu for ' + f.name, 'A menu with Rename appears.');
+  return {type: 'click', el: ui.menu.rename, step_text: 'choose Rename', expect: 'A rename box opens.'};
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

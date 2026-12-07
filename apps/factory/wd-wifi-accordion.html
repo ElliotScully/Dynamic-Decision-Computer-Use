@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Wi-Fi settings</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "type", "keyboard-shortcut", "scroll"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  /* app size: 375x667 task area, query kept outside the screenshot */
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+  #area, #area button, #area input, #area select { font-family: system-ui, sans-serif; }
+  .page { color: #1f2328; min-height: 667px; background: #f6f7f9; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .sub { font-weight: 400; font-size: 12px; opacity: .85; }
+  .card { margin: 10px 12px; padding: 12px; background: #fff; border: 1px solid #dde1e6; border-radius: 8px; }
+  .card h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #5b6570; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; font-size: 14px; color: #fff; cursor: pointer; background: #2f6fed; }
+  .btn.ghost { background: #fff; color: #333; border: 1px solid #b9c0c8; }
+  .btn.danger { background: #b3261e; }
+  .btn.small { padding: 4px 9px; font-size: 12px; }
+  .hint { font-size: 12px; color: #77808a; margin: 3px 0; }
+  .toast { font-size: 12px; color: #1a7f4b; margin: 6px 12px; }
+  .field { display: block; margin: 8px 0; font-size: 13px; color: #44505c; }
+  .field input[type=text], .field input[type=password], .field input[type=number] { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #eef0f2; font-size: 14px; }
+  .row:last-child { border-bottom: 0; }
+  .tabs { display: flex; gap: 2px; padding: 0 10px; background: #fff; border-bottom: 1px solid #dde1e6; overflow: hidden; }
+  .tab { padding: 10px 10px; font-size: 13px; color: #5b6570; cursor: pointer; border: 0; background: none; border-bottom: 2px solid transparent; }
+  .tab.on { color: #1f2328; font-weight: 600; }
+  .dialog { position: fixed; left: 24px; top: 190px; width: 327px; padding: 16px; z-index: 20; background: #fff; border: 1px solid #7d8791; border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+  .dialog p { margin: 0 0 12px; font-size: 14px; }
+  .dialog .btn { margin-right: 8px; }
+  .switch { min-width: 44px; padding: 3px 8px; border-radius: 12px; border: 1px solid #b9c0c8; background: #e6e9ec; color: #555; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .switch.on { background: #1a7f4b; color: #fff; border-color: #1a7f4b; }
+  .combo { position: relative; }
+  .combo input { display: block; width: 100%; box-sizing: border-box; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+  .combo .list { border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; margin-top: 2px; max-height: 150px; overflow: hidden; }
+  .combo .opt { padding: 7px 9px; font-size: 13px; cursor: pointer; border-bottom: 1px solid #f0f1f3; }
+  .combo .opt:last-child { border-bottom: 0; }
+  .combo .opt.hi { background: #e3edff; }
+  .stepper { display: inline-flex; align-items: center; gap: 8px; }
+  .stepper .val { min-width: 34px; text-align: center; font-weight: 600; }
+  .stepper .btn { padding: 4px 11px; }
+  .chip { display: inline-block; margin: 0 4px 4px 0; padding: 3px 9px; border-radius: 11px; font-size: 12px; background: #e3edff; color: #1d4aa8; cursor: pointer; border: 0; }
+  .chip.on { background: #2f6fed; color: #fff; }
+  .star { background: none; border: 0; font-size: 26px; color: #c7ccd1; cursor: pointer; padding: 0 2px; }
+  .star.on { color: #e5a400; }
+  .tnode { padding: 5px 0; font-size: 14px; display: flex; align-items: center; }
+  .tnode .tog { width: 22px; text-align: center; color: #5b6570; cursor: pointer; font-size: 12px; }
+  .tnode .nm { cursor: pointer; padding: 2px 6px; border-radius: 4px; }
+  .tnode .nm.sel { background: #2f6fed; color: #fff; }
+  .acc-h { display: block; width: 100%; text-align: left; padding: 11px 12px; font-size: 14px; font-weight: 600; background: #fff; border: 1px solid #dde1e6; border-radius: 6px; margin-top: 6px; cursor: pointer; color: #1f2328; }
+  .acc-b { padding: 10px 12px; border: 1px solid #dde1e6; border-top: 0; background: #fff; border-radius: 0 0 6px 6px; }
+  table.tbl { border-collapse: collapse; width: 100%; font-size: 13px; background: #fff; }
+  .tbl th { text-align: left; padding: 7px 8px; background: #eef0f3; color: #5b6570; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .tbl td { padding: 7px 8px; border-bottom: 1px solid #eef0f2; }
+  .side { float: left; width: 170px; min-height: 667px; background: #20262d; box-sizing: border-box; padding-top: 6px; }
+  .side .nav { display: block; padding: 10px 14px; color: #c5ccd3; font-size: 14px; cursor: pointer; }
+  .side .nav.on { background: #2f3740; color: #fff; font-weight: 600; }
+  .main { margin-left: 170px; }
+
+
+
+
+  .acc { margin: 0 12px; }
+  .rng { width: 100%; margin: 6px 0 2px; }
+
+</style>
+<script>
+
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+};
+var wrapEl = function() { return document.getElementById('wrap'); };
+var say = function(templates) { document.getElementById('query').textContent = core.sample(templates); };
+var cap = function(s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+
+// A scroll step when `el` is not fully inside the visible task area; otherwise null.
+var reveal = function(el) {
+  var w = wrapEl().getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > w.bottom - 2) return {type: 'scroll', el: wrapEl(), text: 'down', step_text: 'scroll down'};
+  if (r.top < w.top + 2) return {type: 'scroll', el: wrapEl(), text: 'up', step_text: 'scroll up'};
+  return null;
+};
+// Click `el`, scrolling to it first when it is off screen.
+var clickStep = function(el, stepText, expect) {
+  return reveal(el) || {type: 'click', el: el, step_text: stepText, expect: expect};
+};
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var r = reveal(el);
+  if (r) return r;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+
+// A confirm dialog inside #area. buttons: [[label, className, handler]]. Returns {box, btns}.
+var openDialog = function(message, buttons) {
+  closeDialog();
+  var box = mk(document.getElementById('area'), 'div', 'dialog');
+  mk(box, 'p', '', message);
+  var btns = {};
+  buttons.forEach(function(b) {
+    var x = mk(box, 'button', 'btn ' + b[1], b[0]);
+    x.onclick = b[2];
+    btns[b[0]] = x;
+  });
+  dialogBtns = btns;
+  return btns;
+};
+var dialogBtns = null;
+var closeDialog = function() {
+  var d = document.querySelector('#area .dialog');
+  if (d) d.parentNode.removeChild(d);
+  dialogBtns = null;
+};
+
+
+
+var ACCENTS = ['#2f6fed', '#0f8a5f', '#8a3ffc', '#c2410c', '#0e7490', '#b4235a'];
+// Fresh page with a coloured top bar inside #area. Returns the page element.
+var startPage = function(title, sub, accent) {
+  var area = document.getElementById('area');
+  area.innerHTML = ''; wrapEl().scrollTop = 0; dialogBtns = null;
+  var page = mk(area, 'div', 'page');
+  var bar = mk(page, 'div', 'topbar'); bar.style.background = accent;
+  mk(bar, 'span', '', title);
+  if (sub) mk(bar, 'span', 'sub', sub);
+  return page;
+};
+// Oracle step that empties a text field; null once it is empty.
+var clearField = function(el, what) {
+  if (el.value === '') return null;
+  var r = reveal(el); if (r) return r;
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the text in ' + what};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the text in ' + what};
+};
+
+var makeSwitch = function(parent, on, onChange) {
+  var b = mk(parent, 'button', 'switch' + (on ? ' on' : ''), on ? 'ON' : 'OFF');
+  b.on = on;
+  b.onclick = function() {
+    b.on = !b.on; b.className = 'switch' + (b.on ? ' on' : ''); b.textContent = b.on ? 'ON' : 'OFF';
+    if (onChange) onChange(b.on);
+  };
+  return b;
+};
+
+var makeStepper = function(parent, min, max, value, step, unit) {
+  var s = {value: value, min: min, max: max, root: mk(parent, 'span', 'stepper')};
+  s.dec = mk(s.root, 'button', 'btn ghost', '−');
+  s.val = mk(s.root, 'span', 'val', '');
+  s.inc = mk(s.root, 'button', 'btn ghost', '+');
+  var draw = function() { s.val.textContent = s.value + (unit || ''); };
+  s.dec.onclick = function() { s.value = Math.max(s.min, s.value - step); draw(); };
+  s.inc.onclick = function() { s.value = Math.min(s.max, s.value + step); draw(); };
+  draw();
+  return s;
+};
+var stepperStep = function(s, target, what) {
+  if (s.value === target) return null;
+  var up = s.value < target;
+  return clickStep(up ? s.inc : s.dec, (up ? 'increase ' : 'decrease ') + what);
+};
+
+
+var SECTIONS = ['Main network', 'Guest network', 'Parental controls'];
+var LIMITS = ['Unlimited', '100 Mbps', '50 Mbps', '25 Mbps', '10 Mbps', '5 Mbps', '1 Mbps'];
+var cfg = {}, goal = {}, variant = '', open = '', accent = '', ui = {}, headEls = {}, applyBtn = null, note = null;
+
+var genProblem = function() {
+  accent = core.sample(ACCENTS); variant = core.sample(['guest', 'parental']);
+  cfg = {guestOn: false, ssid: '', limit: 3, adult: false, bedtime: core.randi(20, 24), mainSsid: 'HomeNet-5G'};
+  open = core.sample(SECTIONS);
+  goal = {};
+  if (variant === 'guest') {
+    goal.guestOn = true; goal.ssid = core.sample(['Cafe-Guest', 'Visitors', 'Neighbours', 'Party-WiFi', 'Guest-Net']);
+    do { goal.limit = core.randi(1, 6); } while (goal.limit === 3);
+  } else {
+    goal.adult = true; goal.bedtime = cfg.bedtime + (core.randf(0, 1) < 0.5 ? -core.randi(1, 4) : core.randi(1, 3));
+    if (goal.bedtime > 24) goal.bedtime = cfg.bedtime - 2;
+  }
+  draw();
+  if (variant === 'guest') say([
+    'Turn on the guest network, name it "' + goal.ssid + '", set its speed limit to ' + LIMITS[goal.limit] + ' and click Apply.',
+    'Enable the guest Wi-Fi called "' + goal.ssid + '" with a ' + LIMITS[goal.limit] + ' limit. Then Apply.',
+  ]);
+  else say([
+    'Switch on adult-site blocking and set the bedtime to ' + goal.bedtime + ':00, then click Apply.',
+    'In parental controls, block adult sites and move bedtime to ' + goal.bedtime + ':00. Apply the changes.',
+  ]);
+}
+
+var draw = function() {
+  var page = startPage('Wi-Fi', 'HomeRouter AX', accent);
+  var acc = mk(page, 'div', 'acc'); headEls = {}; ui = {};
+  SECTIONS.forEach(function(sName) {
+    var h = mk(acc, 'button', 'acc-h', (sName === open ? '▾ ' : '▸ ') + sName);
+    h.onclick = function() { open = (open === sName) ? '' : sName; draw(); };
+    headEls[sName] = h;
+    if (sName !== open) return;
+    var b = mk(acc, 'div', 'acc-b');
+    if (sName === 'Main network') {
+      mk(b, 'div', 'row', 'Name: ' + cfg.mainSsid); mk(b, 'div', 'row', 'Band: 2.4 + 5 GHz'); mk(b, 'div', 'row', 'Security: WPA3');
+    } else if (sName === 'Guest network') {
+      var r1 = mk(b, 'div', 'row'); mk(r1, 'span', '', 'Enable guest network');
+      ui.guestOn = makeSwitch(r1, cfg.guestOn, function(v) { cfg.guestOn = v; });
+      var l = mk(b, 'label', 'field'); mk(l, 'span', '', 'Network name');
+      ui.ssid = mk(l, 'input'); ui.ssid.type = 'text'; ui.ssid.placeholder = 'Guest SSID'; ui.ssid.value = cfg.ssid;
+      ui.ssid.oninput = function() { cfg.ssid = ui.ssid.value; };
+      mk(b, 'div', 'field', 'Speed limit');
+      ui.limit = mk(b, 'input', 'rng'); ui.limit.type = 'range'; ui.limit.min = 0; ui.limit.max = 6; ui.limit.step = 1; ui.limit.value = cfg.limit;
+      ui.limitRead = mk(b, 'div', 'hint', LIMITS[cfg.limit]);
+      ui.limit.oninput = function() { cfg.limit = +ui.limit.value; ui.limitRead.textContent = LIMITS[cfg.limit]; };
+    } else {
+      var r2 = mk(b, 'div', 'row'); mk(r2, 'span', '', 'Block adult sites');
+      ui.adult = makeSwitch(r2, cfg.adult, function(v) { cfg.adult = v; });
+      var r3 = mk(b, 'div', 'row'); mk(r3, 'span', '', 'Bedtime');
+      ui.bed = makeStepper(r3, 18, 24, cfg.bedtime, 1, ':00');
+      var sync = function() { cfg.bedtime = ui.bed.value; };
+      ui.bed.dec.addEventListener('click', sync); ui.bed.inc.addEventListener('click', sync);
+    }
+  });
+  mk(page, 'p', 'hint', 'Changes take effect after Apply. Devices may reconnect.').style.margin = '10px 14px';
+  applyBtn = mk(page, 'button', 'btn', 'Apply'); applyBtn.style.margin = '4px 12px 24px';
+  note = mk(page, 'p', 'toast', '');
+  applyBtn.onclick = function() {
+    var ok = Object.keys(goal).every(function(k) { return cfg[k] === goal[k]; });
+    if (ok) core.endEpisode(1.0); else note.textContent = 'Applied.';
+  };
+};
+
+window.oracle = function() {
+  var need = variant === 'guest' ? 'Guest network' : 'Parental controls';
+  var mismatch = Object.keys(goal).some(function(k) { return cfg[k] !== goal[k]; });
+  if (mismatch && open !== need) return {type: 'click', el: headEls[need], step_text: 'open ' + need, expect: need + ' options are shown.'};
+  if (mismatch) {
+    if (variant === 'guest') {
+      if (cfg.guestOn !== goal.guestOn) return clickStep(ui.guestOn, 'turn on the guest network', 'Guest network is ON.');
+      var s = typeInto(ui.ssid, goal.ssid, 'the network name'); if (s) return s;
+      if (cfg.limit !== goal.limit) {
+        var r = reveal(ui.limit); if (r) return r;
+        if (document.activeElement !== ui.limit) return {type: 'click', el: ui.limit, step_text: 'click the speed limit slider'};
+        return {type: 'press_key', text: cfg.limit < goal.limit ? 'ArrowRight' : 'ArrowLeft', step_text: 'move the speed limit to ' + LIMITS[goal.limit], expect: 'The limit reads ' + LIMITS[goal.limit] + '.'};
+      }
+    } else {
+      if (cfg.adult !== goal.adult) return clickStep(ui.adult, 'turn on Block adult sites', 'Block adult sites is ON.');
+      var b = stepperStep(ui.bed, goal.bedtime, 'bedtime'); if (b) return b;
+    }
+  }
+  return clickStep(applyBtn, 'click Apply', 'The settings are applied.');
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Group admin</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "type", "checkbox", "modal-dialog", "multi-page-nav"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #f6f6f4; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+  .page { font-family: system-ui, sans-serif; color: #222; min-height: 100%; box-sizing: border-box; }
+  .page * { box-sizing: border-box; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .sub { font-weight: 400; font-size: 13px; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; color: #fff; font-size: 14px; cursor: pointer; background: #2f6fed; }
+  .btn.ghost { background: #fff !important; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e !important; color: #fff; }
+  .btn.small { padding: 4px 9px; font-size: 12px; }
+  .link { color: #2f6fed; font-size: 13px; cursor: pointer; background: none; border: 0; padding: 4px 6px; }
+  .card { margin: 8px 10px; padding: 10px 12px; background: #fff; border: 1px solid #e1e1de; border-radius: 8px; }
+  .title { display: block; font-size: 15px; font-weight: 600; }
+  .meta { display: block; font-size: 12px; color: #777; margin: 2px 0; }
+  .body { display: block; font-size: 13px; color: #444; line-height: 1.4; margin: 3px 0; }
+  .hint { font-size: 12px; color: #888; margin: 3px 0; }
+  .toast { font-size: 12px; color: #1d6f5f; margin: 6px 10px; }
+  .field { display: block; margin: 8px 10px; font-size: 13px; color: #555; }
+  #area .field input[type=text], #area .field textarea, #area input.txt, #area textarea.txt {
+    display: block; width: 100%; margin-top: 3px; padding: 8px; font-size: 14px; font-family: inherit;
+    border: 1px solid #bbb; border-radius: 6px; background: #fff; color: #222; }
+  #area textarea.txt, #area .field textarea { height: 80px; resize: none; }
+  .check { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; }
+  .tabs { display: flex; border-bottom: 1px solid #ddd; background: #fff; }
+  .tab { padding: 10px 14px; font-size: 14px; color: #666; cursor: pointer; border: 0; background: none; border-bottom: 2px solid transparent; }
+  .tab.on { color: #111; font-weight: 600; border-bottom-color: currentColor; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; background: #e8eefc; color: #234; margin-right: 4px; }
+  .chip { display: inline-block; padding: 2px 8px; margin: 0 4px 4px 0; border-radius: 10px; font-size: 12px; background: #e5e5e0; }
+  .avatar { display: inline-block; width: 30px; height: 30px; line-height: 30px; border-radius: 50%; text-align: center; font-size: 12px; font-weight: 600; color: #fff; flex: none; }
+  .dd { position: relative; display: block; margin: 3px 0; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; color: #222; cursor: pointer; }
+  .dd-list { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; background: #fff; border: 1px solid #aaa; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.2); max-height: 220px; overflow: hidden; }
+  .dd-opt { padding: 8px 10px; font-size: 14px; cursor: pointer; color: #222; }
+  .dd-opt.on { background: #eef2fb; font-weight: 600; }
+  .scrim { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,.35); z-index: 30; }
+  .modal { position: absolute; z-index: 31; background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+  .modal h3 { margin: 0 0 8px; font-size: 16px; }
+  .modal .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  input.switch { appearance: none; -webkit-appearance: none; width: 38px; height: 22px; border-radius: 11px; background: #bbb; position: relative; margin: 0; flex: none; cursor: pointer; }
+  input.switch::after { content: ''; position: absolute; left: 2px; top: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+  input.switch:checked { background: #2f6fed; }
+  input.switch:checked::after { left: 18px; }
+  .mrow { display: flex; gap: 10px; align-items: center; padding: 10px 14px; background: #fff; border-bottom: 1px solid #eee; }
+  .mrow .col { flex: 1; }
+  .mrow .nm { display: block; font-size: 14px; }
+  .mrow .rl { display: block; font-size: 12px; color: #888; }
+  .banner { display: flex; justify-content: space-between; align-items: center; background: #323232; color: #fff; padding: 9px 12px; font-size: 13px; }
+  .banner .link { color: #8ab4f8; }
+</style>
+<script>
+// ---- shared helpers (same in every cm- app) ----
+var wrapEl = function() { return document.getElementById('wrap'); };
+
+// small d3 helper: append <tag class=cls>html</tag> to a selection
+var add = function(parent, tag, cls, html) {
+  var node = parent.append(tag);
+  if (cls) node.attr('class', cls);
+  if (html !== undefined && html !== null) node.html(html);
+  return node;
+};
+
+var setQuery = function(templates) { d3.select('#query').html(core.sample(templates)); };
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click the ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) {
+    return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  }
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+
+// Scroll `box` (default #wrap) first when `step.el` is outside its visible part, else return `step`.
+var reach = function(step, box) {
+  box = box || wrapEl();
+  var b = step.el.getBoundingClientRect(), v = box.getBoundingClientRect();
+  if (b.bottom > v.bottom - 2) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + (step.step_text || 'the control')};
+  if (b.top < v.top + 2) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + (step.step_text || 'the control')};
+  return step;
+};
+var go = function(el, stepText, expect) { return reach({type: 'click', el: el, step_text: stepText, expect: expect}); };
+
+// Custom dropdown (a <select> is not a candidate): button plus a list of option rows.
+// Returns {btn, opts: {value: el}, value, open}.
+var dropdown = function(parent, values, current, onChange) {
+  var dd = {value: current, open: false, opts: {}};
+  var root = add(parent, 'div', 'dd');
+  dd.btn = add(root, 'button', 'dd-btn', current).node();
+  var list = null;
+  var close = function() { if (list) { list.remove(); list = null; } dd.open = false; };
+  dd.btn.onclick = function() {
+    if (dd.open) { close(); return; }
+    dd.open = true;
+    list = add(root, 'div', 'dd-list');
+    values.forEach(function(v) {
+      var o = add(list, 'div', 'dd-opt' + (v === dd.value ? ' on' : ''), v);
+      o.on('click', function() {
+        dd.value = v; dd.btn.textContent = v; close();
+        if (onChange) onChange(v);
+      });
+      dd.opts[v] = o.node();
+    });
+  };
+  return dd;
+};
+// oracle step that makes `dd` hold `value` (null when it does): open it, then click the option
+var dropdownStep = function(dd, value, what) {
+  if (dd.value === value) return null;
+  if (!dd.open) return go(dd.btn, 'open the ' + what + ' menu', 'The ' + what + ' options are listed.');
+  return go(dd.opts[value], 'choose ' + value, what + ' is ' + value + '.');
+};
+
+// Modal over #wrap. Returns the modal box. Remove with closeModal().
+var openModal = function(width, top) {
+  closeModal();
+  add(d3.select('#wrap'), 'div', 'scrim');
+  return add(d3.select('#wrap'), 'div', 'modal').style('width', width + 'px')
+           .style('left', ((wrapEl().clientWidth - width) / 2) + 'px').style('top', (top || 120) + 'px');
+};
+var closeModal = function() { d3.select('#wrap').selectAll('.scrim, .modal').remove(); };
+
+var COLORS = ['#2f6fed', '#0f8a5f', '#8a3ffc', '#c2410c', '#0e7490', '#b4366b', '#556b2f'];
+var initials = function(name) { return name.split(' ').map(function(p) { return p[0]; }).join('').slice(0, 2); };
+var cap = function(s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+// ---- end shared helpers ----
+
+var NAMES = ['Priya Nair', 'Jon Alder', 'Lena Ortiz', 'Sam Okafor', 'Mira Stone', 'Tomas Weber', 'Ines Moreau'];
+var EMAILS = ['rosa.marin@mail.com', 'pavel.n@mail.com', 'sana.iqbal@mail.com', 'owen.tully@mail.com', 'clara.db@mail.com'];
+var GROUPS = ['Hiking Club', 'Dev Guild', 'Board Games Night', 'Parents of Year 4'];
+var state, target, ui, accent;
+
+var genProblem = function() {
+  accent = core.sample(['#2f6fed', '#0f8a5f', '#8a3ffc', '#c2410c']);
+  var names = core.shuffle(NAMES.slice()).slice(0, 5);
+  var ms = names.map(function(n, i) { return {id: i, name: n, role: i === 0 ? 'Owner' : 'Member', gone: false}; });
+  var kind = core.sample(['invite', 'remove']);
+  var grp = core.sample(GROUPS);
+  var rem = core.sample(ms.slice(1));
+  target = {kind: kind, group: grp, email: core.sample(EMAILS), rem: rem, msg: core.sample(['Join us this Saturday!', 'We would love to have you.', 'Come say hi to the group.'])};
+  state = {ms: ms, group: grp, view: 'members', ivalues: {email: '', msg: ''}, sent: false, removed: null, confirm: null};
+  render();
+  setQuery(kind === 'invite' ? [
+    'Invite "' + target.email + '" to ' + grp + ' with the message "' + target.msg + '".',
+    'Add a new person to the ' + grp + ' group: email "' + target.email + '", message "' + target.msg + '". Send the invite.',
+  ] : [
+    'Remove ' + rem.name + ' from the ' + grp + ' group.',
+    'Kick ' + rem.name + ' out of ' + grp + '; confirm when asked.',
+    'In ' + grp + ', take ' + rem.name + ' off the member list.',
+  ]);
+};
+
+var render = function() {
+  var area = d3.select('#area'); area.html(''); ui = {rm: {}};
+  closeModal();
+  var page = add(area, 'div', 'page');
+  var top = add(page, 'div', 'topbar').style('background', accent);
+  if (state.view === 'members') {
+    add(top, 'span', null, state.group); add(top, 'span', 'sub', state.ms.filter(function(m) { return !m.gone; }).length + ' members');
+    var tools = add(page, 'div', null).style('display', 'flex').style('gap', '8px').style('padding', '10px 14px').style('background', '#fff');
+    ui.invite = add(tools, 'button', 'btn small', 'Invite').style('background', accent).on('click', function() { state.view = 'invite'; render(); }).node();
+    add(tools, 'button', 'btn ghost small', 'Share link').on('click', function() { add(page, 'p', 'toast', 'Link copied'); });
+    if (state.removed) {
+      var b = add(page, 'div', 'banner'); add(b, 'span', null, state.removed.name + ' was removed');
+      ui.undo = add(b, 'button', 'link', 'Undo').node(); ui.undo.onclick = function() { state.removed.gone = false; state.removed = null; render(); };
+    }
+    state.ms.filter(function(m) { return !m.gone; }).forEach(function(m) {
+      var r = add(page, 'div', 'mrow'); add(r, 'span', 'avatar', initials(m.name)).style('background', COLORS[m.id % COLORS.length]);
+      var c = add(r, 'div', 'col'); add(c, 'span', 'nm', m.name); add(c, 'span', 'rl', m.role);
+      if (m.role !== 'Owner') ui.rm[m.id] = add(r, 'button', 'btn ghost small', 'Remove').on('click', function() { state.confirm = m; render(); }).node();
+    });
+    if (state.confirm) {
+      var box = openModal(300, 190); add(box, 'h3', null, 'Remove ' + state.confirm.name + '?'); add(box, 'span', 'body', 'They will lose access to the group.');
+      var act = add(box, 'div', 'actions');
+      ui.cancel = add(act, 'button', 'btn ghost small', 'Cancel').on('click', function() { state.confirm = null; render(); }).node();
+      ui.confirm = add(act, 'button', 'btn danger small', 'Remove').on('click', function() {
+        var m = state.confirm; m.gone = true; state.removed = m; state.confirm = null;
+        if (target.kind === 'remove' && m === target.rem) { core.endEpisode(1.0); return; }
+        render();
+      }).node();
+    }
+    return;
+  }
+  ui.back = add(top, 'button', 'link', 'Back').style('color', '#fff').node(); ui.back.onclick = function() { state.view = 'members'; render(); };
+  add(top, 'span', null, 'Invite to ' + state.group);
+  var f1 = add(page, 'label', 'field'); add(f1, 'span', null, 'Email address'); ui.email = f1.append('input').attr('type', 'text').node(); ui.email.value = state.ivalues.email; ui.email.oninput = function() { state.ivalues.email = ui.email.value; };
+  var f2 = add(page, 'label', 'field'); add(f2, 'span', null, 'Personal message'); ui.msg = f2.append('textarea').node(); ui.msg.value = state.ivalues.msg; ui.msg.oninput = function() { state.ivalues.msg = ui.msg.value; };
+  var l = add(page, 'label', 'check').style('margin', '4px 14px'); ui.copy = l.append('input').attr('type', 'checkbox').node(); add(l, 'span', null, 'Send me a copy');
+  ui.send = add(page, 'button', 'btn', 'Send invite').style('background', accent).style('margin', '10px 14px').node();
+  ui.send.onclick = function() {
+    if (!ui.email.value) return;
+    core.endEpisode(target.kind === 'invite' && ui.email.value === target.email && ui.msg.value === target.msg && !ui.copy.checked ? 1.0 : -1.0);
+  };
+};
+
+window.oracle = function() {
+  if (state.confirm) return {type: 'click', el: target.kind === 'remove' && state.confirm === target.rem ? ui.confirm : ui.cancel, step_text: target.kind === 'remove' && state.confirm === target.rem ? 'click Remove to confirm' : 'click Cancel'};
+  if (target.kind === 'remove') {
+    if (state.view !== 'members') return {type: 'click', el: ui.back, step_text: 'go back to the member list'};
+    if (state.removed && state.removed !== target.rem) return go(ui.undo, 'click Undo to restore ' + state.removed.name);
+    return go(ui.rm[target.rem.id], 'click Remove next to ' + target.rem.name, 'A confirmation dialog opens.');
+  }
+  if (state.view === 'members') return {type: 'click', el: ui.invite, step_text: 'click Invite', expect: 'The invite form opens.'};
+  var s = typeInto(ui.email, target.email, 'Email field') || typeInto(ui.msg, target.msg, 'message box');
+  if (s) return s;
+  if (ui.copy.checked) return {type: 'click', el: ui.copy, step_text: 'uncheck Send me a copy'};
+  return go(ui.send, 'click Send invite', 'The invite is sent.');
+};
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

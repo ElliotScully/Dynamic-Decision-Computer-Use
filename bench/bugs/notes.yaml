@@ -1,0 +1,78 @@
+# Bugs for the Simple Note App. Flow ids: bench/flows/notes.yaml.
+- id: notes-save-dead
+  app: notes
+  family: dead_control
+  description: "The Save button does nothing."
+  flows: [notes-save-note, notes-save-two, notes-delete-note, notes-persist-reload]
+  patch:
+    js: "ddcuBug.swallow('.save-button');"
+
+- id: notes-clear-dead
+  app: notes
+  family: dead_control
+  description: "The Clear button does nothing."
+  flows: [notes-clear-draft]
+  patch:
+    js: "ddcuBug.swallow('.delete-button');"
+
+- id: notes-close-dead
+  app: notes
+  family: dead_control
+  description: "The x button of a saved note does nothing."
+  flows: [notes-delete-note]
+  patch:
+    js: "ddcuBug.swallow('#myNotes .close');"
+
+- id: notes-draft-not-cleared
+  app: notes
+  family: stale_display
+  description: "After saving, the note box keeps the old text."
+  flows: [notes-save-note]
+  patch:
+    source:
+      - {file: main.js, find: "\t\tdocument.querySelector(\"#myInput\").value = '';\n\n\t\t// Span edit button", replace: "\t\t// Span edit button"}
+
+- id: notes-text-truncated
+  app: notes
+  family: wrong_value
+  description: "Saved notes are cut off after 5 characters."
+  flows: [notes-save-note, notes-save-two, notes-delete-note, notes-persist-reload]
+  patch:
+    source:
+      - {file: main.js, find: "let savedNote = document.createTextNode(inputvalue);", replace: "let savedNote = document.createTextNode(inputvalue.slice(0, 5));"}
+
+- id: notes-empty-message-wrong
+  app: notes
+  family: wrong_value
+  description: "Saving an empty note says 'Saved' instead of asking for text."
+  flows: [notes-empty-warning]
+  patch:
+    source:
+      - {file: main.js, find: "\"Please write something\"", replace: "\"Saved\""}
+
+- id: notes-buttons-overlap
+  app: notes
+  family: layout
+  description: "The Clear button is drawn over the Save button."
+  flows: [notes-save-note, notes-clear-draft]
+  visual_only: true
+  patch:
+    css: ".delete-button { margin-left: -60px !important; }"
+
+- id: notes-save-throws
+  app: notes
+  family: console_error
+  description: "Saving a note throws an uncaught ReferenceError."
+  flows: [notes-save-note, notes-persist-reload]
+  patch:
+    source:
+      - {file: main.js, find: "localStorage.userEdits = userVersion;", replace: "localStorage.userEdits = userVersion;\n\t\tnotifyServer(userVersion);"}
+
+- id: notes-not-persisted
+  app: notes
+  family: state_lost
+  description: "Notes are not written to localStorage, so a reload loses them."
+  flows: [notes-persist-reload]
+  patch:
+    source:
+      - {file: main.js, find: "localStorage.userEdits = userVersion;", replace: ""}

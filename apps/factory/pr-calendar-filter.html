@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Calendar agenda</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "desktop", "skills": ["click", "checkbox", "modal-dialog", "search-filter"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 800px; height: 600px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 810px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 810px; }
+  #area { font-size: 14px; padding: 0; }
+  * { box-sizing: border-box; }
+  #area { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #222; }
+  #area button { font-family: inherit; font-size: 14px; cursor: pointer; }
+  #area input[type=text] { font-family: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #bbb; border-radius: 6px; }
+  .dd { display: block; margin: 4px 0; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dd-list { border: 1px solid #ccc; border-radius: 6px; background: #fff; margin-top: 2px; }
+  .dd-opt { display: block; width: 100%; text-align: left; padding: 7px 10px; background: #fff; border: 0; border-bottom: 1px solid #eee; }
+  .dp { display: block; margin: 4px 0; }
+  .dp-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dp-pop { border: 1px solid #ccc; border-radius: 8px; background: #fff; margin-top: 2px; padding: 8px; }
+  .dp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .dp-head button { border: 1px solid #ccc; background: #fff; border-radius: 4px; padding: 2px 10px; }
+  .dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .dp-day { padding: 5px 0; text-align: center; background: #fff; border: 0; border-radius: 4px; font-size: 13px; }
+  .dp-day.sel { background: #2f6fed; color: #fff; }
+  .dp-wd { text-align: center; font-size: 11px; color: #888; }
+  .dlg-back { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,.35); z-index: 5; }
+  .dlg { position: absolute; z-index: 6; background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+  .dlg h3 { margin: 0 0 8px; font-size: 16px; }
+  .layout { display: flex; height: 600px; }
+  .side { width: 190px; background: #f4f5f7; padding: 14px; border-right: 1px solid #ddd; }
+  .side b { display: block; margin-bottom: 12px; font-size: 16px; }
+  .side .h { font-size: 12px; color: #777; text-transform: uppercase; margin: 12px 0 4px; display: block; }
+  .side label { display: flex; align-items: center; gap: 6px; padding: 4px 0; font-size: 13px; }
+  .main { flex: 1; overflow-y: auto; padding: 14px 20px; }
+  .main h2 { margin: 0 0 8px; font-size: 18px; }
+  .ev { display: flex; align-items: center; justify-content: space-between; padding: 9px 10px; border-left: 4px solid #999; background: #fafafa; border-radius: 6px; margin-bottom: 8px; }
+  .ev .t { display: block; font-weight: 600; }
+  .ev .m { display: block; font-size: 12px; color: #777; margin-top: 2px; }
+  .ev.off { opacity: .6; }
+  .ev.off .t { text-decoration: line-through; }
+  .ev button { padding: 6px 12px; border: 1px solid #bbb; background: #fff; border-radius: 6px; }
+  .empty { padding: 20px; color: #888; }
+  .dlg { left: 250px; top: 200px; width: 330px; }
+  .dlg p { margin: 0 0 12px; font-size: 14px; }
+  .acts { display: flex; justify-content: flex-end; gap: 8px; }
+  .acts button { padding: 8px 16px; border-radius: 6px; border: 1px solid #bbb; background: #fff; }
+  .acts .go { background: #a3231a; border: 0; color: #fff; }
+</style>
+<script>
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// create an element (with class and text) under parent
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+// click `el`, or scroll its container first (default #wrap) when `el` is outside the visible part
+var act = function(el, step, expect, box) {
+  box = box || document.getElementById('wrap');
+  var r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if (r.bottom > b.bottom) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + step};
+  if (r.top < b.top) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + step};
+  return {type: 'click', el: el, step_text: step, expect: expect};
+}
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+// Same as typeInto, but scrolls to the field first when it is out of view
+var typeVisible = function(el, text, what) {
+  var step = typeInto(el, text, what);
+  if (!step) return null;
+  var a = act(el, what);
+  return a.type === 'scroll' ? a : step;
+}
+
+// d3 v3 drag that tells where the pointer was released: onDrop(clientX, clientY)
+var makeDraggable = function(el, onDrop) {
+  d3.select(el).call(d3.behavior.drag().on('dragend', function() {
+    var e = d3.event.sourceEvent;
+    if (e) onDrop(e.clientX, e.clientY);
+  }));
+}
+
+// the element of `els` whose box contains the point, or null
+var hitTest = function(els, x, y) {
+  for (var i = 0; i < els.length; i++) {
+    var r = els[i].getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return els[i];
+  }
+  return null;
+}
+var CALS = [['Work', '#2f6fed'], ['Personal', '#0f8a5f'], ['Family', '#c2410c'], ['Fitness', '#8a3ffc']];
+var EVENTS = [['Sprint planning', 'Work'], ['Investor update', 'Work'], ['1:1 with Priya', 'Work'], ['Parent evening', 'Family'], ['Grandma\'s call', 'Family'], ['Dinner reservation', 'Personal'],
+  ['Book club', 'Personal'], ['Spin class', 'Fitness'], ['Physio session', 'Fitness'], ['Hair appointment', 'Personal'], ['Soccer practice', 'Family']];
+var DAYS = ['Mon 9:00 AM', 'Mon 3:00 PM', 'Tue 11:30 AM', 'Wed 10:00 AM', 'Wed 6:00 PM', 'Thu 2:30 PM', 'Thu 7:00 PM', 'Fri 9:30 AM', 'Fri 4:00 PM', 'Sat 10:00 AM'];
+var evs = [], visible = {}, goalHidden = [], target = null, dlg = null, ui = {}, accent = '';
+
+var genProblem = function() {
+  accent = core.sample(['#33415c', '#1d6f5f', '#7a4b94', '#9a3b2e']);
+  var days = core.shuffle(DAYS.slice());
+  evs = core.shuffle(EVENTS.slice()).slice(0, 8).map(function(e, i) { return {title: e[0], cal: e[1], when: days[i], cancelled: false}; });
+  visible = {}; CALS.forEach(function(c) { visible[c[0]] = true; });
+  target = core.sample(evs);
+  var hide = core.shuffle(CALS.map(function(c) { return c[0]; }).filter(function(c) { return c !== target.cal; })).slice(0, core.randi(1, 3));
+  goalHidden = hide; dlg = null;
+  render();
+  var h = hide.join(' and ');
+  d3.select('#query').html(core.sample([
+    'Hide the ' + h + ' calendar' + (hide.length > 1 ? 's' : '') + ' and cancel ' + target.title + ' (' + target.when + ').',
+    'Cancel the ' + target.title + ' event on ' + target.when + ' and make sure only the ' + CALS.map(function(c) { return c[0]; }).filter(function(c) { return hide.indexOf(c) < 0; }).join(' and ') + ' calendars are shown.',
+    'Uncheck ' + h + ' in the sidebar, then cancel ' + target.title + '.']));
+}
+
+var check = function() {
+  var ok = CALS.every(function(c) { return visible[c[0]] === (goalHidden.indexOf(c[0]) < 0); }) && evs.every(function(e) { return e.cancelled === (e === target); });
+  if (ok) core.endEpisode(1.0);
+}
+
+var render = function() {
+  var area = document.getElementById('area'); area.innerHTML = '';
+  ui = {cal: {}, cancel: {}, reinstate: {}};
+  var lay = mk(area, 'div', 'layout');
+  var side = mk(lay, 'div', 'side'); mk(side, 'b', '', 'Agenda'); mk(side, 'span', 'h', 'Calendars');
+  CALS.forEach(function(c) {
+    var l = mk(side, 'label', ''); var cb = mk(l, 'input'); cb.type = 'checkbox'; cb.checked = visible[c[0]];
+    cb.onchange = function() { visible[c[0]] = cb.checked; render(); check(); };
+    mk(l, 'span', '', c[0]); ui.cal[c[0]] = cb;
+  });
+  var main = mk(lay, 'div', 'main'); mk(main, 'h2', '', 'This week');
+  var list = evs.filter(function(e) { return visible[e.cal]; });
+  list.forEach(function(e) {
+    var row = mk(main, 'div', 'ev' + (e.cancelled ? ' off' : ''));
+    row.style.borderLeftColor = CALS.filter(function(c) { return c[0] === e.cal; })[0][1];
+    var box = mk(row, 'div'); mk(box, 'span', 't', e.title); mk(box, 'span', 'm', e.when + ' - ' + e.cal);
+    if (e.cancelled) { ui.reinstate[e.title] = mk(row, 'button', '', 'Reinstate'); ui.reinstate[e.title].onclick = function() { e.cancelled = false; render(); check(); }; }
+    else { ui.cancel[e.title] = mk(row, 'button', '', 'Cancel event'); ui.cancel[e.title].onclick = function() { dlg = e; render(); }; }
+  });
+  if (!list.length) mk(main, 'div', 'empty', 'No events to show.');
+  if (dlg) {
+    mk(area, 'div', 'dlg-back');
+    var d = mk(area, 'div', 'dlg'); mk(d, 'h3', '', 'Cancel this event?'); mk(d, 'p', '', dlg.title + ' on ' + dlg.when + ' will be marked as cancelled.');
+    var a = mk(d, 'div', 'acts');
+    ui.no = mk(a, 'button', '', 'Keep event'); ui.no.onclick = function() { dlg = null; render(); };
+    ui.yes = mk(a, 'button', 'go', 'Cancel event'); ui.yes.onclick = function() { dlg.cancelled = true; dlg = null; render(); check(); };
+  }
+}
+
+window.oracle = function() {
+  if (dlg) return dlg === target ? {type: 'click', el: ui.yes, step_text: 'confirm cancelling ' + target.title, expect: target.title + ' is crossed out.'}
+                                : {type: 'click', el: ui.no, step_text: 'keep ' + dlg.title};
+  // events first (a wrongly cancelled event may sit in a hidden calendar), then the sidebar
+  var wrong = evs.filter(function(e) { return e.cancelled && e !== target; })[0];
+  if (wrong) {
+    if (!visible[wrong.cal]) return {type: 'click', el: ui.cal[wrong.cal], step_text: 'show the ' + wrong.cal + ' calendar again'};
+    return {type: 'click', el: ui.reinstate[wrong.title], step_text: 'reinstate ' + wrong.title, expect: wrong.title + ' is active again.'};
+  }
+  if (!target.cancelled) {
+    if (!visible[target.cal]) return {type: 'click', el: ui.cal[target.cal], step_text: 'show the ' + target.cal + ' calendar'};
+    return {type: 'click', el: ui.cancel[target.title], step_text: 'cancel ' + target.title, expect: 'A confirmation dialog appears.'};
+  }
+  for (var i = 0; i < CALS.length; i++) {
+    var n = CALS[i][0], want = goalHidden.indexOf(n) < 0;
+    if (visible[n] !== want) return {type: 'click', el: ui.cal[n], step_text: (want ? 'tick ' : 'untick ') + n, expect: n + (want ? ' is shown.' : ' is hidden.')};
+  }
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

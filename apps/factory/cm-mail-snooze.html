@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Snooze mail</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "date-picker", "modal-dialog", "multi-page-nav"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #f6f6f4; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+  .page { font-family: system-ui, sans-serif; color: #222; min-height: 100%; box-sizing: border-box; }
+  .page * { box-sizing: border-box; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .sub { font-weight: 400; font-size: 13px; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; color: #fff; font-size: 14px; cursor: pointer; background: #2f6fed; }
+  .btn.ghost { background: #fff !important; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e !important; color: #fff; }
+  .btn.small { padding: 4px 9px; font-size: 12px; }
+  .link { color: #2f6fed; font-size: 13px; cursor: pointer; background: none; border: 0; padding: 4px 6px; }
+  .card { margin: 8px 10px; padding: 10px 12px; background: #fff; border: 1px solid #e1e1de; border-radius: 8px; }
+  .title { display: block; font-size: 15px; font-weight: 600; }
+  .meta { display: block; font-size: 12px; color: #777; margin: 2px 0; }
+  .body { display: block; font-size: 13px; color: #444; line-height: 1.4; margin: 3px 0; }
+  .hint { font-size: 12px; color: #888; margin: 3px 0; }
+  .toast { font-size: 12px; color: #1d6f5f; margin: 6px 10px; }
+  .field { display: block; margin: 8px 10px; font-size: 13px; color: #555; }
+  #area .field input[type=text], #area .field textarea, #area input.txt, #area textarea.txt {
+    display: block; width: 100%; margin-top: 3px; padding: 8px; font-size: 14px; font-family: inherit;
+    border: 1px solid #bbb; border-radius: 6px; background: #fff; color: #222; }
+  #area textarea.txt, #area .field textarea { height: 80px; resize: none; }
+  .check { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; }
+  .tabs { display: flex; border-bottom: 1px solid #ddd; background: #fff; }
+  .tab { padding: 10px 14px; font-size: 14px; color: #666; cursor: pointer; border: 0; background: none; border-bottom: 2px solid transparent; }
+  .tab.on { color: #111; font-weight: 600; border-bottom-color: currentColor; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; background: #e8eefc; color: #234; margin-right: 4px; }
+  .chip { display: inline-block; padding: 2px 8px; margin: 0 4px 4px 0; border-radius: 10px; font-size: 12px; background: #e5e5e0; }
+  .avatar { display: inline-block; width: 30px; height: 30px; line-height: 30px; border-radius: 50%; text-align: center; font-size: 12px; font-weight: 600; color: #fff; flex: none; }
+  .dd { position: relative; display: block; margin: 3px 0; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; color: #222; cursor: pointer; }
+  .dd-list { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; background: #fff; border: 1px solid #aaa; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.2); max-height: 220px; overflow: hidden; }
+  .dd-opt { padding: 8px 10px; font-size: 14px; cursor: pointer; color: #222; }
+  .dd-opt.on { background: #eef2fb; font-weight: 600; }
+  .scrim { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,.35); z-index: 30; }
+  .modal { position: absolute; z-index: 31; background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+  .modal h3 { margin: 0 0 8px; font-size: 16px; }
+  .modal .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  input.switch { appearance: none; -webkit-appearance: none; width: 38px; height: 22px; border-radius: 11px; background: #bbb; position: relative; margin: 0; flex: none; cursor: pointer; }
+  input.switch::after { content: ''; position: absolute; left: 2px; top: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+  input.switch:checked { background: #2f6fed; }
+  input.switch:checked::after { left: 18px; }
+  .mrow { padding: 10px 14px; background: #fff; border-bottom: 1px solid #eee; }
+  .mrow .from { display: block; font-size: 14px; font-weight: 600; }
+  .mrow .subj { display: block; font-size: 13px; color: #333; }
+  .preset { display: block; width: 100%; text-align: left; padding: 10px 8px; margin: 2px 0; border: 0; background: #f3f4f6; border-radius: 6px; font-size: 14px; cursor: pointer; }
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin: 8px 0; text-align: center; }
+  .cal .wd { font-size: 11px; color: #888; }
+  .cal button { padding: 7px 0; border: 0; border-radius: 6px; background: #f3f4f6; font-size: 13px; cursor: pointer; }
+  .cal button.past { color: #bbb; background: #fafafa; cursor: default; }
+  .cal button.sel { background: #2f6fed; color: #fff; }
+  .calhead { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 15px; }
+  .calhead button { border: 1px solid #ccc; background: #fff; border-radius: 6px; width: 32px; height: 28px; cursor: pointer; }
+</style>
+<script>
+// ---- shared helpers (same in every cm- app) ----
+var wrapEl = function() { return document.getElementById('wrap'); };
+
+// small d3 helper: append <tag class=cls>html</tag> to a selection
+var add = function(parent, tag, cls, html) {
+  var node = parent.append(tag);
+  if (cls) node.attr('class', cls);
+  if (html !== undefined && html !== null) node.html(html);
+  return node;
+};
+
+var setQuery = function(templates) { d3.select('#query').html(core.sample(templates)); };
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click the ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) {
+    return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  }
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+
+// Scroll `box` (default #wrap) first when `step.el` is outside its visible part, else return `step`.
+var reach = function(step, box) {
+  box = box || wrapEl();
+  var b = step.el.getBoundingClientRect(), v = box.getBoundingClientRect();
+  if (b.bottom > v.bottom - 2) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + (step.step_text || 'the control')};
+  if (b.top < v.top + 2) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + (step.step_text || 'the control')};
+  return step;
+};
+var go = function(el, stepText, expect) { return reach({type: 'click', el: el, step_text: stepText, expect: expect}); };
+
+// Custom dropdown (a <select> is not a candidate): button plus a list of option rows.
+// Returns {btn, opts: {value: el}, value, open}.
+var dropdown = function(parent, values, current, onChange) {
+  var dd = {value: current, open: false, opts: {}};
+  var root = add(parent, 'div', 'dd');
+  dd.btn = add(root, 'button', 'dd-btn', current).node();
+  var list = null;
+  var close = function() { if (list) { list.remove(); list = null; } dd.open = false; };
+  dd.btn.onclick = function() {
+    if (dd.open) { close(); return; }
+    dd.open = true;
+    list = add(root, 'div', 'dd-list');
+    values.forEach(function(v) {
+      var o = add(list, 'div', 'dd-opt' + (v === dd.value ? ' on' : ''), v);
+      o.on('click', function() {
+        dd.value = v; dd.btn.textContent = v; close();
+        if (onChange) onChange(v);
+      });
+      dd.opts[v] = o.node();
+    });
+  };
+  return dd;
+};
+// oracle step that makes `dd` hold `value` (null when it does): open it, then click the option
+var dropdownStep = function(dd, value, what) {
+  if (dd.value === value) return null;
+  if (!dd.open) return go(dd.btn, 'open the ' + what + ' menu', 'The ' + what + ' options are listed.');
+  return go(dd.opts[value], 'choose ' + value, what + ' is ' + value + '.');
+};
+
+// Modal over #wrap. Returns the modal box. Remove with closeModal().
+var openModal = function(width, top) {
+  closeModal();
+  add(d3.select('#wrap'), 'div', 'scrim');
+  return add(d3.select('#wrap'), 'div', 'modal').style('width', width + 'px')
+           .style('left', ((wrapEl().clientWidth - width) / 2) + 'px').style('top', (top || 120) + 'px');
+};
+var closeModal = function() { d3.select('#wrap').selectAll('.scrim, .modal').remove(); };
+
+var COLORS = ['#2f6fed', '#0f8a5f', '#8a3ffc', '#c2410c', '#0e7490', '#b4366b', '#556b2f'];
+var initials = function(name) { return name.split(' ').map(function(p) { return p[0]; }).join('').slice(0, 2); };
+var cap = function(s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+// ---- end shared helpers ----
+
+var PEOPLE = ['Sam Okafor', 'Priya Nair', 'Jon Alder', 'Lena Ortiz', 'Mira Stone', 'Tomas Weber'];
+var SUBJ = ['Contract to review', 'Re: renewal quote', 'Call me back', 'Slides for Monday', 'Tickets for the show', 'Reminder: dentist'];
+var MONTHS = [['November', 30, 'December', 31], ['December', 31, 'January', 31], ['March', 31, 'April', 30], ['April', 30, 'May', 31], ['September', 30, 'October', 31]];
+var WD = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+var state, target, ui, accent, cal;
+
+var genProblem = function() {
+  accent = core.sample(['#2f6fed', '#0f8a5f', '#8a3ffc', '#c2410c']);
+  var who = core.shuffle(PEOPLE.slice()), subs = core.shuffle(SUBJ.slice());
+  var mails = [0, 1, 2, 3].map(function(i) { return {id: i, from: who[i], subject: subs[i], snoozed: ''}; });
+  var mo = core.sample(MONTHS), today = core.randi(3, 11), off = core.randi(0, 7);
+  var offsets = [off, (off + mo[1]) % 7];
+  var nextMonth = core.randf(0, 1) < 0.5;
+  cal = {names: [mo[0], mo[2]], len: [mo[1], mo[3]], off: offsets, today: today};
+  var day = nextMonth ? core.randi(2, 25) : core.randi(today + 3, mo[1] - 2);
+  var t = core.sample(mails);
+  target = {msg: t, month: nextMonth ? 1 : 0, day: day};
+  state = {mails: mails, view: 'list', open: null, modal: null, m: 0, day: null};
+  render();
+  var when = cal.names[target.month] + ' ' + day;
+  setQuery([
+    'Snooze the email from ' + t.from + ' until ' + when + '.',
+    'Hide the message "' + t.subject + '" from ' + t.from + ' until ' + when + ' by snoozing it to that date.',
+    'I do not need ' + t.from + "'s message until " + when + ' - snooze it.',
+  ]);
+};
+
+var render = function() {
+  var area = d3.select('#area'); area.html(''); ui = {rows: {}, day: {}};
+  closeModal();
+  var page = add(area, 'div', 'page');
+  var top = add(page, 'div', 'topbar').style('background', accent);
+  if (state.view === 'list') {
+    add(top, 'span', null, 'Inbox'); add(top, 'span', 'sub', cal.names[0] + ' ' + cal.today);
+    state.mails.forEach(function(m) {
+      var r = add(page, 'div', 'mrow');
+      add(r, 'span', 'from', m.from);
+      ui.rows[m.id] = add(r, 'span', 'subj', m.subject).node();
+      if (m.snoozed) add(r, 'span', 'meta', 'Snoozed until ' + m.snoozed);
+      r.on('click', function() { state.view = 'read'; state.open = m; render(); });
+    });
+    return;
+  }
+  var m = state.open;
+  ui.back = add(top, 'button', 'link', 'Back').style('color', '#fff').node();
+  ui.back.onclick = function() { state.view = 'list'; render(); };
+  add(top, 'span', 'sub', 'Inbox');
+  var bar = add(page, 'div', 'toolbar').style('display', 'flex').style('gap', '6px').style('padding', '8px 10px').style('background', '#fff');
+  add(bar, 'button', 'btn ghost small', 'Archive').on('click', function() { add(page, 'p', 'toast', 'Archived'); });
+  ui.snooze = add(bar, 'button', 'btn small', 'Snooze').style('background', accent).node();
+  ui.snooze.onclick = function() { state.modal = 'menu'; render(); };
+  var c = add(page, 'div', 'card');
+  add(c, 'span', 'title', m.subject); add(c, 'span', 'meta', 'From ' + m.from);
+  if (m.snoozed) add(c, 'span', 'pill', 'Snoozed until ' + m.snoozed);
+  add(c, 'span', 'body', 'Sending this over so it is on your radar. No rush on the reply.');
+  if (!state.modal) return;
+  var box = openModal(310, 70);
+  if (state.modal === 'menu') {
+    add(box, 'h3', null, 'Snooze until...');
+    ui.preset = {};
+    ['Later today', 'Tomorrow', 'Next week'].forEach(function(p) {
+      ui.preset[p] = add(box, 'button', 'preset', p).on('click', function() { m.snoozed = p.toLowerCase(); state.modal = null; render(); }).node();
+    });
+    ui.pick = add(box, 'button', 'preset', 'Pick date & time').on('click', function() { state.modal = 'cal'; state.m = 0; state.day = null; render(); }).node();
+    ui.cancel = add(box, 'button', 'btn ghost small', 'Cancel').style('margin-top', '8px').on('click', function() { state.modal = null; render(); }).node();
+    return;
+  }
+  var head = add(box, 'div', 'calhead');
+  ui.prev = add(head, 'button', null, '‹').on('click', function() { state.m = 0; render(); }).node();
+  add(head, 'span', null, cal.names[state.m]);
+  ui.next = add(head, 'button', null, '›').on('click', function() { state.m = 1; render(); }).node();
+  var grid = add(box, 'div', 'cal');
+  WD.forEach(function(d) { add(grid, 'span', 'wd', d); });
+  for (var d = 1; d <= cal.len[state.m]; d++) {
+    (function(d) {
+      var past = state.m === 0 && d <= cal.today;
+      var b = add(grid, 'button', (past ? 'past' : '') + (state.day === d ? ' sel' : ''), d);
+      if (d === 1) b.style('grid-column-start', cal.off[state.m] + 1);
+      b.on('click', function() { if (!past) { state.day = d; render(); } });
+      ui.day[d] = b.node();
+    })(d);
+  }
+  var act = add(box, 'div', 'actions');
+  ui.back2 = add(act, 'button', 'btn ghost small', 'Back').on('click', function() { state.modal = 'menu'; render(); }).node();
+  ui.save = add(act, 'button', 'btn small', 'Save').style('background', accent).node();
+  ui.save.onclick = function() {
+    if (state.day === null) return;
+    m.snoozed = cal.names[state.m] + ' ' + state.day; state.modal = null;
+    if (m === target.msg && state.m === target.month && state.day === target.day) { core.endEpisode(1.0); return; }
+    render();
+  };
+};
+
+window.oracle = function() {
+  if (state.view === 'list') return go(ui.rows[target.msg.id], 'open the message from ' + target.msg.from, 'The message opens.');
+  if (state.open !== target.msg) return {type: 'click', el: ui.back, step_text: 'go back to the inbox'};
+  if (!state.modal) return {type: 'click', el: ui.snooze, step_text: 'click Snooze', expect: 'Snooze options appear.'};
+  if (state.modal === 'menu') return {type: 'click', el: ui.pick, step_text: 'click Pick date & time', expect: 'A calendar appears.'};
+  if (state.m !== target.month) return {type: 'click', el: target.month ? ui.next : ui.prev, step_text: 'go to ' + cal.names[target.month], expect: cal.names[target.month] + ' is shown.'};
+  if (state.day !== target.day) return {type: 'click', el: ui.day[target.day], step_text: 'pick ' + cal.names[target.month] + ' ' + target.day, expect: 'The day ' + target.day + ' is highlighted.'};
+  return {type: 'click', el: ui.save, step_text: 'click Save', expect: 'The message is snoozed.'};
+};
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

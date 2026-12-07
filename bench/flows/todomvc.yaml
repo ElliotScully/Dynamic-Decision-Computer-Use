@@ -1,0 +1,189 @@
+# TodoMVC, three implementations (vanilla ES5, jQuery, Vue) with the same DOM contract.
+# Item n of the list is `.todo-list li:nth-child(n)`. (These builds keep todos in memory, so there
+# is no reload-persistence flow.) Todo names stay longer than 4 characters so jq-text-truncated
+# shows, and todomvc-delete-todo always deletes a todo that is not the last so jq-delete-always-last shows.
+- id: todomvc-add-todo
+  apps: &todomvc [todomvc-es5, todomvc-jquery, todomvc-vue]
+  vars: {todo: buy milk}
+  variants:
+    - {todo: renew passport}
+    - {todo: book dentist appointment}
+    - {todo: fix the bike}
+  instruction: "Add a todo '{{todo}}' and check that it shows in the list and the counter says 1 item left."
+  max_steps: 6
+  check:
+    js: >
+      var li = document.querySelectorAll('.todo-list li');
+      return li.length === 1 && li[0].innerText.trim() === '{{todo}}'
+        && /^1 item left/.test(document.querySelector('.todo-count').innerText.trim());
+  oracle:
+    - {type: ".new-todo", text: "{{todo}}"}
+    - {key: Enter}
+
+- id: todomvc-add-complete-count
+  apps: *todomvc
+  vars: {todo: buy milk}
+  variants:
+    - {todo: send invoice}
+    - {todo: clean the fridge}
+    - {todo: call grandma}
+  instruction: "Add a todo '{{todo}}', mark it done, and check the counter says 0 items left."
+  max_steps: 8
+  check:
+    js: >
+      return document.querySelectorAll('.todo-list li.completed').length === 1
+        && /^0 items left/.test(document.querySelector('.todo-count').innerText.trim());
+  oracle:
+    - {type: ".new-todo", text: "{{todo}}"}
+    - {key: Enter}
+    - {click: ".todo-list li:nth-child(1) .toggle"}
+
+- id: todomvc-three-complete-middle
+  apps: *todomvc
+  vars: {a: call mom, b: pay rent, c: water plants, done: pay rent, n: 2}
+  variants:
+    - {a: feed the cat, b: buy stamps, c: clean garage, done: clean garage, n: 3}
+    - {a: email boss, b: book flights, c: pack bags, done: email boss, n: 1}
+    - {a: return library books, b: order pizza, c: vacuum stairs, done: order pizza, n: 2}
+  instruction: "Add the todos '{{a}}', '{{b}}' and '{{c}}', then mark '{{done}}' as done. The counter should say 2 items left."
+  max_steps: 12
+  check:
+    js: >
+      var done = [].map.call(document.querySelectorAll('.todo-list li.completed'), function (li) { return li.innerText.trim(); });
+      return done.length === 1 && done[0] === '{{done}}'
+        && /^2 items left/.test(document.querySelector('.todo-count').innerText.trim());
+  oracle:
+    - {type: ".new-todo", text: "{{a}}"}
+    - {key: Enter}
+    - {type: ".new-todo", text: "{{b}}"}
+    - {key: Enter}
+    - {type: ".new-todo", text: "{{c}}"}
+    - {key: Enter}
+    - {click: ".todo-list li:nth-child({{n}}) .toggle"}
+
+- id: todomvc-filter-active
+  apps: *todomvc
+  vars: {a: buy milk, b: walk dog, done: buy milk, n: 1, shown: walk dog}
+  variants:
+    - {a: pay bills, b: call plumber, done: call plumber, n: 2, shown: pay bills}
+    - {a: read a book, b: go running, done: read a book, n: 1, shown: go running}
+    - {a: water plants, b: buy bread, done: buy bread, n: 2, shown: water plants}
+  instruction: "Add the todos '{{a}}' and '{{b}}', mark '{{done}}' as done, then open the Active filter. Only '{{shown}}' should be listed."
+  max_steps: 12
+  check:
+    url: "#/active"
+    js: >
+      var shown = [].filter.call(document.querySelectorAll('.todo-list li'), function (li) { return li.offsetParent !== null; });
+      return shown.length === 1 && shown[0].innerText.trim() === '{{shown}}';
+  oracle:
+    - {type: ".new-todo", text: "{{a}}"}
+    - {key: Enter}
+    - {type: ".new-todo", text: "{{b}}"}
+    - {key: Enter}
+    - {click: ".todo-list li:nth-child({{n}}) .toggle"}
+    - {click: ".filters a", text: "Active"}
+
+- id: todomvc-filter-completed
+  apps: *todomvc
+  vars: {a: buy milk, b: walk dog, done: walk dog, n: 2}
+  variants:
+    - {a: wash the car, b: pick up kids, done: wash the car, n: 1}
+    - {a: buy batteries, b: mow the lawn, done: mow the lawn, n: 2}
+    - {a: submit report, b: book haircut, done: submit report, n: 1}
+  instruction: "Add the todos '{{a}}' and '{{b}}', mark '{{done}}' as done, then open the Completed filter. Only '{{done}}' should be listed."
+  max_steps: 12
+  check:
+    url: "#/completed"
+    js: >
+      var shown = [].filter.call(document.querySelectorAll('.todo-list li'), function (li) { return li.offsetParent !== null; });
+      return shown.length === 1 && shown[0].innerText.trim() === '{{done}}';
+  oracle:
+    - {type: ".new-todo", text: "{{a}}"}
+    - {key: Enter}
+    - {type: ".new-todo", text: "{{b}}"}
+    - {key: Enter}
+    - {click: ".todo-list li:nth-child({{n}}) .toggle"}
+    - {click: ".filters a", text: "Completed"}
+
+- id: todomvc-clear-completed
+  apps: *todomvc
+  vars: {a: buy milk, b: walk dog, done: buy milk, n: 1, kept: walk dog}
+  variants:
+    - {a: fold laundry, b: renew insurance, done: renew insurance, n: 2, kept: fold laundry}
+    - {a: buy a gift, b: plan the trip, done: buy a gift, n: 1, kept: plan the trip}
+    - {a: sort the mail, b: fix the sink, done: fix the sink, n: 2, kept: sort the mail}
+  instruction: "Add the todos '{{a}}' and '{{b}}', mark '{{done}}' as done, then click Clear completed. Only '{{kept}}' should remain, with 1 item left."
+  max_steps: 12
+  check:
+    js: >
+      var li = document.querySelectorAll('.todo-list li');
+      return li.length === 1 && li[0].innerText.trim() === '{{kept}}'
+        && /^1 item left/.test(document.querySelector('.todo-count').innerText.trim());
+  oracle:
+    - {type: ".new-todo", text: "{{a}}"}
+    - {key: Enter}
+    - {type: ".new-todo", text: "{{b}}"}
+    - {key: Enter}
+    - {click: ".todo-list li:nth-child({{n}}) .toggle"}
+    - {click: ".clear-completed"}
+
+- id: todomvc-toggle-all
+  apps: *todomvc
+  vars: {a: buy milk, b: walk dog, verb: mark all as complete}
+  variants:
+    - {a: write thank-you notes, b: charge the camera, verb: mark every todo as complete}
+    - {a: defrost chicken, b: set the table, verb: mark all as complete}
+    - {a: check the tires, b: refill water bottle, verb: complete all of them at once}
+  instruction: "Add the todos '{{a}}' and '{{b}}', then {{verb}}. The counter should say 0 items left."
+  max_steps: 10
+  check:
+    js: >
+      return document.querySelectorAll('.todo-list li.completed').length === 2
+        && /^0 items left/.test(document.querySelector('.todo-count').innerText.trim());
+  oracle:
+    - {type: ".new-todo", text: "{{a}}"}
+    - {key: Enter}
+    - {type: ".new-todo", text: "{{b}}"}
+    - {key: Enter}
+    - {click: ".toggle-all-container label"}
+
+- id: todomvc-delete-todo
+  apps: *todomvc
+  vars: {a: buy milk, b: walk dog}
+  variants:
+    - {a: cancel gym membership, b: buy groceries}
+    - {a: update resume, b: call the bank}
+    - {a: repaint the fence, b: bake cookies}
+  instruction: "Add the todos '{{a}}' and '{{b}}', then delete '{{a}}' with its x button. Only '{{b}}' should remain."
+  max_steps: 12
+  check:
+    js: >
+      var li = document.querySelectorAll('.todo-list li');
+      return li.length === 1 && li[0].innerText.trim() === '{{b}}'
+        && /^1 item left/.test(document.querySelector('.todo-count').innerText.trim());
+  oracle:
+    - {type: ".new-todo", text: "{{a}}"}
+    - {key: Enter}
+    - {type: ".new-todo", text: "{{b}}"}
+    - {key: Enter}
+    - {click: ".todo-list li:nth-child(1) label"}
+    - {click: ".todo-list li:nth-child(1) .destroy"}
+
+- id: todomvc-uncheck
+  apps: *todomvc
+  vars: {todo: buy milk}
+  variants:
+    - {todo: schedule vet visit}
+    - {todo: take out recycling}
+    - {todo: print boarding pass}
+  instruction: "Add a todo '{{todo}}', mark it done, then mark it not done again. The counter should say 1 item left."
+  max_steps: 10
+  check:
+    js: >
+      return document.querySelectorAll('.todo-list li.completed').length === 0
+        && /^1 item left/.test(document.querySelector('.todo-count').innerText.trim());
+  oracle:
+    - {type: ".new-todo", text: "{{todo}}"}
+    - {key: Enter}
+    - {click: ".todo-list li:nth-child(1) .toggle"}
+    - {click: ".todo-list li:nth-child(1) .toggle"}

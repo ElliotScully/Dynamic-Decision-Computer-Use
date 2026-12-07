@@ -1,0 +1,153 @@
+# Kards, a small kanban board (cards hold tasks; state is saved in localStorage).
+# A card is `.parent-card`, its title `h2.card-title`, a task `li` with `p.item-title`.
+# Card titles keep a capital letter and tasks are longer than 3 characters, so the
+# lowercasing and truncation bugs show up in every variant.
+- id: kards-add-card
+  apps: &kards [kards]
+  vars: {card: Groceries}
+  variants:
+    - {card: Chores}
+    - {card: Weekend Trip}
+    - {card: Q3 Goals}
+  instruction: "Add a card titled '{{card}}' to the board."
+  max_steps: 5
+  check:
+    js: >
+      var titles = [].map.call(document.querySelectorAll('.parent-card h2'), function (h) { return h.innerText.trim(); });
+      return titles.length === 1 && titles[0] === '{{card}}';
+  oracle:
+    - {type: "#add-card-text", text: "{{card}}"}
+    - {click: "#add-card-button"}
+
+- id: kards-add-task
+  apps: *kards
+  vars: {card: Groceries, task: Buy milk}
+  variants:
+    - {card: Chores, task: Water the plants}
+    - {card: Reading, task: Finish Dune}
+    - {card: Work, task: Email the client}
+  instruction: "Add a card titled '{{card}}', then add the task '{{task}}' to it."
+  max_steps: 8
+  check:
+    js: >
+      var items = [].map.call(document.querySelectorAll('.parent-card li p.item-title'), function (p) { return p.innerText.trim(); });
+      return items.length === 1 && items[0] === '{{task}}' && document.querySelectorAll('.parent-card').length === 1;
+  oracle:
+    - {type: "#add-card-text", text: "{{card}}"}
+    - {click: "#add-card-button"}
+    - {type: ".parent-card input", text: "{{task}}"}
+    - {click: ".parent-card .plus-button"}
+
+- id: kards-complete-task
+  apps: *kards
+  vars: {card: Groceries, task: Buy milk}
+  variants:
+    - {card: Chores, task: Vacuum the hall}
+    - {card: Gym, task: Leg day}
+    - {card: Errands, task: Post the parcel}
+  instruction: "Add a card '{{card}}' with the task '{{task}}', then mark the task as done by clicking it. It should show struck through."
+  max_steps: 10
+  check:
+    js: "return /line-through/.test(document.querySelector('.parent-card li').style.textDecoration + document.querySelector('.parent-card li p.item-title').style.textDecoration + getComputedStyle(document.querySelector('.parent-card li p.item-title')).textDecorationLine);"
+  oracle:
+    - {type: "#add-card-text", text: "{{card}}"}
+    - {click: "#add-card-button"}
+    - {type: ".parent-card input", text: "{{task}}"}
+    - {click: ".parent-card .plus-button"}
+    - {click: ".parent-card li p.item-title", text: "{{task}}"}
+
+# `nth` is the position (1 or 2) of the task to delete.
+- id: kards-delete-task
+  apps: *kards
+  vars: {card: Groceries, first: Buy milk, second: Buy eggs, delete: Buy milk, keep: Buy eggs, nth: "1"}
+  variants:
+    - {card: Chores, first: Wash dishes, second: Take out trash, delete: Take out trash, keep: Wash dishes, nth: "2"}
+    - {card: Packing, first: Passport, second: Charger, delete: Passport, keep: Charger, nth: "1"}
+    - {card: Homework, first: Math sheet, second: History essay, delete: History essay, keep: Math sheet, nth: "2"}
+  instruction: "Add a card '{{card}}' with the tasks '{{first}}' and '{{second}}', then delete '{{delete}}' (confirm the dialog). Only '{{keep}}' should remain."
+  max_steps: 14
+  check:
+    js: >
+      var items = [].map.call(document.querySelectorAll('.parent-card li p.item-title'), function (p) { return p.innerText.trim(); });
+      return items.length === 1 && items[0] === '{{keep}}';
+  oracle:
+    - {type: "#add-card-text", text: "{{card}}"}
+    - {click: "#add-card-button"}
+    - {type: ".parent-card input", text: "{{first}}"}
+    - {click: ".parent-card .plus-button"}
+    - {type: ".parent-card input", text: "{{second}}"}
+    - {click: ".parent-card .plus-button"}
+    - {click: ".parent-card li:nth-child({{nth}}) .fa-trash"}
+    - {click: "#confirm-dialog-confirm"}
+
+- id: kards-rename-card
+  apps: *kards
+  vars: {card: Groceries, suffix: " list"}
+  variants:
+    - {card: Chores, suffix: " today"}
+    - {card: Work, suffix: " tasks"}
+    - {card: Travel, suffix: " plans"}
+  instruction: "Add a card titled '{{card}}', then rename it to '{{card}}{{suffix}}' by clicking its title, typing '{{suffix}}' after the text and clicking outside the field."
+  max_steps: 10
+  check:
+    js: >
+      var titles = [].map.call(document.querySelectorAll('.parent-card h2'), function (h) { return h.innerText.trim(); });
+      return titles.length === 1 && titles[0] === '{{card}}{{suffix}}';
+  oracle:
+    - {type: "#add-card-text", text: "{{card}}"}
+    - {click: "#add-card-button"}
+    - {click: ".parent-card h2"}
+    - {type: ".parent-card input.card-title", text: "{{suffix}}"}
+    - {click: "#title"}
+
+- id: kards-add-board
+  apps: *kards
+  vars: {board: Work}
+  variants:
+    - {board: Personal}
+    - {board: Side Projects}
+    - {board: Home Renovation}
+  instruction: "Open the boards sidebar and add a new board named '{{board}}'. The boards list should then show '{{board}}'."
+  max_steps: 8
+  check:
+    js: "return /{{board}}/.test(document.getElementById('boards-list').innerText);"
+  oracle:
+    - {click: "#sidebar-button"}
+    - {type: "#add-board-text", text: "{{board}}"}
+    - {click: "#add-board-button"}
+
+- id: kards-save-reload
+  apps: *kards
+  vars: {card: Groceries, task: Buy milk}
+  variants:
+    - {card: Chores, task: Fold laundry}
+    - {card: Garden, task: Plant tulips}
+    - {card: Study, task: Revise chapter 4}
+  instruction: "Add a card '{{card}}' with the task '{{task}}', click the Save icon, then reload the page. The card and its task should still be there."
+  max_steps: 12
+  check:
+    js: "return document.querySelectorAll('.parent-card').length === 1 && /{{task}}/.test(document.querySelector('.parent-card').innerText);"
+  oracle:
+    - {type: "#add-card-text", text: "{{card}}"}
+    - {click: "#add-card-button"}
+    - {type: ".parent-card input", text: "{{task}}"}
+    - {click: ".parent-card .plus-button"}
+    - {click: "#save-button"}
+    - {key: F5}
+
+- id: kards-duplicate-card
+  apps: *kards
+  vars: {card: Groceries}
+  variants:
+    - {card: Chores}
+    - {card: Sprint Backlog}
+    - {card: Ideas}
+  instruction: "Add a card '{{card}}', open its menu (the three-bar icon) and choose Duplicate. There should then be two cards."
+  max_steps: 8
+  check:
+    js: "return document.querySelectorAll('.parent-card').length === 2;"
+  oracle:
+    - {type: "#add-card-text", text: "{{card}}"}
+    - {click: "#add-card-button"}
+    - {click: ".parent-card .fa-bars"}
+    - {click: "#card-context-menu-duplicate"}

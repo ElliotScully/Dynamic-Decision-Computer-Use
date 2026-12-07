@@ -1,0 +1,242 @@
+# RealWorld "Conduit" (Vue 3 front end) against the in-memory mock API in bench/apps/conduit.
+# Seed data: users alice and bob (password "password123"); articles, newest first:
+# "Writing release notes", "Designing small APIs", "Pagination without surprises",
+# "Indexes for beginners", "Flaky tests and how to fix them", "Testing web apps with agents".
+# alice wrote "Designing small APIs", "Flaky tests..." and "Testing web apps..."; bob the rest.
+# Popular tags (sorted): agents, api, databases, testing, writing.
+# `setup` signs alice in by writing the front end's stored user, once per browser session.
+- id: conduit-login
+  apps: &conduit [conduit]
+  vars: {user: alice}
+  variants:
+    - {user: bob}
+  instruction: "Sign in with the email '{{user}}@example.com' and the password 'password123'. You should end up on the home page, signed in as {{user}}."
+  max_steps: 8
+  start: "/#/login"
+  check:
+    url: "#/$"
+    js: >
+      return [].some.call(document.querySelectorAll('nav a'), function (a) { return a.innerText.trim() === '{{user}}'; });
+  oracle:
+    - {type: "input[type=email]", text: "{{user}}@example.com"}
+    - {type: "input[type=password]", text: "password123"}
+    - {click: "button", text: "Sign in"}
+
+- id: conduit-login-wrong-password
+  apps: *conduit
+  vars: {email: alice@example.com, password: not-the-password, what: "the wrong password"}
+  variants:
+    - {email: bob@example.com, password: hunter2, what: "the wrong password"}
+    - {email: alice@example.com, password: Password123, what: "the wrong password (capital P)"}
+    - {email: zoe@example.com, password: password123, what: "the password"}
+  instruction: "Try to sign in with the email '{{email}}' and {{what}} '{{password}}'. An error message should appear and you should stay on the sign-in page."
+  max_steps: 8
+  start: "/#/login"
+  check:
+    url: "#/login"
+    js: "return /invalid/i.test(document.querySelector('.error-messages').innerText);"
+  oracle:
+    - {type: "input[type=email]", text: "{{email}}"}
+    - {type: "input[type=password]", text: "{{password}}"}
+    - {click: "button", text: "Sign in"}
+
+- id: conduit-register
+  apps: *conduit
+  vars: {name: carol, email: carol@example.com, password: secret123}
+  variants:
+    - {name: dave, email: dave.m@example.org, password: letmein42}
+    - {name: erin, email: erin@test.dev, password: Sunflower9}
+    - {name: frank77, email: frank77@example.com, password: pass-word-7}
+  instruction: "Sign up as '{{name}}' with the email '{{email}}' and the password '{{password}}'. You should end up signed in as {{name}}."
+  max_steps: 10
+  start: "/#/register"
+  check:
+    js: >
+      return [].some.call(document.querySelectorAll('nav a'), function (a) { return a.innerText.trim() === '{{name}}'; });
+  oracle:
+    - {type: "input[placeholder='Your Name']", text: "{{name}}"}
+    - {type: "input[type=email]", text: "{{email}}"}
+    - {type: "input[type=password]", text: "{{password}}"}
+    - {click: "button", text: "Sign up"}
+
+- id: conduit-publish-article
+  apps: *conduit
+  vars: {title: Release checklist, slug: release-checklist, desc: What to check before shipping, body: Run the tests first., body_re: Run the tests first, tag: release}
+  variants:
+    - {title: Cache invalidation basics, slug: cache-invalidation-basics, desc: Two hard problems, body: Expire keys on write., body_re: Expire keys on write, tag: caching}
+    - {title: On-call survival guide, slug: on-call-survival-guide, desc: Staying calm at 3am, body: Write the runbook before the outage., body_re: Write the runbook before the outage, tag: ops}
+    - {title: Code review etiquette, slug: code-review-etiquette, desc: Be kind and specific, body: Review the code and never the person., body_re: Review the code and never the person, tag: teamwork}
+  instruction: "Signed in as alice, publish a new article: title '{{title}}', description '{{desc}}', body '{{body}}' and the tag '{{tag}}'. You should land on the new article's page."
+  max_steps: 14
+  start: "/#/"
+  setup: &alice "if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('user', JSON.stringify({email: 'alice@example.com', token: 'alice', username: 'alice', bio: 'Writes about testing.', image: ''})); }"
+  check:
+    url: "#/article/{{slug}}"
+    js: >
+      return document.querySelector('h1').innerText.trim() === '{{title}}'
+        && /{{body_re}}/.test(document.body.innerText);
+  oracle:
+    - {click: "nav a", text: "New Post"}
+    - {type: "input[placeholder='Article Title']", text: "{{title}}"}
+    - {type: "input[placeholder*='about']", text: "{{desc}}"}
+    - {type: "textarea", text: "{{body}}"}
+    - {type: "input[placeholder='Enter tags']", text: "{{tag}}"}
+    - {key: Enter}
+    - {click: "button", text: "Publish Article"}
+
+- id: conduit-favorite-article
+  apps: *conduit
+  # The previews are preceded by one sibling, so the k-th article is :nth-child(k+1).
+  # Only the first three previews are on screen without scrolling, hence two variants.
+  vars: {title: Designing small APIs, nth: "3"}
+  variants:
+    - {title: Writing release notes, nth: "2"}
+    - {title: Pagination without surprises, nth: "4"}
+  instruction: "Signed in as alice, favorite the article '{{title}}' from the home page. Its heart counter should then show 1."
+  max_steps: 6
+  start: "/#/"
+  setup: *alice
+  check:
+    js: >
+      var cards = [].filter.call(document.querySelectorAll('[data-testid=article-preview]'), function (c) { return /{{title}}/.test(c.innerText); });
+      return cards.length === 1 && cards[0].querySelector('button').innerText.trim() === '1';
+  oracle:
+    - {click: "[data-testid=article-preview]:nth-child({{nth}}) button"}
+
+- id: conduit-open-article
+  apps: *conduit
+  vars: {title: Indexes for beginners, slug: indexes-for-beginners, text: Read the query plan first., text_re: Read the query plan first}
+  variants:
+    - {title: Pagination without surprises, slug: pagination-without-surprises, text: Always sort by a unique key., text_re: Always sort by a unique key}
+    - {title: Flaky tests and how to fix them, slug: flaky-tests-and-how-to-fix-them, text: "Wait for state, not for time.", text_re: "Wait for state, not for time"}
+    - {title: Designing small APIs, slug: designing-small-apis, text: Return the whole resource., text_re: Return the whole resource}
+  instruction: "From the home page open the article '{{title}}'. Its page should show the text '{{text}}'"
+  max_steps: 6
+  start: "/#/"
+  check:
+    url: "#/article/{{slug}}"
+    js: "return /{{text_re}}/.test(document.body.innerText);"
+  oracle:
+    - {scroll: "html", direction: down}
+    - {click: "a.preview-link", text: "{{title}}"}
+
+- id: conduit-filter-tag
+  apps: *conduit
+  vars: {tag: databases, count: "2", listed: the two articles}
+  variants:
+    - {tag: api, count: "2", listed: the two articles}
+    - {tag: testing, count: "2", listed: the two articles}
+    - {tag: writing, count: "1", listed: the one article}
+  instruction: "On the home page click the tag '{{tag}}' in the Popular Tags list. Only {{listed}} tagged {{tag}} should be listed."
+  max_steps: 6
+  start: "/#/"
+  check:
+    js: >
+      var cards = document.querySelectorAll('[data-testid=article-preview]');
+      return cards.length === {{count}} && /{{tag}}/.test(document.querySelector('.articles-toggle').innerText);
+  oracle:
+    - {click: ".sidebar a", text: "{{tag}}"}
+
+- id: conduit-post-comment
+  apps: *conduit
+  vars: {title: Designing small APIs, slug: designing-small-apis, comment: Great read!}
+  variants:
+    - {title: Indexes for beginners, slug: indexes-for-beginners, comment: "Clear explanation, thanks."}
+    - {title: Writing release notes, slug: writing-release-notes, comment: Bookmarked for later}
+    - {title: Pagination without surprises, slug: pagination-without-surprises, comment: "What about keyset pagination?"}
+  instruction: "Signed in as alice, open the article '{{title}}' and post the comment '{{comment}}'. The comment should appear under the article."
+  max_steps: 8
+  start: "/#/article/{{slug}}"
+  setup: *alice
+  check:
+    js: >
+      return [].some.call(document.querySelectorAll('.card .card-text'), function (p) { return p.innerText.trim() === '{{comment}}'; });
+  oracle:
+    - {type: "textarea", text: "{{comment}}"}
+    - {click: "button", text: "Post Comment"}
+
+- id: conduit-follow-author
+  apps: *conduit
+  # Only bob can be followed (alice is signed in), so variants follow him from his articles.
+  vars: {where: "open bob's profile and follow him", start: "/#/profile/bob"}
+  variants:
+    - {where: "open bob's article 'Indexes for beginners' and follow him from there", start: "/#/article/indexes-for-beginners"}
+    - {where: "open bob's article 'Writing release notes' and follow him from there", start: "/#/article/writing-release-notes"}
+    - {where: "open bob's article 'Pagination without surprises' and follow him from there", start: "/#/article/pagination-without-surprises"}
+  instruction: "Signed in as alice, {{where}}. The button should then say Unfollow bob."
+  max_steps: 6
+  start: "{{start}}"
+  setup: *alice
+  check:
+    js: "return [].some.call(document.querySelectorAll('button'), function (b) { return /Unfollow bob/.test(b.innerText); });"
+  oracle:
+    - {click: "button", text: "Follow bob"}
+
+- id: conduit-update-bio
+  apps: *conduit
+  vars: {bio: Testing enthusiast}
+  variants:
+    - {bio: Backend developer in Lisbon}
+    - {bio: Loves databases and coffee}
+    - {bio: QA lead and part-time baker}
+  instruction: "Signed in as alice, open Settings and change the bio to '{{bio}}', then click Update Settings. Alice's profile should show the new bio."
+  max_steps: 10
+  start: "/#/settings"
+  setup: *alice
+  check:
+    js: "return /{{bio}}/.test(document.body.innerText) && /profile/.test(location.hash);"
+  oracle:
+    - {click: "textarea"}
+    - {key: "Ctrl+A"}
+    - {type: "textarea", text: "{{bio}}"}
+    - {click: "button", text: "Update Settings"}
+
+- id: conduit-logout
+  apps: *conduit
+  vars: {user: alice, bio: Writes about testing.}
+  variants:
+    - {user: bob, bio: Reads about databases.}
+  instruction: "Signed in as {{user}}, open Settings and log out. The navigation should then show Sign in and Sign up."
+  max_steps: 5
+  start: "/#/settings"
+  setup: &signin "if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('user', JSON.stringify({email: '{{user}}@example.com', token: '{{user}}', username: '{{user}}', bio: '{{bio}}', image: ''})); }"
+  check:
+    js: >
+      var links = [].map.call(document.querySelectorAll('nav a'), function (a) { return a.innerText.trim(); });
+      return links.indexOf('Sign in') >= 0 && links.indexOf('Sign up') >= 0;
+  oracle:
+    - {click: "button", text: "logout"}
+
+- id: conduit-delete-article
+  apps: *conduit
+  vars: {user: alice, bio: Writes about testing., title: Designing small APIs, slug: designing-small-apis}
+  variants:
+    - {user: alice, bio: Writes about testing., title: Flaky tests and how to fix them, slug: flaky-tests-and-how-to-fix-them}
+    - {user: alice, bio: Writes about testing., title: Testing web apps with agents, slug: testing-web-apps-with-agents}
+    - {user: bob, bio: Reads about databases., title: Writing release notes, slug: writing-release-notes}
+  instruction: "Signed in as {{user}}, open your article '{{title}}' and delete it. You should return to the home page, where the article is no longer listed."
+  max_steps: 6
+  start: "/#/article/{{slug}}"
+  setup: *signin
+  check:
+    url: "#/$"
+    js: "return !/{{title}}/.test(document.querySelector('.home-page, .container').innerText) && document.querySelectorAll('[data-testid=article-preview]').length === 5;"
+  oracle:
+    - {click: "button", text: "Delete Article"}
+
+- id: conduit-login-reload
+  apps: *conduit
+  vars: {user: alice}
+  variants:
+    - {user: bob}
+  instruction: "Sign in with the email '{{user}}@example.com' and the password 'password123', then reload the page. You should still be signed in as {{user}}."
+  max_steps: 8
+  start: "/#/login"
+  check:
+    js: >
+      return [].some.call(document.querySelectorAll('nav a'), function (a) { return a.innerText.trim() === '{{user}}'; });
+  oracle:
+    - {type: "input[type=email]", text: "{{user}}@example.com"}
+    - {type: "input[type=password]", text: "password123"}
+    - {click: "button", text: "Sign in"}
+    - {key: F5}

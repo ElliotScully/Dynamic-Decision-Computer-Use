@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Grocery list</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "type", "checkbox", "scroll", "keyboard-shortcut"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+  * { box-sizing: border-box; }
+  #area { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #222; }
+  #area button { font-family: inherit; font-size: 14px; cursor: pointer; }
+  #area input[type=text] { font-family: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #bbb; border-radius: 6px; }
+  .dd { display: block; margin: 4px 0; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dd-list { border: 1px solid #ccc; border-radius: 6px; background: #fff; margin-top: 2px; }
+  .dd-opt { display: block; width: 100%; text-align: left; padding: 7px 10px; background: #fff; border: 0; border-bottom: 1px solid #eee; }
+  .dp { display: block; margin: 4px 0; }
+  .dp-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dp-pop { border: 1px solid #ccc; border-radius: 8px; background: #fff; margin-top: 2px; padding: 8px; }
+  .dp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .dp-head button { border: 1px solid #ccc; background: #fff; border-radius: 4px; padding: 2px 10px; }
+  .dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .dp-day { padding: 5px 0; text-align: center; background: #fff; border: 0; border-radius: 4px; font-size: 13px; }
+  .dp-day.sel { background: #2f6fed; color: #fff; }
+  .dp-wd { text-align: center; font-size: 11px; color: #888; }
+  .dlg-back { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,.35); z-index: 5; }
+  .dlg { position: absolute; z-index: 6; background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+  .dlg h3 { margin: 0 0 8px; font-size: 16px; }
+  .top { padding: 14px 16px; color: #fff; }
+  .top .h { display: block; font-size: 18px; font-weight: 700; }
+  .top .s { display: block; font-size: 12px; opacity: .85; margin-top: 2px; }
+  .add { display: flex; gap: 8px; padding: 10px 14px; background: #f4f5f7; }
+  .add input { flex: 1; }
+  .sec { padding: 12px 16px 4px; font-size: 12px; color: #777; text-transform: uppercase; letter-spacing: .5px; }
+  .it { display: flex; align-items: center; gap: 10px; padding: 9px 16px; border-bottom: 1px solid #f0f0f0; }
+  .it .t { flex: 1; }
+  .it.got .t { text-decoration: line-through; color: #999; }
+  .it .x { border: 0; background: transparent; color: #a3231a; font-size: 12px; }
+  .it .q { font-size: 12px; color: #888; }
+</style>
+<script>
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// create an element (with class and text) under parent
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+// click `el`, or scroll its container first (default #wrap) when `el` is outside the visible part
+var act = function(el, step, expect, box) {
+  box = box || document.getElementById('wrap');
+  var r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if (r.bottom > b.bottom) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + step};
+  if (r.top < b.top) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + step};
+  return {type: 'click', el: el, step_text: step, expect: expect};
+}
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+// Same as typeInto, but scrolls to the field first when it is out of view
+var typeVisible = function(el, text, what) {
+  var step = typeInto(el, text, what);
+  if (!step) return null;
+  var a = act(el, what);
+  return a.type === 'scroll' ? a : step;
+}
+
+// d3 v3 drag that tells where the pointer was released: onDrop(clientX, clientY)
+var makeDraggable = function(el, onDrop) {
+  d3.select(el).call(d3.behavior.drag().on('dragend', function() {
+    var e = d3.event.sourceEvent;
+    if (e) onDrop(e.clientX, e.clientY);
+  }));
+}
+
+// the element of `els` whose box contains the point, or null
+var hitTest = function(els, x, y) {
+  for (var i = 0; i < els.length; i++) {
+    var r = els[i].getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return els[i];
+  }
+  return null;
+}
+var STOCK = {Produce: ['Bananas', 'Baby spinach', 'Avocados', 'Red onions', 'Lemons', 'Cherry tomatoes'], Dairy: ['Whole milk', 'Greek yogurt', 'Butter', 'Feta cheese'],
+  Pantry: ['Basmati rice', 'Olive oil', 'Chickpeas', 'Oat flakes', 'Peanut butter'], Frozen: ['Peas', 'Berry mix']};
+var NEW = ['Sparkling water', 'Dark chocolate', 'Fresh basil', 'Almond milk', 'Sourdough loaf', 'Dish soap', 'Salsa verde', 'Parmesan'];
+var items = [], addList = [], goalChecked = {}, ui = {}, accent = '';
+
+var genProblem = function() {
+  accent = core.sample(['#33415c', '#1d6f5f', '#7a4b94', '#9a3b2e']);
+  items = [];
+  Object.keys(STOCK).forEach(function(cat) {
+    core.shuffle(STOCK[cat].slice()).slice(0, cat === 'Frozen' ? 1 : 3).forEach(function(n) { items.push({text: n, cat: cat, got: false, added: false, qty: core.randi(1, 4)}); });
+  });
+  var pick = core.shuffle(items.slice()).slice(0, core.randi(2, 4));
+  goalChecked = {};
+  items.forEach(function(i) { goalChecked[i.text] = pick.indexOf(i) >= 0; });
+  addList = core.shuffle(NEW.slice()).slice(0, core.randi(1, 3));
+  render(true);
+  var names = pick.map(function(p) { return p.text; });
+  var add = addList.map(function(a) { return '"' + a + '"'; }).join(' and ');
+  d3.select('#query').html(core.sample([
+    'Add ' + add + ' to the list and check off ' + names.join(', ') + '.',
+    'I am at the store: tick ' + names.join(', ') + ', and put ' + add + ' on the list.',
+    'Check off ' + names.join(' and ') + ' as bought, then type ' + add + ' as new items.']));
+}
+
+var check = function() {
+  var added = items.filter(function(i) { return i.added; }).map(function(i) { return i.text; }).sort().join('|');
+  if (added === addList.slice().sort().join('|') && items.every(function(i) { return i.added || i.got === goalChecked[i.text]; })) core.endEpisode(1.0);
+}
+
+var render = function(reset) {
+  var w = document.getElementById('wrap'), sc = reset ? 0 : w.scrollTop;
+  var val = ui.input ? ui.input.value : '', focus = ui.input && document.activeElement === ui.input;
+  var area = document.getElementById('area'); area.innerHTML = '';
+  ui = {boxes: {}, del: {}};
+  var top = mk(area, 'div', 'top'); top.style.background = accent;
+  mk(top, 'span', 'h', 'Weekend shop');
+  mk(top, 'span', 's', items.filter(function(i) { return i.got; }).length + ' of ' + items.length + ' in the basket');
+  var a = mk(area, 'div', 'add');
+  ui.input = mk(a, 'input'); ui.input.type = 'text'; ui.input.placeholder = 'Add an item'; ui.input.value = val;
+  mk(a, 'button', '', 'Voice').onclick = function() { render(); };
+  ui.input.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && ui.input.value.trim() !== '') {
+      items.push({text: ui.input.value.trim(), cat: 'Other', got: false, added: true, qty: 1});
+      ui.input.value = ''; render(); check();
+    }
+  });
+  var cats = Object.keys(STOCK).concat(['Other']);
+  cats.forEach(function(c) {
+    var list = items.filter(function(i) { return i.cat === c; });
+    if (!list.length) return;
+    mk(area, 'div', 'sec', c);
+    list.forEach(function(i) {
+      var row = mk(area, 'div', 'it' + (i.got ? ' got' : ''));
+      var cb = mk(row, 'input'); cb.type = 'checkbox'; cb.checked = i.got;
+      mk(row, 'span', 't', i.text);
+      mk(row, 'span', 'q', 'x' + i.qty);
+      cb.onchange = function() { i.got = cb.checked; render(); check(); };
+      ui.boxes[i.text] = cb;
+      if (i.added) { var x = mk(row, 'button', 'x', 'Remove'); x.onclick = function() { items.splice(items.indexOf(i), 1); render(); }; ui.del[i.text] = x; }
+    });
+  });
+  w.scrollTop = sc;
+  if (focus) ui.input.focus();
+}
+
+window.oracle = function() {
+  var seen = {};
+  for (var j = 0; j < items.length; j++) {   // added item not wanted, or a duplicate: remove it
+    var it = items[j];
+    if (it.added && (addList.indexOf(it.text) < 0 || seen[it.text])) return act(ui.del[it.text], 'remove ' + it.text, it.text + ' disappears.');
+    if (it.added) seen[it.text] = true;
+  }
+  for (var i = 0; i < items.length; i++) {
+    var o = items[i];
+    if (!o.added && o.got !== goalChecked[o.text]) return act(ui.boxes[o.text], (goalChecked[o.text] ? 'check ' : 'uncheck ') + o.text);
+  }
+  for (var k = 0; k < addList.length; k++) {
+    if (seen[addList[k]]) continue;
+    if (ui.input.value === addList[k]) return {type: 'press_key', text: 'Enter', step_text: 'press Enter to add ' + addList[k], expect: addList[k] + ' appears under Other.'};
+    return typeVisible(ui.input, addList[k], 'the add item field');
+  }
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

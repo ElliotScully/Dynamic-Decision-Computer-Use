@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Code editor</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "desktop", "skills": ["click", "type", "keyboard-shortcut", "search-filter"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  /* desktop size: 800x600 task area, query kept outside the screenshot */
+  #wrap, #sync-task-cover { width: 800px; height: 600px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 810px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 810px; }
+  #area { font-size: 14px; padding: 0; }
+  #area, #area button, #area input, #area select { font-family: system-ui, sans-serif; }
+  .page { color: #1f2328; min-height: 600px; background: #f6f7f9; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .sub { font-weight: 400; font-size: 12px; opacity: .85; }
+  .card { margin: 10px 12px; padding: 12px; background: #fff; border: 1px solid #dde1e6; border-radius: 8px; }
+  .card h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #5b6570; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; font-size: 14px; color: #fff; cursor: pointer; background: #2f6fed; }
+  .btn.ghost { background: #fff; color: #333; border: 1px solid #b9c0c8; }
+  .btn.danger { background: #b3261e; }
+  .btn.small { padding: 4px 9px; font-size: 12px; }
+  .hint { font-size: 12px; color: #77808a; margin: 3px 0; }
+  .toast { font-size: 12px; color: #1a7f4b; margin: 6px 12px; }
+  .field { display: block; margin: 8px 0; font-size: 13px; color: #44505c; }
+  .field input[type=text], .field input[type=password], .field input[type=number] { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #eef0f2; font-size: 14px; }
+  .row:last-child { border-bottom: 0; }
+  .tabs { display: flex; gap: 2px; padding: 0 10px; background: #fff; border-bottom: 1px solid #dde1e6; overflow: hidden; }
+  .tab { padding: 10px 10px; font-size: 13px; color: #5b6570; cursor: pointer; border: 0; background: none; border-bottom: 2px solid transparent; }
+  .tab.on { color: #1f2328; font-weight: 600; }
+  .dialog { position: fixed; left: 24px; top: 190px; width: 752px; padding: 16px; z-index: 20; background: #fff; border: 1px solid #7d8791; border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+  .dialog p { margin: 0 0 12px; font-size: 14px; }
+  .dialog .btn { margin-right: 8px; }
+  .switch { min-width: 44px; padding: 3px 8px; border-radius: 12px; border: 1px solid #b9c0c8; background: #e6e9ec; color: #555; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .switch.on { background: #1a7f4b; color: #fff; border-color: #1a7f4b; }
+  .combo { position: relative; }
+  .combo input { display: block; width: 100%; box-sizing: border-box; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+  .combo .list { border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; margin-top: 2px; max-height: 150px; overflow: hidden; }
+  .combo .opt { padding: 7px 9px; font-size: 13px; cursor: pointer; border-bottom: 1px solid #f0f1f3; }
+  .combo .opt:last-child { border-bottom: 0; }
+  .combo .opt.hi { background: #e3edff; }
+  .stepper { display: inline-flex; align-items: center; gap: 8px; }
+  .stepper .val { min-width: 34px; text-align: center; font-weight: 600; }
+  .stepper .btn { padding: 4px 11px; }
+  .chip { display: inline-block; margin: 0 4px 4px 0; padding: 3px 9px; border-radius: 11px; font-size: 12px; background: #e3edff; color: #1d4aa8; cursor: pointer; border: 0; }
+  .chip.on { background: #2f6fed; color: #fff; }
+  .star { background: none; border: 0; font-size: 26px; color: #c7ccd1; cursor: pointer; padding: 0 2px; }
+  .star.on { color: #e5a400; }
+  .tnode { padding: 5px 0; font-size: 14px; display: flex; align-items: center; }
+  .tnode .tog { width: 22px; text-align: center; color: #5b6570; cursor: pointer; font-size: 12px; }
+  .tnode .nm { cursor: pointer; padding: 2px 6px; border-radius: 4px; }
+  .tnode .nm.sel { background: #2f6fed; color: #fff; }
+  .acc-h { display: block; width: 100%; text-align: left; padding: 11px 12px; font-size: 14px; font-weight: 600; background: #fff; border: 1px solid #dde1e6; border-radius: 6px; margin-top: 6px; cursor: pointer; color: #1f2328; }
+  .acc-b { padding: 10px 12px; border: 1px solid #dde1e6; border-top: 0; background: #fff; border-radius: 0 0 6px 6px; }
+  table.tbl { border-collapse: collapse; width: 100%; font-size: 13px; background: #fff; }
+  .tbl th { text-align: left; padding: 7px 8px; background: #eef0f3; color: #5b6570; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .tbl td { padding: 7px 8px; border-bottom: 1px solid #eef0f2; }
+  .side { float: left; width: 170px; min-height: 600px; background: #20262d; box-sizing: border-box; padding-top: 6px; }
+  .side .nav { display: block; padding: 10px 14px; color: #c5ccd3; font-size: 14px; cursor: pointer; }
+  .side .nav.on { background: #2f3740; color: #fff; font-weight: 600; }
+  .main { margin-left: 170px; }
+
+
+
+
+  .editor { margin-left: 170px; }
+  .etabs { display: flex; background: #1e2227; }
+  .etab { padding: 8px 14px; font-size: 13px; color: #aab2bb; }
+  .etab.on { background: #282c34; color: #fff; }
+  pre.code { margin: 0; padding: 14px; background: #282c34; color: #d7dae0; font-size: 13px; line-height: 1.5; min-height: 300px; font-family: monospace; }
+  pre.code.light { background: #fafafa; color: #333; }
+  pre.code.nord { background: #2e3440; color: #d8dee9; }
+  pre.code.sol { background: #002b36; color: #93a1a1; }
+  .status2 { display: flex; gap: 14px; padding: 6px 12px; background: #20262d; color: #c5ccd3; font-size: 12px; }
+  .pbtn { margin: 8px 12px; padding: 7px 12px; font-size: 13px; border: 1px solid #b9c0c8; background: #fff; border-radius: 6px; width: 260px; text-align: left; color: #5b6570; cursor: pointer; }
+  .pal { position: absolute; left: 230px; top: 70px; width: 400px; background: #fff; border: 1px solid #7d8791; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.4); z-index: 30; padding: 8px; }
+  .pal input { width: 100%; box-sizing: border-box; padding: 9px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; }
+  .pal .it { padding: 8px 10px; font-size: 13px; border-radius: 4px; }
+  .pal .it.hi { background: #dbe8ff; }
+
+</style>
+<script>
+
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+};
+var wrapEl = function() { return document.getElementById('wrap'); };
+var say = function(templates) { document.getElementById('query').textContent = core.sample(templates); };
+var cap = function(s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+
+// A scroll step when `el` is not fully inside the visible task area; otherwise null.
+var reveal = function(el) {
+  var w = wrapEl().getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > w.bottom - 2) return {type: 'scroll', el: wrapEl(), text: 'down', step_text: 'scroll down'};
+  if (r.top < w.top + 2) return {type: 'scroll', el: wrapEl(), text: 'up', step_text: 'scroll up'};
+  return null;
+};
+// Click `el`, scrolling to it first when it is off screen.
+var clickStep = function(el, stepText, expect) {
+  return reveal(el) || {type: 'click', el: el, step_text: stepText, expect: expect};
+};
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var r = reveal(el);
+  if (r) return r;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+
+// A confirm dialog inside #area. buttons: [[label, className, handler]]. Returns {box, btns}.
+var openDialog = function(message, buttons) {
+  closeDialog();
+  var box = mk(document.getElementById('area'), 'div', 'dialog');
+  mk(box, 'p', '', message);
+  var btns = {};
+  buttons.forEach(function(b) {
+    var x = mk(box, 'button', 'btn ' + b[1], b[0]);
+    x.onclick = b[2];
+    btns[b[0]] = x;
+  });
+  dialogBtns = btns;
+  return btns;
+};
+var dialogBtns = null;
+var closeDialog = function() {
+  var d = document.querySelector('#area .dialog');
+  if (d) d.parentNode.removeChild(d);
+  dialogBtns = null;
+};
+
+
+
+var ACCENTS = ['#2f6fed', '#0f8a5f', '#8a3ffc', '#c2410c', '#0e7490', '#b4235a'];
+// Fresh page with a coloured top bar inside #area. Returns the page element.
+var startPage = function(title, sub, accent) {
+  var area = document.getElementById('area');
+  area.innerHTML = ''; wrapEl().scrollTop = 0; dialogBtns = null;
+  var page = mk(area, 'div', 'page');
+  var bar = mk(page, 'div', 'topbar'); bar.style.background = accent;
+  mk(bar, 'span', '', title);
+  if (sub) mk(bar, 'span', 'sub', sub);
+  return page;
+};
+// Oracle step that empties a text field; null once it is empty.
+var clearField = function(el, what) {
+  if (el.value === '') return null;
+  var r = reveal(el); if (r) return r;
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the text in ' + what};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the text in ' + what};
+};
+
+
+var CMDS = [
+  {label: 'Theme: Monokai', key: 'theme', value: 'Monokai'}, {label: 'Theme: Nord', key: 'theme', value: 'Nord'},
+  {label: 'Theme: Solarized Dark', key: 'theme', value: 'Solarized Dark'}, {label: 'Theme: GitHub Light', key: 'theme', value: 'GitHub Light'},
+  {label: 'Word wrap: turn on', key: 'wrap', value: 'on'}, {label: 'Word wrap: turn off', key: 'wrap', value: 'off'},
+  {label: 'Indent using 2 spaces', key: 'indent', value: '2 spaces'}, {label: 'Indent using 4 spaces', key: 'indent', value: '4 spaces'}, {label: 'Indent using tabs', key: 'indent', value: 'tabs'},
+  {label: 'Line endings: LF', key: 'eol', value: 'LF'}, {label: 'Line endings: CRLF', key: 'eol', value: 'CRLF'},
+  {label: 'Minimap: show', key: 'minimap', value: 'shown'}, {label: 'Minimap: hide', key: 'minimap', value: 'hidden'},
+];
+var QUERIES = {theme: 'theme', wrap: 'wrap', indent: 'indent', eol: 'line', minimap: 'minimap'};
+var DEFAULTS = {theme: 'Monokai', wrap: 'off', indent: '4 spaces', eol: 'LF', minimap: 'shown'};
+var st = {}, goal = null, pal = null, palInput = null, palOpen = false, hi = -1, shown = [], openBtn = null, statusEl = null, codeEl = null, accent = '';
+var CODE = 'def handle(request):\n    user = load_user(request)\n    if not user.active:\n        return forbidden()\n    items = db.query(Item).filter(owner=user.id)\n    return render("items.html", items=items)\n';
+
+var genProblem = function() {
+  accent = core.sample(ACCENTS); palOpen = false; hi = -1; shown = [];
+  st = {theme: DEFAULTS.theme, wrap: core.sample(['on', 'off']), indent: core.sample(['2 spaces', '4 spaces', 'tabs']), eol: core.sample(['LF', 'CRLF']), minimap: core.sample(['shown', 'hidden'])};
+  var cands = CMDS.filter(function(c) { return st[c.key] !== c.value; });
+  goal = cands[core.randi(0, cands.length)];
+  draw();
+  var q = QUERIES[goal.key];
+  say([
+    'Open the command palette, search "' + q + '" and run ' + goal.label + '.',
+    'Use the command palette (search "' + q + '") to run the command ' + goal.label + '.',
+    'Make sure the editor setting from ' + goal.label + ' is applied. Search the palette for "' + q + '".',
+  ]);
+}
+
+var filtered = function() { var q = palInput.value.toLowerCase(); return CMDS.filter(function(c) { return c.label.toLowerCase().indexOf(q) >= 0; }); };
+
+var draw = function() {
+  var page = startPage('Editor', 'handlers/items.py', accent);
+  var side = mk(page, 'div', 'side');
+  ['Explorer', 'Search', 'Source control', 'Extensions'].forEach(function(n, i) { mk(side, 'div', 'nav' + (i === 0 ? ' on' : ''), n); });
+  var ed = mk(page, 'div', 'editor');
+  var tabs = mk(ed, 'div', 'etabs'); ['items.py', 'models.py', 'urls.py'].forEach(function(t, i) { mk(tabs, 'div', 'etab' + (i === 0 ? ' on' : ''), t); });
+  openBtn = mk(ed, 'button', 'pbtn', 'Search commands…');
+  openBtn.onclick = function() { palOpen = true; hi = -1; draw(); if (palInput) palInput.focus(); };
+  var cls = {'GitHub Light': 'light', 'Nord': 'nord', 'Solarized Dark': 'sol'}[st.theme] || '';
+  codeEl = mk(ed, 'pre', 'code ' + cls, CODE);
+  codeEl.style.whiteSpace = st.wrap === 'on' ? 'pre-wrap' : 'pre';
+  statusEl = mk(ed, 'div', 'status2', '');
+  [st.theme, 'Wrap ' + st.wrap, 'Indent: ' + st.indent, st.eol, 'Minimap ' + st.minimap].forEach(function(t) { mk(statusEl, 'span', '', t); });
+  if (palOpen) {
+    pal = mk(page, 'div', 'pal');
+    palInput = mk(pal, 'input'); palInput.type = 'text'; palInput.placeholder = 'Type a command';
+    palInput.value = lastQuery;
+    palInput.addEventListener('input', function() { lastQuery = palInput.value; hi = -1; list(); });
+    palInput.addEventListener('keydown', function(e) {
+      if (e.key === 'ArrowDown') { hi = Math.min(hi + 1, shown.length - 1); list(); e.preventDefault(); }
+      else if (e.key === 'ArrowUp') { hi = Math.max(hi - 1, 0); list(); e.preventDefault(); }
+      else if (e.key === 'Escape') { palOpen = false; lastQuery = ''; draw(); }
+      else if (e.key === 'Enter' && hi >= 0) { var c = shown[hi]; st[c.key] = c.value; palOpen = false; lastQuery = ''; draw(); if (st[goal.key] === goal.value) core.endEpisode(1.0); }
+    });
+    listEl = mk(pal, 'div', '');
+    list();
+  } else { pal = null; palInput = null; }
+};
+var lastQuery = '', listEl = null;
+var list = function() {
+  listEl.innerHTML = '';
+  shown = filtered().slice(0, 6);
+  shown.forEach(function(c, i) { mk(listEl, 'div', 'it' + (i === hi ? ' hi' : ''), c.label); });
+  if (!shown.length) mk(listEl, 'div', 'it', 'No matching commands');
+};
+
+window.oracle = function() {
+  if (!palOpen) return {type: 'click', el: openBtn, step_text: 'click Search commands', expect: 'The command palette opens.'};
+  var q = QUERIES[goal.key];
+  if (palInput.value !== q) {
+    if (palInput.value.length && q.indexOf(palInput.value) !== 0 && document.activeElement !== palInput) return {type: 'click', el: palInput, step_text: 'click the palette box'};
+    var s = typeInto(palInput, q, 'the command palette');
+    if (s) return s;
+  }
+  if (document.activeElement !== palInput) return {type: 'click', el: palInput, step_text: 'click the palette box'};
+  var idx = shown.map(function(c) { return c.label; }).indexOf(goal.label);
+  if (idx < 0) return {type: 'press_key', text: 'Escape', step_text: 'close the palette'};
+  if (hi < idx) return {type: 'press_key', text: 'ArrowDown', step_text: 'move down to ' + goal.label};
+  if (hi > idx) return {type: 'press_key', text: 'ArrowUp', step_text: 'move up to ' + goal.label};
+  return {type: 'press_key', text: 'Enter', step_text: 'press Enter to run ' + goal.label, expect: goal.label + ' is applied.'};
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

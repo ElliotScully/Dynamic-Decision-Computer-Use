@@ -1,0 +1,212 @@
+# SB Admin 2: a Bootstrap 4 admin template (static pages; the tables page uses DataTables).
+- id: sbadmin-login
+  apps: &sbadmin [sb-admin]
+  vars: {email: admin@example.com, password: hunter2}
+  variants:
+    - {email: manager@example.com, password: correct-horse}
+    - {email: ops.lead@example.org, password: "S3cure!pass"}
+    - {email: jane.doe@example.net, password: "p@ssw0rd"}
+  instruction: "On the login page enter the email '{{email}}' and the password '{{password}}', then click Login. You should land on the Dashboard."
+  max_steps: 6
+  start: "/login.html"
+  check:
+    url: "index\\.html$|/$"
+    js: "return /Dashboard/.test(document.querySelector('h1').innerText);"
+  oracle:
+    - {type: "input[type=email]", text: "{{email}}"}
+    - {type: "input[type=password]", text: "{{password}}"}
+    - {click: "a.btn-user", text: "Login"}
+
+# Variants follow the other links between the login, register and forgot-password pages.
+- id: sbadmin-forgot-password
+  apps: *sbadmin
+  vars: {from: login page, start: /login.html, link: "Forgot Password?", dest: Forgot Your Password, url: 'forgot-password\.html'}
+  variants:
+    - {from: register page, start: /register.html, link: "Forgot Password?", dest: Forgot Your Password, url: 'forgot-password\.html'}
+    - {from: login page, start: /login.html, link: "Create an Account!", dest: Create an Account, url: 'register\.html'}
+    - {from: Forgot Your Password page, start: /forgot-password.html, link: "Already have an account? Login!", dest: Welcome Back, url: 'login\.html'}
+  instruction: "On the {{from}} click '{{link}}'. You should land on the {{dest}} page."
+  max_steps: 4
+  start: "{{start}}"
+  check:
+    url: "{{url}}"
+    js: "return /{{dest}}/i.test(document.querySelector('h1').innerText);"
+  oracle:
+    - {click: "a", text: "{{link}}"}
+
+- id: sbadmin-register
+  apps: *sbadmin
+  vars: {first: Ada, last: Lovelace, email: ada@example.com, password: engine1815}
+  variants:
+    - {first: Grace, last: Hopper, email: grace.hopper@example.com, password: cobol1959}
+    - {first: Alan, last: Turing, email: alan@example.org, password: enigma1936}
+    - {first: Katherine, last: Johnson, email: kjohnson@example.net, password: orbit1962}
+  instruction: "On the register page fill in first name '{{first}}', last name '{{last}}', email '{{email}}' and the password '{{password}}' in both password fields, then click Register Account. You should end up on the login page."
+  max_steps: 10
+  start: "/register.html"
+  check:
+    url: "login\\.html"
+    js: "return /Welcome Back/.test(document.querySelector('h1').innerText);"
+  oracle:
+    - {type: "#exampleFirstName", text: "{{first}}"}
+    - {type: "#exampleLastName", text: "{{last}}"}
+    - {type: "#exampleInputEmail", text: "{{email}}"}
+    - {type: "#exampleInputPassword", text: "{{password}}"}
+    - {type: "#exampleRepeatPassword", text: "{{password}}"}
+    - {click: "a.btn-user", text: "Register Account"}
+
+# Variants start from other pages; the target stays Tables.
+- id: sbadmin-nav-tables
+  apps: *sbadmin
+  vars: {origin: Dashboard, start: /index.html}
+  variants:
+    - {origin: Charts page, start: /charts.html}
+    - {origin: Buttons page, start: /buttons.html}
+    - {origin: Cards page, start: /cards.html}
+  instruction: "From the {{origin}} open Tables in the sidebar. You should land on the Tables page."
+  max_steps: 4
+  start: "{{start}}"
+  check:
+    url: "tables\\.html"
+    js: "return document.querySelector('h1').innerText.trim() === 'Tables';"
+  oracle:
+    - {click: "#accordionSidebar a", text: "Tables"}
+
+# Variants start from other pages; the target stays Charts.
+- id: sbadmin-nav-charts
+  apps: *sbadmin
+  vars: {origin: Dashboard, start: /index.html}
+  variants:
+    - {origin: Tables page, start: /tables.html}
+    - {origin: Cards page, start: /cards.html}
+    - {origin: Border Utilities page, start: /utilities-border.html}
+  instruction: "From the {{origin}} open Charts in the sidebar. You should land on the Charts page."
+  max_steps: 4
+  start: "{{start}}"
+  check:
+    url: "charts\\.html"
+    js: "return document.querySelector('h1').innerText.trim() === 'Charts';"
+  oracle:
+    - {click: "#accordionSidebar a", text: "Charts"}
+
+# Variants pick other entries of the collapsible sidebar groups.
+- id: sbadmin-components-buttons
+  apps: *sbadmin
+  vars: {group: Components, collapse: collapseTwo, item: Buttons, page: Buttons, url: 'buttons\.html'}
+  variants:
+    - {group: Components, collapse: collapseTwo, item: Cards, page: Cards, url: 'cards\.html'}
+    - {group: Utilities, collapse: collapseUtilities, item: Colors, page: Color Utilities, url: 'utilities-color\.html'}
+    - {group: Utilities, collapse: collapseUtilities, item: Animations, page: Animation Utilities, url: 'utilities-animation\.html'}
+  instruction: "In the sidebar open {{group}} and choose {{item}}. You should land on the {{page}} page."
+  max_steps: 5
+  start: "/index.html"
+  check:
+    url: "{{url}}"
+    js: "return document.querySelector('h1').innerText.trim() === '{{page}}';"
+  oracle:
+    - {click: "#accordionSidebar a", text: "{{group}}"}
+    - {click: "#{{collapse}} a", text: "{{item}}"}
+
+# `first` is the first listed name (the table is sorted by name).
+- id: sbadmin-table-search
+  apps: *sbadmin
+  vars: {term: Tiger, listed: Tiger Nixon, first: Tiger Nixon, count: "1"}
+  variants:
+    - {term: Greer, listed: Bradley Greer and Lael Greer, first: Bradley Greer, count: "2"}
+    - {term: Singapore, listed: "the 4 people in Singapore (Jennifer Chang, Michael Bruce, Olivia Liang, Serge Baldwin)", first: Jennifer Chang, count: "4"}
+    - {term: Hatfield, listed: Howard Hatfield, first: Howard Hatfield, count: "1"}
+  instruction: "On the Tables page type '{{term}}' into the search box. Only {{listed}} should be listed, and the table should say 'Showing 1 to {{count}} of {{count}} entries (filtered from 57 total entries)'."
+  max_steps: 5
+  start: "/tables.html"
+  check:
+    js: >
+      var rows = document.querySelectorAll('#dataTable tbody tr');
+      return rows.length === {{count}} && /{{first}}/.test(rows[0].innerText)
+        && /Showing 1 to {{count}} of {{count}} entries \(filtered from 57 total entries\)/.test(document.getElementById('dataTable_info').innerText);
+  oracle:
+    - {type: "input[type=search]", text: "{{term}}"}
+
+# `link` is the pager link to click (pager items: Previous, 1..6, Next).
+- id: sbadmin-table-next-page
+  apps: *sbadmin
+  vars: {target: the next page, link: "#dataTable_next a", from: "11", to: "20"}
+  variants:
+    - {target: page 3, link: "#dataTable_paginate li:nth-child(4) a", from: "21", to: "30"}
+    - {target: page 4, link: "#dataTable_paginate li:nth-child(5) a", from: "31", to: "40"}
+    - {target: the last page, link: "#dataTable_paginate li:nth-child(7) a", from: "51", to: "57"}
+  instruction: "On the Tables page go to {{target}} of the table. It should say 'Showing {{from}} to {{to}} of 57 entries'."
+  max_steps: 6
+  start: "/tables.html"
+  check:
+    js: "return /Showing {{from}} to {{to}} of 57 entries/.test(document.getElementById('dataTable_info').innerText);"
+  oracle:
+    - {scroll: "html", direction: down}
+    - {click: "{{link}}"}
+
+# `col` is the column's position; `value` is the expected first cell after an ascending sort.
+- id: sbadmin-table-sort-age
+  apps: *sbadmin
+  vars: {column: Age, col: "4", value: "19", expect: "the youngest person, aged 19"}
+  variants:
+    - {column: Position, col: "2", value: Accountant, expect: "an Accountant"}
+    - {column: Salary, col: "6", value: "$75,650", expect: "the lowest salary, $75,650"}
+    - {column: Start date, col: "5", value: 2008/09/26, expect: "the earliest start date, 2008/09/26"}
+  instruction: "On the Tables page sort the table by {{column}}, ascending, by clicking the {{column}} column heading. The first row should be {{expect}}."
+  max_steps: 4
+  start: "/tables.html"
+  check:
+    js: "return document.querySelector('#dataTable tbody tr td:nth-child({{col}})').innerText.trim() === '{{value}}';"
+  oracle:
+    - {click: "#dataTable thead th", text: "{{column}}"}
+
+# Variants close the dialog with its × button and run on a phone-sized screen.
+- id: sbadmin-logout-cancel
+  apps: *sbadmin
+  vars: {viewport: desktop, close: Cancel, button: Cancel}
+  variants:
+    - {viewport: desktop, close: "the × button", button: "×"}
+    - {viewport: mobile, close: Cancel, button: Cancel}
+    - {viewport: mobile, close: "the × button", button: "×"}
+  viewport: "{{viewport}}"
+  instruction: "Open the user menu (Douglas McGee) and click Logout. A 'Ready to Leave?' dialog should appear; click {{close}} to close it."
+  max_steps: 6
+  start: "/index.html"
+  check:
+    js: "return !document.getElementById('logoutModal').classList.contains('show');"
+  oracle:
+    - {click: "#userDropdown"}
+    - {click: ".dropdown-menu a", text: "Logout"}
+    - {click: "#logoutModal button", text: "{{button}}"}
+
+- id: sbadmin-mobile-open-tables
+  apps: *sbadmin
+  viewport: mobile
+  vars: {target: Tables, start: /index.html, url: 'tables\.html'}
+  variants:
+    - {target: Charts, start: /index.html, url: 'charts\.html'}
+    - {target: Tables, start: /charts.html, url: 'tables\.html'}
+    - {target: Dashboard, start: /tables.html, url: 'index\.html'}
+  instruction: "On a phone-sized screen open {{target}} from the sidebar's icon rail. You should land on the {{target}} page."
+  max_steps: 4
+  start: "{{start}}"
+  check:
+    url: "{{url}}"
+    js: "return document.querySelector('h1').innerText.trim() === '{{target}}';"
+  oracle:
+    - {click: "#accordionSidebar a", text: "{{target}}"}
+
+- id: sbadmin-mobile-hide-sidebar
+  apps: *sbadmin
+  viewport: mobile
+  vars: {page: Dashboard, start: /index.html}
+  variants:
+    - {page: Cards page, start: /cards.html}
+    - {page: Charts page, start: /charts.html}
+    - {page: Buttons page, start: /buttons.html}
+  instruction: "On a phone-sized screen tap the menu button at the top left to hide the sidebar. The {{page}} should then fill the whole width."
+  max_steps: 4
+  start: "{{start}}"
+  check:
+    js: "return document.getElementById('accordionSidebar').getBoundingClientRect().width === 0 && document.getElementById('content-wrapper').getBoundingClientRect().left === 0;"
+  oracle:
+    - {click: "#sidebarToggleTop"}

@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Sprint planning</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["drag", "scroll", "click"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; height: 100%; }
+  .page { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #1f2328; height: 100%; display: flex;
+          background: #f4f5f7; position: relative; overflow: hidden; --accent: #2563eb; }
+  .page.mob { flex-direction: column; }
+  .page * { box-sizing: border-box; }
+  .top { background: var(--accent); color: #fff; padding: 12px 14px; display: flex; justify-content: space-between;
+         align-items: center; font-weight: 600; font-size: 16px; flex: none; }
+  .top .sub { font-weight: 400; font-size: 12px; opacity: .9; }
+  .body { flex: 1; overflow-y: auto; min-height: 0; padding: 10px 12px; }
+  .tabbar { display: flex; flex: none; background: #fff; border-top: 1px solid #d8dbe0; }
+  .tabbar .nav-item { flex: 1; border: 0; background: none; padding: 12px 2px; font-size: 12px; color: #596273; }
+  .tabbar .nav-item.on { color: var(--accent); font-weight: 700; border-top: 2px solid var(--accent); padding-top: 10px; }
+  .side { width: 150px; background: #1c2230; color: #c9cfdb; flex: none; padding: 12px 0; }
+  .side .brand { color: #fff; font-weight: 700; font-size: 16px; padding: 4px 16px 14px; }
+  .side .nav-item { display: block; width: 100%; text-align: left; border: 0; background: none; color: #c9cfdb;
+                    padding: 9px 16px; font-size: 13px; }
+  .side .nav-item.on { background: rgba(255,255,255,.12); color: #fff; border-left: 3px solid var(--accent); padding-left: 13px; }
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .mtop { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 11px 16px;
+          border-bottom: 1px solid #d8dbe0; flex: none; }
+  .mtitle { font-size: 16px; font-weight: 700; }
+  .muser { font-size: 12px; color: #596273; }
+  .desk .body { padding: 12px 16px; }
+  .stub { text-align: center; color: #7a8394; padding: 60px 20px; font-size: 14px; }
+  .btn { padding: 7px 12px; border: 1px solid #b9bfca; border-radius: 6px; background: #fff; color: #1f2328;
+         font-size: 13px; cursor: pointer; }
+  .btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.danger { background: #c62828; border-color: #c62828; color: #fff; }
+  .btn.link { border: 0; background: none; color: var(--accent); padding: 4px 6px; }
+  .btn.sm { padding: 3px 8px; font-size: 12px; }
+  .btn[disabled] { opacity: .45; cursor: default; }
+  .card { background: #fff; border: 1px solid #dde0e6; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+  .card .t { display: block; font-weight: 600; font-size: 14px; }
+  .card .m { display: block; font-size: 12px; color: #6b7384; margin-top: 2px; }
+  .row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+  .row.end { justify-content: flex-end; }
+  .grow { flex: 1; }
+  h3.sec { margin: 10px 0 6px; font-size: 13px; color: #4a5263; text-transform: uppercase; letter-spacing: .04em; }
+  .page input[type=text], .page input[type=number], .page textarea { padding: 7px 9px; border: 1px solid #b9bfca; border-radius: 6px;
+        font-size: 14px; background: #fff; font-family: inherit; width: 100%; }
+  .field { display: block; margin-bottom: 10px; font-size: 13px; color: #4a5263; }
+  .field > span { display: block; margin-bottom: 3px; }
+  .check, .radio { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 14px; }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; background: #e5e8ee; color: #3d4556; }
+  .badge.red { background: #fde1e1; color: #a61b1b; } .badge.green { background: #dcf3e4; color: #1b7a43; }
+  .badge.amber { background: #fdf0d2; color: #8a5a00; } .badge.blue { background: #dce9fd; color: #1c4fa8; }
+  .tbl-wrap { background: #fff; border: 1px solid #dde0e6; border-radius: 8px; overflow: hidden; }
+  .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .tbl th { text-align: left; padding: 8px 10px; background: #f0f2f6; color: #4a5263; font-weight: 600; border-bottom: 1px solid #dde0e6; }
+  .tbl th.sortable { cursor: pointer; }
+  .tbl th.asc::after { content: " \25B2"; font-size: 9px; } .tbl th.desc::after { content: " \25BC"; font-size: 9px; }
+  .tbl td { padding: 7px 10px; border-bottom: 1px solid #eceef2; }
+  .tbl tr:last-child td { border-bottom: 0; }
+  .tbl td.act .btn { margin-right: 4px; }
+  .compact .tbl td { padding: 4px 10px; }
+  .pager { display: flex; justify-content: space-between; align-items: center; padding: 8px 4px; font-size: 12px; color: #596273; }
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid #d3d7de; margin-bottom: 10px; }
+  .tabs .tab { border: 0; background: none; padding: 8px 12px; font-size: 13px; color: #596273; border-bottom: 2px solid transparent; }
+  .tabs .tab.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  .dd { position: relative; display: inline-block; min-width: 130px; }
+  .dd.full { display: block; }
+  .dd-btn { width: 100%; text-align: left; padding: 7px 28px 7px 9px; border: 1px solid #b9bfca; border-radius: 6px; background: #fff;
+            font-size: 14px; position: relative; color: #1f2328; }
+  .dd-btn::after { content: "\25BE"; position: absolute; right: 9px; top: 7px; color: #6b7384; }
+  .dd-list { position: absolute; left: 0; right: 0; top: 100%; margin-top: 2px; background: #fff; border: 1px solid #b9bfca;
+             border-radius: 6px; z-index: 20; box-shadow: 0 4px 12px rgba(0,0,0,.18); max-height: 190px; overflow-y: auto; }
+  .dd-item { display: block; width: 100%; text-align: left; border: 0; background: #fff; padding: 7px 9px; font-size: 14px; }
+  .dd-item.sel { background: #e8effd; font-weight: 600; }
+  .dp { position: relative; display: inline-block; }
+  .dp-btn { padding: 7px 10px; border: 1px solid #b9bfca; border-radius: 6px; background: #fff; font-size: 14px; min-width: 120px; text-align: left; }
+  .dp-pop { position: absolute; left: 0; top: 100%; margin-top: 2px; width: 262px; background: #fff; border: 1px solid #b9bfca;
+            border-radius: 8px; z-index: 20; padding: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+  .dp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-weight: 600; }
+  .dp-head .btn { padding: 2px 9px; }
+  .dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+  .dp-grid .wd { font-size: 10px; color: #7a8394; padding: 2px 0; }
+  .dp-grid .day { border: 0; background: none; padding: 5px 0; border-radius: 4px; font-size: 13px; }
+  .dp-grid .day.sel { background: var(--accent); color: #fff; }
+  .ov { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(15,20,30,.5); z-index: 50;
+        display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .dlg { background: #fff; border-radius: 12px; padding: 16px; width: 100%; max-width: 340px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+  .dlg-title { font-weight: 700; font-size: 16px; margin-bottom: 6px; }
+  .dlg-text { margin: 0 0 10px; font-size: 13px; color: #4a5263; }
+  .dlg-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  .toast { position: absolute; left: 12px; right: 12px; bottom: 10px; background: #263042; color: #fff; padding: 9px 12px;
+           border-radius: 8px; font-size: 13px; z-index: 40; }
+  .mob .toast { bottom: 58px; }
+  .note { font-size: 12px; color: #6b7384; margin: 4px 0 8px; }
+  .story { background: #fff; border: 1px solid #d3d7de; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; cursor: grab; }
+  .story .t { display: block; font-weight: 600; font-size: 13px; }
+  .story .m { display: block; font-size: 12px; color: #6b7384; }
+  .lane-h { font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; padding: 7px 8px; margin: 10px 0 6px; background: #dde1e8; border-radius: 6px; color: #3d4556; }
+</style>
+<script>
+var SIZE = "app";
+// ---- shared helpers (same in every da- app) ----
+var DESKTOP = SIZE === 'desktop';
+var PAGE = null;      // the .page element of the current render (modals and toasts attach here)
+var LOOK = {};        // per-seed look: accent color, density
+var NAV = {cur: null, home: null, items: {}};
+var ACCENTS = ['#2563eb', '#0f766e', '#7c3aed', '#b45309', '#be185d', '#1d4ed8', '#047857', '#c2410c'];
+var PEOPLE = ['Maya Brooks', 'Sam Ortega', 'Priya Nair', 'Leo Fischer', 'Hana Sato', 'Omar Haddad', 'Grace Liu', 'Tomas Novak',
+  'Aisha Khan', 'Noah Bennett', 'Elena Rossi', 'Ravi Menon', 'Chloe Martin', 'Jonas Berg', 'Fatima Zahra', 'Diego Alvarez',
+  'Nora Lindqvist', 'Ethan Walsh', 'Mei Tanaka', 'Lucas Moreau', 'Zoe Adeyemi', 'Victor Hugo', 'Ida Kowalski', 'Kai Nakamura'];
+var COMPANIES = ['Northwind Labs', 'Brightside Foods', 'Kestrel Logistics', 'Pinecone Studio', 'Harbor & Co', 'Lumen Health',
+  'Atlas Tooling', 'Juniper Bank', 'Orchid Textiles', 'Vantage Robotics', 'Copperline Energy', 'Marlow Legal'];
+var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+var MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+var E = function(tag, cls, text, parent) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== null && text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+var pick = function(n, list) { return core.shuffle(list.slice()).slice(0, n); }
+var look = function() {   // call first in genProblem: all randomness for the look is drawn here
+  LOOK = {accent: core.sample(ACCENTS), compact: core.randi(0, 2) === 1};
+  NAV.cur = null;
+  Dropdown.live = []; DatePicker.live = []; CLIP = null;
+}
+var done = function(ok) { core.endEpisode(ok ? 1.0 : -1.0); }
+
+// ---- dates: 'YYYY-MM-DD' strings, never the clock ----
+var iso = function(y, m, d) { return y + '-' + (m < 9 ? '0' : '') + (m + 1) + '-' + (d < 10 ? '0' : '') + d; }
+var parseDate = function(s) { var p = s.split('-'); return {y: +p[0], m: +p[1] - 1, d: +p[2]}; }
+var fmtDate = function(s) { var p = parseDate(s); return MONTHS[p.m] + ' ' + p.d + ', ' + p.y; }
+var longDate = function(s) { var p = parseDate(s); return MONTHS_LONG[p.m] + ' ' + p.d; }
+var daysIn = function(y, m) { return new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); }
+var firstDow = function(y, m) { return new Date(Date.UTC(y, m, 1)).getUTCDay(); }
+var addDays = function(s, n) { var p = parseDate(s); var t = new Date(Date.UTC(p.y, p.m, p.d + n)); return iso(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate()); }
+
+// ---- oracle helpers ----
+var scrollersOf = function(el) {
+  var out = [];
+  for (var p = el.parentElement; p; p = p.parentElement) {
+    var o = getComputedStyle(p).overflowY;
+    if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) out.push(p);
+  }
+  return out;
+}
+// click `el`, or scroll its container first when it is not fully on screen
+var act = function(el, step, expect) {
+  var r = el.getBoundingClientRect();
+  var sc = scrollersOf(el);
+  for (var i = 0; i < sc.length; i++) {
+    var s = sc[i].getBoundingClientRect();
+    if (r.bottom > s.bottom - 1) return {type: 'scroll', el: sc[i], text: 'down', step_text: 'scroll down to ' + step};
+    if (r.top < s.top + 1) return {type: 'scroll', el: sc[i], text: 'up', step_text: 'scroll up to ' + step};
+  }
+  return {type: 'click', el: el, step_text: step, expect: expect};
+}
+var typeInto = function(el, text, what) {   // null when el already holds text
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+var setCheck = function(input, want, what) {   // null when already right
+  if (input.checked === want) return null;
+  return act(input, (want ? 'tick ' : 'untick ') + what, what + ' is ' + (want ? 'checked.' : 'unchecked.'));
+}
+var setRadio = function(input, what) {
+  if (input.checked) return null;
+  return act(input, 'choose ' + what, what + ' is selected.');
+}
+var setDropdown = function(d, value, what) {
+  if (d.value === value) return null;
+  if (!d.open) return act(d.btn, 'open the ' + what + ' menu', 'The ' + what + ' options are listed.');
+  return act(d.items[value], 'choose ' + value, 'The ' + what + ' shows ' + value + '.');
+}
+var setDate = function(d, date, what) {
+  if (d.value === date) return null;
+  if (!d.open) return act(d.btn, 'open the ' + what + ' calendar', 'A calendar opens.');
+  var t = parseDate(date);
+  var diff = (t.y * 12 + t.m) - (d.view.y * 12 + d.view.m);
+  if (diff !== 0) return act(diff > 0 ? d.next : d.prev, (diff > 0 ? 'go to the next month' : 'go to the previous month'), 'The calendar shows another month.');
+  return act(d.days[t.d], 'pick day ' + t.d, 'The ' + what + ' is ' + fmtDate(date) + '.');
+}
+var navFix = function() {   // null when the home page is showing
+  if (NAV.cur === NAV.home) return null;
+  return act(NAV.items[NAV.home], 'open ' + NAV.home, NAV.home + ' is shown.');
+}
+
+// ---- page chrome ----
+// o: {brand, title, sub, nav: [labels], home, user}. Returns the body element, or null while a
+// decorative nav item is open (a stub is shown; the oracle uses navFix()). The app defines render().
+var shell = function(o) {
+  var area = document.getElementById('area');
+  area.innerHTML = '';
+  PAGE = E('div', 'page ' + (DESKTOP ? 'desk' : 'mob') + (LOOK.compact ? ' compact' : ''), null, area);
+  PAGE.style.setProperty('--accent', LOOK.accent);
+  if (NAV.cur === null) NAV.cur = o.home;
+  NAV.home = o.home; NAV.items = {};
+  var navBtn = function(label, parent) {
+    var b = E('button', 'nav-item' + (NAV.cur === label ? ' on' : ''), label, parent);
+    b.onclick = function() { NAV.cur = label; render(); };
+    NAV.items[label] = b;
+  };
+  var body;
+  if (DESKTOP) {
+    var side = E('div', 'side', null, PAGE);
+    E('div', 'brand', o.brand, side);
+    o.nav.forEach(function(l) { navBtn(l, side); });
+    var main = E('div', 'main', null, PAGE);
+    var mtop = E('div', 'mtop', null, main);
+    E('span', 'mtitle', o.title, mtop);
+    E('span', 'muser', o.user || 'Alex Rivera', mtop);
+    body = E('div', 'body', null, main);
+  } else {
+    var top = E('div', 'top', null, PAGE);
+    E('span', null, o.title, top);
+    E('span', 'sub', o.sub || o.brand, top);
+    body = E('div', 'body', null, PAGE);
+    var bar = E('div', 'tabbar', null, PAGE);
+    o.nav.forEach(function(l) { navBtn(l, bar); });
+  }
+  if (NAV.cur !== o.home) { E('div', 'stub', 'Nothing to show in ' + NAV.cur + ' yet.', body); return null; }
+  return body;
+}
+var modal = function(o) {   // o: {title, text, build(body), buttons: [{label, kind, fn}]}
+  var ov = E('div', 'ov', null, PAGE);
+  var d = E('div', 'dlg', null, ov);
+  E('div', 'dlg-title', o.title, d);
+  if (o.text) E('p', 'dlg-text', o.text, d);
+  var m = {btns: {}, body: E('div', 'dlg-body', null, d), ov: ov};
+  if (o.build) o.build(m.body, m);
+  var row = E('div', 'dlg-btns', null, d);
+  o.buttons.forEach(function(b) {
+    var e = E('button', 'btn ' + (b.kind || ''), b.label, row);
+    e.onclick = b.fn;
+    m.btns[b.label] = e;
+  });
+  return m;
+}
+var toast = function(msg) { return E('div', 'toast', msg, PAGE); }
+var Tabs = function(parent, labels, cur, onpick) {
+  var t = {btns: {}};
+  var row = E('div', 'tabs', null, parent);
+  labels.forEach(function(l) {
+    var b = E('button', 'tab' + (l === cur ? ' on' : ''), l, row);
+    b.onclick = function() { onpick(l); };
+    t.btns[l] = b;
+  });
+  return t;
+}
+var Field = function(parent, label, placeholder, value) {   // labelled text input
+  var l = E('label', 'field', null, parent);
+  E('span', null, label, l);
+  var i = E('input', null, null, l);
+  i.type = 'text'; i.placeholder = placeholder || ''; i.value = value || '';
+  return i;
+}
+var Check = function(parent, label, checked, onchange) {
+  var l = E('label', 'check', null, parent);
+  var i = E('input', null, null, l);
+  i.type = 'checkbox'; i.checked = !!checked;
+  i.onchange = function() { onchange(i.checked); };
+  E('span', null, label, l);
+  return i;
+}
+var Radios = function(parent, name, options, value, onchange) {   // -> {inputs: {option: input}}
+  var r = {inputs: {}};
+  options.forEach(function(o) {
+    var l = E('label', 'radio', null, parent);
+    var i = E('input', null, null, l);
+    i.type = 'radio'; i.name = name; i.checked = o === value;
+    i.onchange = function() { if (i.checked) onchange(o); };
+    E('span', null, o, l);
+    r.inputs[o] = i;
+  });
+  return r;
+}
+
+// custom dropdown (a native <select> shows no options to the model): d.btn, d.items[option], d.value, d.open
+var Dropdown = function(parent, options, value, onchange, placeholder, full) {
+  var d = {value: value, open: false, items: {}};
+  d.root = E('div', 'dd' + (full ? ' full' : ''), null, parent);
+  d.btn = E('button', 'dd-btn', value || placeholder || 'Select', d.root);
+  d.list = E('div', 'dd-list', null, d.root);
+  d.list.style.display = 'none';
+  options.forEach(function(o) {
+    var b = E('button', 'dd-item' + (o === value ? ' sel' : ''), o, d.list);
+    b.onclick = function(ev) {
+      ev.stopPropagation();
+      d.value = o; d.open = false; d.list.style.display = 'none';
+      d.btn.textContent = o;
+      onchange(o);
+    };
+    d.items[o] = b;
+  });
+  d.btn.onclick = function(ev) {
+    ev.stopPropagation();
+    Dropdown.closeAll();
+    d.open = true; d.list.style.display = 'block';
+  };
+  d.close = function() { d.open = false; d.list.style.display = 'none'; };
+  Dropdown.live.push(d);
+  return d;
+}
+Dropdown.live = [];
+Dropdown.closeAll = function() { Dropdown.live.forEach(function(d) { d.close(); }); if (window.DatePicker) DatePicker.closeAll(); }
+document.addEventListener('click', function() { Dropdown.closeAll(); });
+
+// custom date picker: dp.btn, dp.prev, dp.next, dp.days[dayNumber], dp.value ('' or ISO), dp.view {y, m}
+var DatePicker = function(parent, value, onchange, startMonth, placeholder) {
+  var d = {value: value, open: false, days: {}};
+  var sm = parseDate(value || startMonth);
+  d.view = {y: sm.y, m: sm.m};
+  d.root = E('div', 'dp', null, parent);
+  d.btn = E('button', 'dp-btn', value ? fmtDate(value) : (placeholder || 'Pick a date'), d.root);
+  d.pop = E('div', 'dp-pop', null, d.root);
+  d.pop.style.display = 'none';
+  d.draw = function() {
+    d.pop.innerHTML = ''; d.days = {};
+    var head = E('div', 'dp-head', null, d.pop);
+    d.prev = E('button', 'btn', '‹', head);
+    E('span', null, MONTHS_LONG[d.view.m] + ' ' + d.view.y, head);
+    d.next = E('button', 'btn', '›', head);
+    d.prev.onclick = function(ev) { ev.stopPropagation(); d.view.m--; if (d.view.m < 0) { d.view.m = 11; d.view.y--; } d.draw(); };
+    d.next.onclick = function(ev) { ev.stopPropagation(); d.view.m++; if (d.view.m > 11) { d.view.m = 0; d.view.y++; } d.draw(); };
+    var grid = E('div', 'dp-grid', null, d.pop);
+    ['S', 'M', 'T', 'W', 'T', 'F', 'S'].forEach(function(w) { E('span', 'wd', w, grid); });
+    for (var n = 1; n <= daysIn(d.view.y, d.view.m); n++) {
+      (function(n) {
+        var b = E('button', 'day' + (d.value === iso(d.view.y, d.view.m, n) ? ' sel' : ''), String(n), grid);
+        if (n === 1) b.style.gridColumnStart = String(firstDow(d.view.y, d.view.m) + 1);
+        b.onclick = function(ev) {
+          ev.stopPropagation();
+          d.value = iso(d.view.y, d.view.m, n);
+          d.btn.textContent = fmtDate(d.value);
+          d.close();
+          onchange(d.value);
+        };
+        d.days[n] = b;
+      })(n);
+    }
+  };
+  d.close = function() { d.open = false; d.pop.style.display = 'none'; };
+  d.btn.onclick = function(ev) {
+    ev.stopPropagation();
+    Dropdown.closeAll();
+    d.open = true; d.pop.style.display = 'block'; d.draw();
+  };
+  d.pop.onclick = function(ev) { ev.stopPropagation(); };
+  DatePicker.live.push(d);
+  d.draw();
+  return d;
+}
+DatePicker.live = [];
+DatePicker.closeAll = function() { DatePicker.live.forEach(function(d) { d.close(); }); }
+
+// data table: sorting, paging, row selection, row actions.
+// o: {cols: [{key, label, sortable, fmt(row), badge(row)}], rows, pageSize, selectable, actions(row) -> [{label, kind, fn}], onselect()}
+// t.shown() = filtered + sorted rows, t.pageRows() = rows on this page, t.ui.th[key], t.ui.rows[id].{check, actions[label]}, t.ui.next/prev/selectAll
+var Table = function(parent, o) {
+  var t = {pageSize: o.pageSize, rows: o.rows, sort: {key: o.sortKey || null, dir: o.sortDir || 1}, page: 0, sel: {}, ui: {}, filter: o.filter || null};
+  t.root = E('div', null, null, parent);
+  t.shown = function() {
+    var list = t.rows.filter(function(r) { return !t.filter || t.filter(r); });
+    var k = t.sort.key;
+    if (k) {
+      list = list.slice().sort(function(a, b) {
+        var c = typeof a[k] === 'number' ? a[k] - b[k] : String(a[k]).localeCompare(String(b[k]));
+        return (c || a.id - b.id) * t.sort.dir;
+      });
+    }
+    return list;
+  };
+  t.lastPage = function() { return o.pageSize ? Math.max(0, Math.ceil(t.shown().length / o.pageSize) - 1) : 0; };
+  t.pageRows = function() {
+    var l = t.shown();
+    if (t.page > t.lastPage()) t.page = t.lastPage();
+    return o.pageSize ? l.slice(t.page * o.pageSize, (t.page + 1) * o.pageSize) : l;
+  };
+  t.selected = function() { return t.rows.filter(function(r) { return t.sel[r.id]; }); };
+  t.draw = function() {
+    t.root.innerHTML = ''; t.ui = {th: {}, rows: {}};
+    var wrap = E('div', 'tbl-wrap', null, t.root);
+    var tbl = E('table', 'tbl', null, wrap);
+    var head = E('tr', null, null, E('thead', null, null, tbl));
+    var rows = t.pageRows();
+    if (o.selectable) {
+      var th = E('th', null, null, head);
+      th.style.width = '28px';
+      var all = E('input', null, null, th);
+      all.type = 'checkbox';
+      all.checked = rows.length > 0 && rows.every(function(r) { return t.sel[r.id]; });
+      all.onchange = function() { rows.forEach(function(r) { t.sel[r.id] = all.checked; }); t.draw(); if (o.onselect) o.onselect(); };
+      t.ui.selectAll = all;
+    }
+    o.cols.forEach(function(c) {
+      var cls = c.sortable ? 'sortable' + (t.sort.key === c.key ? (t.sort.dir > 0 ? ' asc' : ' desc') : '') : '';
+      var h = E('th', cls, c.label, head);
+      if (c.sortable) h.onclick = function() {
+        if (t.sort.key === c.key) t.sort.dir = -t.sort.dir; else t.sort = {key: c.key, dir: 1};
+        t.draw();
+      };
+      t.ui.th[c.key] = h;
+    });
+    if (o.actions) E('th', null, 'Actions', head);
+    var tb = E('tbody', null, null, tbl);
+    rows.forEach(function(r) {
+      var tr = E('tr', null, null, tb);
+      var ur = t.ui.rows[r.id] = {tr: tr, actions: {}, cells: {}};
+      if (o.selectable) {
+        var cb = E('input', null, null, E('td', null, null, tr));
+        cb.type = 'checkbox'; cb.checked = !!t.sel[r.id];
+        cb.onchange = function() { t.sel[r.id] = cb.checked; t.draw(); if (o.onselect) o.onselect(); };
+        ur.check = cb;
+      }
+      o.cols.forEach(function(c) {
+        var td = E('td', null, c.badge ? null : (c.fmt ? c.fmt(r) : r[c.key]), tr);
+        if (c.badge) { var b = c.badge(r); E('span', 'badge ' + (b[1] || ''), b[0], td); }
+        ur.cells[c.key] = td;
+      });
+      if (o.actions) {
+        var td = E('td', 'act', null, tr);
+        o.actions(r).forEach(function(a) {
+          var b = E('button', 'btn sm ' + (a.kind || ''), a.label, td);
+          b.onclick = a.fn;
+          ur.actions[a.label] = b;
+        });
+      }
+    });
+    if (!rows.length) E('div', 'stub', 'No rows match.', wrap).style.padding = '24px';
+    if (o.pageSize) {
+      var pg = E('div', 'pager', null, t.root);
+      t.ui.prev = E('button', 'btn sm', 'Previous', pg);
+      var total = t.shown().length;
+      E('span', null, (total ? t.page * o.pageSize + 1 : 0) + '-' + Math.min(total, (t.page + 1) * o.pageSize) + ' of ' + total, pg);
+      t.ui.next = E('button', 'btn sm', 'Next', pg);
+      t.ui.prev.disabled = t.page === 0; t.ui.next.disabled = t.page >= t.lastPage();
+      t.ui.prev.onclick = function() { if (t.page > 0) { t.page--; t.draw(); } };
+      t.ui.next.onclick = function() { if (t.page < t.lastPage()) { t.page++; t.draw(); } };
+    }
+  };
+  t.draw();
+  return t;
+}
+// oracle: put the table in sort order (key, dir 1 = ascending); null when it is
+var sortStep = function(t, key, dir, what) {
+  if (t.sort.key === key && t.sort.dir === dir) return null;
+  return act(t.ui.th[key], 'click the ' + what + ' column header', 'The table is sorted by ' + what + '.');
+}
+// oracle: move to the page that shows row `id` (null when it is on screen)
+var pageStep = function(t, id) {
+  var idx = t.shown().map(function(r) { return r.id; }).indexOf(id);
+  if (idx < 0) return null;
+  var want = Math.floor(idx / t.pageSize);
+  if (want === t.page) return null;
+  return want > t.page ? act(t.ui.next, 'go to the next page', 'The next page of rows is shown.')
+                       : act(t.ui.prev, 'go to the previous page', 'The previous page of rows is shown.');
+}
+
+// copy and paste inside inputs, kept in the page so it works whatever the browser clipboard does
+var CLIP = null;
+document.addEventListener('keydown', function(e) {
+  var el = document.activeElement;
+  if (!e.ctrlKey || !el || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return;
+  var k = e.key.toLowerCase();
+  if (k === 'c') CLIP = el.value.substring(el.selectionStart, el.selectionEnd);
+  if (k === 'v' && CLIP !== null && !el.readOnly) {
+    e.preventDefault();
+    el.value = el.value.substring(0, el.selectionStart) + CLIP + el.value.substring(el.selectionEnd);
+    el.dispatchEvent(new Event('input', {bubbles: true}));
+  }
+});
+
+var STORIES = ['Fix login timeout', 'Add CSV export', 'Dark mode toggle', 'Audit log filters', 'Email digest', 'Bulk invite users', 'Rate limit API', 'Fix invoice rounding', 'Search suggestions', 'Mobile nav polish'];
+var state = null, target = null, ui = {}, LASTUP = null;
+document.addEventListener('mouseup', function(e) { LASTUP = e; }, true);
+
+var genProblem = function() {
+  look(); ui = {};
+  var names = pick(7, STORIES), pts = pick(7, [1, 2, 3, 5, 8, 13, 21]);
+  var owners = pick(3, PEOPLE).map(function(p) { return p.split(' ')[0]; });
+  var items = names.map(function(n, i) { return {id: i, name: n, pts: pts[i], who: owners[i % 3], lane: i < 3 ? 'Sprint' : 'Backlog', start: i < 3 ? 'Sprint' : 'Backlog'}; });
+  var inB = items.filter(function(s) { return s.start === 'Backlog'; });
+  var add = inB.slice().sort(function(a, b) { return b.pts - a.pts; })[0];
+  var other = core.sample(inB.filter(function(s) { return s !== add; }));
+  var out = core.sample(items.filter(function(s) { return s.start === 'Sprint'; }));
+  var mode = core.sample(['swap', 'three']);
+  var moves = mode === 'swap' ? [[add.id, 'Sprint'], [out.id, 'Backlog']] : [[add.id, 'Sprint'], [other.id, 'Sprint'], [out.id, 'Backlog']];
+  target = {moves: moves};
+  state = {items: items};
+  render();
+  var d = mode === 'swap'
+    ? ['Pull the biggest backlog story (most points) into the sprint and send ' + out.name + ' back to the backlog.',
+       'Swap ' + out.name + ' out of the sprint for the backlog story with the most points.']
+    : ['Add the highest-pointed backlog story and ' + other.name + ' to the sprint, and drop ' + out.name + ' from it.',
+       'Take ' + out.name + ' out of the sprint, then move ' + other.name + ' and the most expensive backlog story (by points) into it.'];
+  d3.select('#query').html(core.sample(d));
+}
+
+var want = function(s) { var m = target.moves.filter(function(x) { return x[0] === s.id; })[0]; return m ? m[1] : s.start; }
+var check = function() { if (state.items.every(function(s) { return s.lane === want(s); })) done(true); }
+
+var render = function() {
+  var body = shell({brand: 'Trackr', title: 'Planning', sub: 'Sprint 14', nav: ['Plan', 'Board', 'Reports', 'More'], home: 'Plan'});
+  if (!body) return;
+  ui = {cards: {}, heads: {}};
+  var pts = state.items.filter(function(s) { return s.lane === 'Sprint'; }).reduce(function(a, s) { return a + s.pts; }, 0);
+  ['Sprint', 'Backlog'].forEach(function(lane) {
+    ui.heads[lane] = E('div', 'lane-h', lane === 'Sprint' ? 'Sprint' : 'Backlog', body);
+    ui.heads[lane].setAttribute('data-lane', lane);
+    state.items.filter(function(s) { return s.lane === lane; }).forEach(function(s) {
+      var card = E('div', 'story', null, body);
+      card.setAttribute('data-lane', lane);
+      E('span', 't', s.name, card); E('span', 'm', s.pts + ' pts · ' + s.who, card);
+      d3.select(card).call(d3.behavior.drag().on('dragend', function() {
+        if (!LASTUP) return;
+        var el = document.elementFromPoint(LASTUP.clientX, LASTUP.clientY);
+        var zone = el && el.closest ? el.closest('[data-lane]') : null;
+        if (zone && zone.getAttribute('data-lane') !== s.lane) { s.lane = zone.getAttribute('data-lane'); render(); check(); }
+      }));
+      ui.cards[s.id] = card;
+    });
+  });
+  E('div', 'note', 'Sprint load: ' + pts + ' points (capacity 21)', body);
+}
+
+window.oracle = function() {
+  var s = navFix(); if (s) return s;
+  var need = state.items.filter(function(x) { return x.lane !== want(x); })[0];
+  var lane = want(need);
+  var cardEl = ui.cards[need.id], head = ui.heads[lane];
+  var sc = scrollersOf(cardEl)[0], hs = scrollersOf(head)[0];
+  var step = act(cardEl, 'find ' + need.name, 'The story is on screen.');
+  if (step.type === 'scroll') return step;
+  step = act(head, 'find the ' + lane + ' header', 'The ' + lane + ' header is on screen.');
+  if (step.type === 'scroll') return step;
+  return {type: 'drag', el: cardEl, target: head, step_text: 'drag ' + need.name + ' to ' + lane, expect: need.name + ' is now in the ' + lane + ' list.'};
+}
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

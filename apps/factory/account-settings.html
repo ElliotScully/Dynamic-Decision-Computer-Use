@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Account settings</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "type", "checkbox", "scroll", "modal-dialog"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  /* app size: 375x667 task area, query kept outside the screenshot */
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+
+  .page { font-family: system-ui, sans-serif; color: #222; }
+  .topbar { padding: 14px 16px; color: #fff; font-size: 17px; font-weight: 600; }
+  .section { margin: 12px; padding: 12px 14px; border: 1px solid #ddd; border-radius: 8px; }
+  .section h3 { margin: 0 0 8px; font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: #666; }
+  .row { display: block; padding: 7px 0; font-size: 15px; }
+  #area .row input[type=text] { width: 100%; box-sizing: border-box; padding: 8px; margin-top: 4px;
+                          border: 1px solid #bbb; border-radius: 6px; font-size: 15px; }
+  .row input[type=checkbox] { margin-right: 8px; }
+  .hint { font-size: 12px; color: #888; margin: 2px 0 0; }
+  .filler { font-size: 13px; color: #666; line-height: 1.5; margin: 6px 0; }
+  .btn { padding: 10px 18px; border: 0; border-radius: 6px; font-size: 15px; color: #fff; cursor: pointer; }
+  .btn.danger { background: #b3261e; }
+  .actions { margin: 12px; padding-bottom: 24px; }
+  .dialog { position: fixed; left: 30px; top: 240px; width: 280px; padding: 16px; z-index: 10;
+            background: #fff; border: 1px solid #888; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+  .dialog p { margin: 0 0 14px; font-size: 15px; }
+  .btn.ghost { background: #fff; color: #333; border: 1px solid #bbb; margin-right: 8px; }
+</style>
+<script>
+var NAMES = ['Mira Stone', 'Jon Alder', 'Priya Nair', 'Tomas Weber', 'Lena Ortiz', 'Sam Okafor', 'Ada Quill'];
+// [settings key, label variants, on-by-default weight]
+var TOGGLES = [
+  ['email', ['Email notifications', 'Send me emails'], 'Notifications'],
+  ['digest', ['Weekly digest', 'Weekly summary'], 'Notifications'],
+  ['sms', ['Text message alerts', 'SMS alerts'], 'Notifications'],
+  ['dark', ['Dark mode', 'Night theme'], 'Appearance'],
+  ['compact', ['Compact layout', 'Dense view'], 'Appearance'],
+  ['public', ['Public profile', 'Show my profile to everyone'], 'Privacy'],
+];
+var SAVE_LABELS = ['Save changes', 'Update settings', 'Apply', 'Save'];
+var ACCENTS = ['#2f6fed', '#0f8a5f', '#8a3ffc', '#c2410c', '#0e7490'];
+
+var target = null;   // what the settings must look like when Save is clicked
+var rows = {};       // key -> checkbox input
+var nameInput = null, saveButton = null, wrapEl = null, cancelButton = null;
+
+var genProblem = function() {
+  var area = d3.select('#area');
+  area.html('');
+  rows = {};
+  wrapEl = document.getElementById('wrap');
+  wrapEl.scrollTop = 0;
+  closeDialog();
+
+  var accent = core.sample(ACCENTS);
+  var page = area.append('div').attr('class', 'page');
+  page.append('div').attr('class', 'topbar').style('background', accent)
+      .html(core.sample(['Settings', 'Account', 'Preferences']));
+
+  var labels = {};
+  TOGGLES.forEach(function(t) { labels[t[0]] = core.sample(t[1]); });
+  var initial = {};
+  TOGGLES.forEach(function(t) { initial[t[0]] = core.randf(0, 1) < 0.4; });
+
+  // pick 1-2 toggles to flip and a new display name
+  var keys = core.shuffle(TOGGLES.map(function(t) { return t[0]; }));
+  var flips = keys.slice(0, core.randi(1, 3));
+  var newName = core.sample(NAMES);
+  target = {name: newName, toggles: {}};
+  TOGGLES.forEach(function(t) {
+    target.toggles[t[0]] = flips.indexOf(t[0]) >= 0 ? !initial[t[0]] : initial[t[0]];
+  });
+
+  // sections in random order; Profile always present
+  var groups = core.shuffle(['Notifications', 'Appearance', 'Privacy']);
+  var sectionOrder = core.shuffle(['Profile'].concat(groups.slice(0, 2 + core.randi(0, 2))));
+  sectionOrder.forEach(function(title) {
+    var section = page.append('div').attr('class', 'section');
+    section.append('h3').html(title);
+    if (title === 'Profile') {
+      var row = section.append('label').attr('class', 'row');
+      row.append('span').html(core.sample(['Display name', 'Name shown to others']));
+      nameInput = row.append('input').attr('type', 'text').attr('placeholder', 'Your name').node();
+      section.append('p').attr('class', 'hint').html('Visible on your public page.');
+    } else {
+      TOGGLES.filter(function(t) { return t[2] === title; }).forEach(function(t) {
+        var row = section.append('label').attr('class', 'row');
+        var box = row.append('input').attr('type', 'checkbox').node();
+        box.checked = initial[t[0]];
+        row.append('span').html(labels[t[0]]);
+        rows[t[0]] = box;
+      });
+    }
+  });
+
+  // filler pushes the buttons below the fold, so the page has to be scrolled
+  var more = page.append('div').attr('class', 'section');
+  more.append('h3').html('About');
+  for (var i = 0; i < 4; i++) {
+    more.append('p').attr('class', 'filler')
+        .html('Changes apply to every device where you are signed in. Settings sync within a few minutes.');
+  }
+
+  var actions = page.append('div').attr('class', 'actions');
+  var danger = actions.append('button').attr('class', 'btn danger').style('margin-right', '10px')
+                      .html(core.sample(['Delete account', 'Close account']));
+  danger.on('click', openDialog);
+  saveButton = actions.append('button').attr('class', 'btn').style('background', accent)
+                      .html(core.sample(SAVE_LABELS)).node();
+  saveButton.onclick = function() {
+    if (settingsMatch()) { core.endEpisode(1.0); return; }
+    // a save with the wrong values is harmless: it just shows a message and the task goes on
+    actions.selectAll('.toast').remove();
+    actions.append('p').attr('class', 'hint toast').html('Settings saved');
+  };
+
+  // utterance: values to type are in double quotes; toggle names are not typed
+  // (only the name is quoted: every quoted string becomes a text option)
+  var changes = flips.map(function(k) { return (target.toggles[k] ? 'turn on ' : 'turn off ') + labels[k]; });
+  var saveWord = saveButton.textContent;
+  var templates = [
+    'Set your display name to "' + newName + '", ' + changes.join(' and ') + ', then click ' + saveWord + '.',
+    'Change the name to "' + newName + '" and ' + changes.join(' and ') + '. Finish with ' + saveWord + '.',
+    changes.join(' and ').replace(/^./, function(c) { return c.toUpperCase(); }) +
+      '; rename the account to "' + newName + '"; press ' + saveWord + '.',
+  ];
+  d3.select('#query').html(core.sample(templates));
+}
+
+// "Delete account" asks for confirmation; only confirming ends the episode (badly)
+var openDialog = function() {
+  closeDialog();
+  var box = d3.select('#wrap').append('div').attr('class', 'dialog');
+  box.append('p').html('Delete your account? This cannot be undone.');
+  cancelButton = box.append('button').attr('class', 'btn ghost').html('Cancel').node();
+  cancelButton.onclick = closeDialog;
+  box.append('button').attr('class', 'btn danger').html('Delete')
+     .on('click', function() { core.endEpisode(-1.0); });
+}
+
+var closeDialog = function() {
+  d3.select('#wrap').selectAll('.dialog').remove();
+  cancelButton = null;
+}
+
+var settingsMatch = function() {
+  if (nameInput.value !== target.name) return false;
+  return Object.keys(rows).every(function(k) { return rows[k].checked === target.toggles[k]; });
+}
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click the ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) {
+    return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  }
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+// next action that makes progress, from the live page state (also after wrong actions)
+window.oracle = function() {
+  if (cancelButton) return {type: 'click', el: cancelButton, step_text: 'cancel the delete dialog',
+                            expect: 'The settings page is shown again.'};
+  var step = typeInto(nameInput, target.name, 'name field');
+  if (step) return step;
+  var keys = Object.keys(rows);
+  for (var i = 0; i < keys.length; i++) {
+    if (rows[keys[i]].checked !== target.toggles[keys[i]]) {
+      var label = rows[keys[i]].parentNode.textContent.trim();
+      return {type: 'click', el: rows[keys[i]], step_text: 'toggle ' + label,
+              expect: label + ' is ' + (target.toggles[keys[i]] ? 'checked.' : 'unchecked.')};
+    }
+  }
+  var box = saveButton.getBoundingClientRect(), view = wrapEl.getBoundingClientRect();
+  if (box.bottom > view.bottom) return {type: 'scroll', el: wrapEl, text: 'down', step_text: 'scroll down to the save button'};
+  return {type: 'click', el: saveButton, step_text: 'click ' + saveButton.textContent};
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

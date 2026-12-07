@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Project tracker</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "desktop", "skills": ["click", "type", "table", "search-filter", "select-dropdown"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 800px; height: 600px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 810px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 810px; }
+  #area { font-size: 14px; padding: 0; }
+  * { box-sizing: border-box; }
+  #area { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #222; }
+  #area button { font-family: inherit; font-size: 14px; cursor: pointer; }
+  #area input[type=text] { font-family: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #bbb; border-radius: 6px; }
+  .dd { display: block; margin: 4px 0; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dd-list { border: 1px solid #ccc; border-radius: 6px; background: #fff; margin-top: 2px; }
+  .dd-opt { display: block; width: 100%; text-align: left; padding: 7px 10px; background: #fff; border: 0; border-bottom: 1px solid #eee; }
+  .dp { display: block; margin: 4px 0; }
+  .dp-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dp-pop { border: 1px solid #ccc; border-radius: 8px; background: #fff; margin-top: 2px; padding: 8px; }
+  .dp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .dp-head button { border: 1px solid #ccc; background: #fff; border-radius: 4px; padding: 2px 10px; }
+  .dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .dp-day { padding: 5px 0; text-align: center; background: #fff; border: 0; border-radius: 4px; font-size: 13px; }
+  .dp-day.sel { background: #2f6fed; color: #fff; }
+  .dp-wd { text-align: center; font-size: 11px; color: #888; }
+  .dlg-back { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,.35); z-index: 5; }
+  .dlg { position: absolute; z-index: 6; background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+  .dlg h3 { margin: 0 0 8px; font-size: 16px; }
+  .top { display: flex; align-items: center; padding: 10px 18px; color: #fff; gap: 14px; }
+  .top b { margin-right: 10px; }
+  .top span { opacity: .8; font-size: 13px; }
+  .bar { display: flex; justify-content: space-between; padding: 12px 18px; align-items: center; }
+  .bar h2 { margin: 0; font-size: 17px; }
+  .bar input { width: 240px; }
+  table { border-collapse: collapse; width: calc(100% - 36px); margin: 0 18px; font-size: 13px; }
+  th { text-align: left; background: #f3f4f7; padding: 8px; font-weight: 600; }
+  td { padding: 6px 8px; border-bottom: 1px solid #eee; vertical-align: top; width: 20%; }
+  td.t { width: 30%; }
+  td .dd-btn { padding: 5px 8px; font-size: 13px; }
+  td .dd-opt { padding: 5px 8px; font-size: 13px; }
+  .msg { padding: 8px 18px; font-size: 12px; color: #555; min-height: 28px; }
+  .save { padding: 4px 10px; border: 1px solid #bbb; background: #fff; border-radius: 6px; font-size: 12px !important; }
+</style>
+<script>
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// create an element (with class and text) under parent
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+// click `el`, or scroll its container first (default #wrap) when `el` is outside the visible part
+var act = function(el, step, expect, box) {
+  box = box || document.getElementById('wrap');
+  var r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if (r.bottom > b.bottom) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + step};
+  if (r.top < b.top) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + step};
+  return {type: 'click', el: el, step_text: step, expect: expect};
+}
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+// Same as typeInto, but scrolls to the field first when it is out of view
+var typeVisible = function(el, text, what) {
+  var step = typeInto(el, text, what);
+  if (!step) return null;
+  var a = act(el, what);
+  return a.type === 'scroll' ? a : step;
+}
+
+// d3 v3 drag that tells where the pointer was released: onDrop(clientX, clientY)
+var makeDraggable = function(el, onDrop) {
+  d3.select(el).call(d3.behavior.drag().on('dragend', function() {
+    var e = d3.event.sourceEvent;
+    if (e) onDrop(e.clientX, e.clientY);
+  }));
+}
+
+// the element of `els` whose box contains the point, or null
+var hitTest = function(els, x, y) {
+  for (var i = 0; i < els.length; i++) {
+    var r = els[i].getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return els[i];
+  }
+  return null;
+}
+// custom dropdown (a native <select> cannot be driven): button + in-flow option list
+var dropdown = function(parent, options, value, onChange) {
+  var d = {value: value, opts: {}, list: null};
+  var box = mk(parent, 'div', 'dd');
+  d.btn = mk(box, 'button', 'dd-btn', value);
+  var close = function() { if (d.list) { box.removeChild(d.list); d.list = null; } };
+  d.btn.onclick = function() {
+    if (d.list) { close(); return; }
+    d.list = mk(box, 'div', 'dd-list');
+    options.forEach(function(o) {
+      d.opts[o] = mk(d.list, 'button', 'dd-opt', o);
+      d.opts[o].onclick = function() { d.value = o; d.btn.textContent = o; close(); if (onChange) onChange(o); };
+    });
+  };
+  d.box = box;
+  d.set = function(o) { d.value = o; d.btn.textContent = o; close(); };
+  // next click needed to make the dropdown show `want`, or null when it already does
+  d.step = function(want, what) {
+    if (d.value === want) return null;
+    if (d.list) return {type: 'click', el: d.opts[want], step_text: 'choose ' + want, expect: what + ' shows ' + want + '.'};
+    return {type: 'click', el: d.btn, step_text: 'open the ' + what + ' dropdown'};
+  };
+  return d;
+}
+var TASKS = ['Draft onboarding checklist', 'Fix invoice rounding', 'Update pricing page', 'Migrate email templates', 'Review security audit', 'Plan Q3 offsite',
+  'Refresh brand colors', 'Set up error alerts', 'Write API changelog', 'Clean up CRM tags', 'Test mobile checkout', 'Archive old campaigns'];
+var KEYS = {'Draft onboarding checklist': 'onboarding', 'Fix invoice rounding': 'invoice', 'Update pricing page': 'pricing', 'Migrate email templates': 'email', 'Review security audit': 'audit',
+  'Plan Q3 offsite': 'offsite', 'Refresh brand colors': 'brand', 'Set up error alerts': 'alerts', 'Write API changelog': 'changelog', 'Clean up CRM tags': 'CRM', 'Test mobile checkout': 'mobile', 'Archive old campaigns': 'campaigns'};
+var STATUS = ['Backlog', 'In progress', 'In review', 'Done'];
+var OWNERS = ['Maya', 'Tomas', 'Priya', 'Leo'];
+var rows = [], target = null, goal = {}, query = '', ui = {}, accent = '', msg = '';
+
+var genProblem = function() {
+  accent = core.sample(['#33415c', '#1d6f5f', '#7a4b94', '#9a3b2e']);
+  rows = core.shuffle(TASKS.slice()).slice(0, 9).map(function(t) { return {text: t, status: core.sample(STATUS), owner: core.sample(OWNERS)}; });
+  rows.forEach(function(r) { r.was = {status: r.status, owner: r.owner}; });
+  target = core.sample(rows);
+  goal = {status: core.sample(STATUS.filter(function(s) { return s !== target.status; })), owner: core.sample(OWNERS.filter(function(o) { return o !== target.owner; }))};
+  query = ''; msg = '';
+  var area = document.getElementById('area'); area.innerHTML = '';
+  var top = mk(area, 'div', 'top'); top.style.background = accent;
+  mk(top, 'b', '', 'Trackly'); ['Projects', 'Inbox', 'Reports'].forEach(function(n) { mk(top, 'span', '', n); });
+  var bar = mk(area, 'div', 'bar'); mk(bar, 'h2', '', 'Website relaunch - tasks');
+  ui = {};
+  ui.input = mk(bar, 'input'); ui.input.type = 'text'; ui.input.placeholder = 'Filter tasks';
+  ui.input.oninput = function() { query = ui.input.value; refresh(); };
+  ui.body = mk(area, 'div', '');
+  refresh();
+  document.getElementById('wrap').scrollTop = 0;
+  d3.select('#query').html(core.sample([
+    'Filter for "' + KEYS[target.text] + '", then set ' + target.text + ' to ' + goal.status + ' with ' + goal.owner + ' as the owner, and save the row.',
+    'Find the task about "' + KEYS[target.text] + '" and move it to ' + goal.status + '. Reassign it to ' + goal.owner + ' and click Save on that row.',
+    'Search "' + KEYS[target.text] + '" in the tracker; change ' + target.text + ': status ' + goal.status + ', owner ' + goal.owner + '. Save it.']));
+}
+
+var refresh = function() {
+  ui.body.innerHTML = ''; ui.dd = {}; ui.save = {};
+  var t = mk(ui.body, 'table'); var hr = mk(t, 'tr');
+  ['Task', 'Status', 'Owner', 'Due', ''].forEach(function(h) { mk(hr, 'th', '', h); });
+  var shown = rows.filter(function(r) { return r.text.toLowerCase().indexOf(query.toLowerCase()) >= 0; });
+  shown.forEach(function(r, i) {
+    var tr = mk(t, 'tr');
+    mk(tr, 'td', 't', r.text);
+    var s = mk(tr, 'td'); var o = mk(tr, 'td');
+    var ds = dropdown(s, STATUS, r.status, function(v) { r.status = v; });
+    var dO = dropdown(o, OWNERS, r.owner, function(v) { r.owner = v; });
+    mk(tr, 'td', '', 'Jun ' + (3 + i * 2));
+    var sv = mk(mk(tr, 'td'), 'button', 'save', 'Save');
+    sv.onclick = function() {
+      if (r === target && r.status === goal.status && r.owner === goal.owner && rows.every(function(x) { return x === target || (x.status === x.was.status && x.owner === x.was.owner); })) core.endEpisode(1.0);
+      msg = 'Saved ' + r.text + '.'; ui.msg.textContent = msg;
+    };
+    ui.dd[r.text] = {status: ds, owner: dO}; ui.save[r.text] = sv;
+  });
+  if (!shown.length) mk(ui.body, 'div', 'msg', 'No tasks match the filter.');
+  ui.msg = mk(ui.body, 'div', 'msg', msg);
+}
+
+window.oracle = function() {
+  // undo a wrong saved change on another row (it must be visible to be edited)
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    if (r !== target && (r.status !== r.was.status || r.owner !== r.was.owner)) {
+      if (query !== '' && r.text.toLowerCase().indexOf(query.toLowerCase()) < 0) return typeInto(ui.input, '', 'the filter box');
+      var d = ui.dd[r.text];
+      var s = d.status.step(r.was.status, 'status') || d.owner.step(r.was.owner, 'owner');
+      return act(s.el, s.step_text, s.expect);
+    }
+  }
+  if (query.toLowerCase() !== KEYS[target.text].toLowerCase() && !(query !== '' && target.text.toLowerCase().indexOf(query.toLowerCase()) >= 0)) return typeInto(ui.input, KEYS[target.text], 'the filter box');
+  var dd = ui.dd[target.text];
+  var st = dd.status.step(goal.status, 'status');
+  if (st) return act(st.el, st.step_text, st.expect);
+  st = dd.owner.step(goal.owner, 'owner');
+  if (st) return act(st.el, st.step_text, st.expect);
+  return act(ui.save[target.text], 'click Save on the ' + target.text + ' row', 'The row is saved.');
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Book a call</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "type", "date-picker", "radio", "multi-page-nav"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+  * { box-sizing: border-box; }
+  #area { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #222; }
+  #area button { font-family: inherit; font-size: 14px; cursor: pointer; }
+  #area input[type=text] { font-family: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #bbb; border-radius: 6px; }
+  .dd { display: block; margin: 4px 0; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dd-list { border: 1px solid #ccc; border-radius: 6px; background: #fff; margin-top: 2px; }
+  .dd-opt { display: block; width: 100%; text-align: left; padding: 7px 10px; background: #fff; border: 0; border-bottom: 1px solid #eee; }
+  .dp { display: block; margin: 4px 0; }
+  .dp-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dp-pop { border: 1px solid #ccc; border-radius: 8px; background: #fff; margin-top: 2px; padding: 8px; }
+  .dp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .dp-head button { border: 1px solid #ccc; background: #fff; border-radius: 4px; padding: 2px 10px; }
+  .dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .dp-day { padding: 5px 0; text-align: center; background: #fff; border: 0; border-radius: 4px; font-size: 13px; }
+  .dp-day.sel { background: #2f6fed; color: #fff; }
+  .dp-wd { text-align: center; font-size: 11px; color: #888; }
+  .dlg-back { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,.35); z-index: 5; }
+  .dlg { position: absolute; z-index: 6; background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+  .dlg h3 { margin: 0 0 8px; font-size: 16px; }
+  .top { padding: 16px; color: #fff; }
+  .top .h { display: block; font-size: 18px; font-weight: 700; }
+  .top .s { display: block; font-size: 12px; opacity: .85; margin-top: 3px; }
+  .pad { padding: 10px 16px; }
+  .pad .l { display: block; font-size: 12px; color: #666; margin: 12px 0 3px; }
+  .pad input[type=text] { width: 100%; }
+  .times label { display: block; padding: 8px 10px; border: 1px solid #ddd; border-radius: 8px; margin: 6px 0; }
+  .times .gone { display: block; padding: 8px 10px; border: 1px dashed #ddd; border-radius: 8px; margin: 6px 0; color: #aaa; text-decoration: line-through; }
+  .btn { margin-top: 14px; padding: 10px 22px; border: 0; border-radius: 6px; color: #fff; }
+  .link { background: transparent; border: 0; color: #556; text-decoration: underline; margin-left: 10px; }
+  .err { color: #a3231a; font-size: 12px; min-height: 16px; margin-top: 8px; }
+  .sum { padding: 10px; background: #f3f4f7; border-radius: 8px; font-size: 13px; }
+</style>
+<script>
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// create an element (with class and text) under parent
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+// click `el`, or scroll its container first (default #wrap) when `el` is outside the visible part
+var act = function(el, step, expect, box) {
+  box = box || document.getElementById('wrap');
+  var r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if (r.bottom > b.bottom) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + step};
+  if (r.top < b.top) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + step};
+  return {type: 'click', el: el, step_text: step, expect: expect};
+}
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+// Same as typeInto, but scrolls to the field first when it is out of view
+var typeVisible = function(el, text, what) {
+  var step = typeInto(el, text, what);
+  if (!step) return null;
+  var a = act(el, what);
+  return a.type === 'scroll' ? a : step;
+}
+
+// d3 v3 drag that tells where the pointer was released: onDrop(clientX, clientY)
+var makeDraggable = function(el, onDrop) {
+  d3.select(el).call(d3.behavior.drag().on('dragend', function() {
+    var e = d3.event.sourceEvent;
+    if (e) onDrop(e.clientX, e.clientY);
+  }));
+}
+
+// the element of `els` whose box contains the point, or null
+var hitTest = function(els, x, y) {
+  for (var i = 0; i < els.length; i++) {
+    var r = els[i].getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return els[i];
+  }
+  return null;
+}
+// custom date picker: button + month popup. value is {y, m, d} (m is 0-11)
+var fmtDate = function(v) { return MONTHS[v.m].slice(0, 3) + ' ' + v.d + ', ' + v.y; }
+var sameDate = function(a, b) { return a.y === b.y && a.m === b.m && a.d === b.d; }
+var datePicker = function(parent, value, onChange) {
+  var p = {value: value, shown: {y: value.y, m: value.m}, pop: null, days: {}};
+  var box = mk(parent, 'div', 'dp');
+  p.btn = mk(box, 'button', 'dp-btn', fmtDate(value));
+  var draw = function() {
+    if (p.pop) box.removeChild(p.pop);
+    p.pop = mk(box, 'div', 'dp-pop');
+    var head = mk(p.pop, 'div', 'dp-head');
+    p.prev = mk(head, 'button', '', '<');
+    mk(head, 'span', '', MONTHS[p.shown.m] + ' ' + p.shown.y);
+    p.next = mk(head, 'button', '', '>');
+    p.prev.onclick = function() { p.shown.m--; if (p.shown.m < 0) { p.shown.m = 11; p.shown.y--; } draw(); };
+    p.next.onclick = function() { p.shown.m++; if (p.shown.m > 11) { p.shown.m = 0; p.shown.y++; } draw(); };
+    var grid = mk(p.pop, 'div', 'dp-grid');
+    ['S', 'M', 'T', 'W', 'T', 'F', 'S'].forEach(function(w) { mk(grid, 'span', 'dp-wd', w); });
+    var n = new Date(p.shown.y, p.shown.m + 1, 0).getDate();
+    p.days = {};
+    for (var d = 1; d <= n; d++) {
+      var cell = mk(grid, 'button', 'dp-day' + (sameDate(p.value, {y: p.shown.y, m: p.shown.m, d: d}) ? ' sel' : ''), String(d));
+      if (d === 1) cell.style.gridColumnStart = String(new Date(p.shown.y, p.shown.m, 1).getDay() + 1);
+      p.days[d] = cell;
+      cell.onclick = (function(day) { return function() {
+        p.value = {y: p.shown.y, m: p.shown.m, d: day};
+        p.btn.textContent = fmtDate(p.value);
+        box.removeChild(p.pop); p.pop = null;
+        if (onChange) onChange(p.value);
+      }; })(d);
+    }
+  };
+  p.btn.onclick = function() {
+    if (p.pop) { box.removeChild(p.pop); p.pop = null; return; }
+    p.shown = {y: p.value.y, m: p.value.m};
+    draw();
+  };
+  // next click needed to make the picker hold date `t` ({y, m, d}), or null when it already does
+  p.step = function(t, what) {
+    if (sameDate(p.value, t)) return null;
+    if (!p.pop) return {type: 'click', el: p.btn, step_text: 'open the ' + what + ' date picker'};
+    var diff = (t.y - p.shown.y) * 12 + t.m - p.shown.m;
+    if (diff > 0) return {type: 'click', el: p.next, step_text: 'go to the next month'};
+    if (diff < 0) return {type: 'click', el: p.prev, step_text: 'go to the previous month'};
+    return {type: 'click', el: p.days[t.d], step_text: 'pick ' + MONTHS[t.m] + ' ' + t.d, expect: 'The date shows ' + fmtDate(t) + '.'};
+  };
+  return p;
+}
+var HOSTS = [['Alex Rivera', 'Product walkthrough'], ['Dr. Maya Chen', 'Check-up visit'], ['Jordan Blake', 'Mentoring session'], ['Sofia Marin', 'Tax consultation']];
+var PEOPLE = ['Ada Quill', 'Ben Hart', 'Chloe Reyes', 'Dev Patel', 'Ines Moreau', 'Kofi Mensah'];
+var TIMES = ['9:00 AM', '9:45 AM', '10:30 AM', '11:15 AM', '1:00 PM', '1:45 PM', '2:30 PM', '3:15 PM', '4:00 PM'];
+var host = null, goal = null, accent = '', page = 1, ui = {}, picked = null, dateOk = null, booked = {};
+
+var genProblem = function() {
+  accent = core.sample(['#33415c', '#1d6f5f', '#7a4b94', '#9a3b2e']);
+  host = core.sample(HOSTS);
+  var m = core.randi(1, 11), d = core.randi(4, 20);
+  dateOk = null;
+  var start = {y: 2025, m: m, d: d};
+  var gd = {y: 2025, m: m + core.sample([0, 0, 1]), d: core.randi(3, 27)};
+  if (sameDate(gd, start)) gd.d = d + 2;
+  booked = {};
+  core.shuffle(TIMES.slice()).slice(0, 3).forEach(function(t) { booked[t] = true; });
+  var free = TIMES.filter(function(t) { return !booked[t]; });
+  goal = {date: gd, time: core.sample(free), name: core.sample(PEOPLE)};
+  goal.email = goal.name.split(' ')[0].toLowerCase() + '@example.com';
+  page = 1; picked = null;
+  render(start);
+  var when = MONTHS[gd.m] + ' ' + gd.d;
+  d3.select('#query').html(core.sample([
+    'Book the ' + goal.time + ' slot on ' + when + ' under the name "' + goal.name + '" with the email "' + goal.email + '".',
+    'Schedule a call for ' + when + ' at ' + goal.time + ', name "' + goal.name + '", email "' + goal.email + '", and confirm it.',
+    'Reserve ' + when + ', ' + goal.time + ' for "' + goal.name + '" ("' + goal.email + '").']));
+}
+
+var render = function(startDate) {
+  var area = document.getElementById('area'); area.innerHTML = '';
+  var keepDate = dateOk || startDate;
+  ui = {radios: {}};
+  var top = mk(area, 'div', 'top'); top.style.background = accent;
+  mk(top, 'span', 'h', host[1]); mk(top, 'span', 's', 'with ' + host[0] + ' - 45 minutes');
+  var pad = mk(area, 'div', 'pad');
+  if (page === 1) {
+    mk(pad, 'span', 'l', 'Choose a day');
+    ui.date = datePicker(pad, keepDate, function(v) { dateOk = v; });
+    mk(pad, 'span', 'l', 'Choose a time');
+    var box = mk(pad, 'div', 'times');
+    TIMES.forEach(function(t) {
+      if (booked[t]) { mk(box, 'span', 'gone', t + ' (booked)'); return; }
+      var lab = mk(box, 'label', '');
+      var rb = mk(lab, 'input'); rb.type = 'radio'; rb.name = 'slot'; rb.checked = picked === t;
+      rb.onchange = function() { picked = t; };
+      mk(lab, 'span', '', ' ' + t);
+      ui.radios[t] = rb;
+    });
+    ui.next = mk(pad, 'button', 'btn', 'Continue'); ui.next.style.background = accent;
+    ui.next.onclick = function() { dateOk = ui.date.value; if (picked) { page = 2; render(); } };
+    return;
+  }
+  var sum = mk(pad, 'div', 'sum', fmtDate(dateOk) + ' at ' + picked + ' with ' + host[0]);
+  mk(pad, 'span', 'l', 'Your name');
+  ui.name = mk(pad, 'input'); ui.name.type = 'text';
+  mk(pad, 'span', 'l', 'Email');
+  ui.email = mk(pad, 'input'); ui.email.type = 'text';
+  ui.err = mk(pad, 'div', 'err', '');
+  ui.ok = mk(pad, 'button', 'btn', 'Confirm booking'); ui.ok.style.background = accent;
+  ui.back = mk(pad, 'button', 'link', 'Change time');
+  ui.back.onclick = function() { page = 1; render(); };
+  ui.ok.onclick = function() {
+    if (sameDate(dateOk, goal.date) && picked === goal.time && ui.name.value === goal.name && ui.email.value === goal.email) core.endEpisode(1.0);
+    else ui.err.textContent = 'Please check the details: date, time, name and email must match your request.';
+  };
+}
+
+window.oracle = function() {
+  if (page === 1) {
+    var s = ui.date.step(goal.date, 'booking');
+    if (s) return s;
+    if (picked !== goal.time) return act(ui.radios[goal.time], 'choose ' + goal.time, goal.time + ' is selected.');
+    return act(ui.next, 'click Continue', 'The details form opens.');
+  }
+  if (!sameDate(dateOk, goal.date) || picked !== goal.time) return {type: 'click', el: ui.back, step_text: 'go back to fix the day and time'};
+  s = typeInto(ui.name, goal.name, 'the name field');
+  if (s) return s;
+  s = typeInto(ui.email, goal.email, 'the email field');
+  if (s) return s;
+  return act(ui.ok, 'click Confirm booking', 'The booking is confirmed.');
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

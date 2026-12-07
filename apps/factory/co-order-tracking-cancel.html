@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>My orders</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "tabs", "modal-dialog", "radio", "scroll"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+
+  .page { font-family: system-ui, sans-serif; color: #222; min-height: 100%; }
+  .page button, .page input, .page select { font-family: inherit; }
+  .top { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: var(--ac); color: #fff; font-weight: 600; }
+  .top .r { font-weight: 400; font-size: 13px; }
+  .nav { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 14px; background: #fff; border-bottom: 1px solid #e3e3e0; font-size: 13px; }
+  .nav .link { padding: 2px 0; }
+  .link { background: none; border: 0; color: #444; font-size: 13px; cursor: pointer; padding: 0; }
+  .link.on { color: var(--ac); font-weight: 600; }
+  .link.u { text-decoration: underline; color: var(--ac); }
+  h2 { margin: 14px 14px 4px; font-size: 17px; }
+  h3 { margin: 10px 14px 4px; font-size: 14px; }
+  .card { margin: 8px 12px; padding: 11px; background: #fff; border-radius: 10px; border: 1px solid #e0e0dc; }
+  .gray { background: #f6f6f4; }
+  .t { display: block; font-size: 15px; font-weight: 600; }
+  .m { display: block; font-size: 12px; color: #777; margin: 2px 0 6px; }
+  .p { font-weight: 600; font-size: 15px; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; background: var(--ac); color: #fff; font-size: 14px; cursor: pointer; }
+  .btn.ghost { background: #fff; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e; }
+  .btn.sm { padding: 5px 10px; font-size: 13px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .bar { margin: 12px 12px; }
+  .pad { padding: 0 14px; }
+  .field { display: block; margin: 10px 12px; font-size: 13px; }
+  .field > span { display: block; margin-bottom: 3px; color: #555; }
+  #area input[type=text], #area input[type=number], #area select { display: block; width: 100%; box-sizing: border-box; padding: 8px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; }
+  .choice { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; }
+  .chip { display: inline-block; margin: 0 6px 6px 0; padding: 6px 12px; border: 1px solid #bbb; border-radius: 16px; background: #fff; font-size: 13px; cursor: pointer; }
+  .chip.on { background: var(--ac); border-color: var(--ac); color: #fff; }
+  .tabs { display: flex; border-bottom: 1px solid #ddd; background: #fff; }
+  .tab { flex: 1; padding: 10px 4px; border: 0; background: none; font-size: 14px; color: #555; border-bottom: 3px solid transparent; cursor: pointer; }
+  .tab.on { color: var(--ac); border-bottom-color: var(--ac); font-weight: 600; }
+  .badge { display: inline-block; padding: 1px 7px; border-radius: 9px; font-size: 11px; background: #eef1ee; color: #355; }
+  .badge.sale { background: #fde7e4; color: #b3261e; }
+  .toast { margin: 8px 12px; padding: 8px 10px; background: #eef6ee; border: 1px solid #b9d9b9; border-radius: 6px; font-size: 13px; }
+  .toast.bad { background: #fdeceb; border-color: #e6b3b0; }
+  .dialog { position: fixed; left: 24px; top: 170px; width: 300px; padding: 16px; z-index: 20; background: #fff; border: 1px solid #888; border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.35); font-family: system-ui, sans-serif; }
+  .dialog h3 { margin: 0 0 8px; font-size: 16px; }
+  .dialog p { margin: 0 0 12px; font-size: 14px; }
+  .dialog .row { margin-top: 10px; justify-content: flex-end; }
+  .dd { position: relative; margin: 10px 12px; }
+  .dd .cur { display: block; width: 100%; box-sizing: border-box; text-align: left; padding: 8px; font-size: 14px; background: #fff; border: 1px solid #bbb; border-radius: 6px; cursor: pointer; }
+  .dd .list { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; background: #fff; border: 1px solid #999; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.2); }
+  .dd .opt { display: block; width: 100%; box-sizing: border-box; text-align: left; padding: 8px; border: 0; background: #fff; font-size: 14px; cursor: pointer; }
+  .dd .opt.on { background: #eef1ee; font-weight: 600; }
+  .cal { margin: 8px 12px; }
+  .cal .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-weight: 600; font-size: 14px; }
+  .cal .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .cal .dn { text-align: center; font-size: 11px; color: #888; }
+  .cal .day { padding: 7px 0; border: 1px solid #ddd; border-radius: 5px; background: #fff; font-size: 13px; cursor: pointer; }
+  .cal .day.on { background: var(--ac); color: #fff; border-color: var(--ac); }
+  .cal .day.off { color: #bbb; background: #f4f4f4; cursor: default; }
+  table.t2 { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.t2 th { text-align: left; padding: 7px 8px; background: #f1f1ee; border-bottom: 1px solid #ddd; font-weight: 600; }
+  table.t2 td { padding: 7px 8px; border-bottom: 1px solid #eee; }
+
+
+</style>
+<script>
+
+// the script runs in <head>, so look the page area up on use
+Object.defineProperty(window, 'wrapEl', {get: function() { return document.getElementById('wrap'); }});
+var $ = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined && text !== null) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+}
+var money = function(n) { return '$' + n.toFixed(2); }
+var themeAccent = function() {
+  var a = core.sample(['#1d6f5f', '#9a3b2e', '#33415c', '#7a4b94', '#b05a00', '#1f5fa8']);
+  document.documentElement.style.setProperty('--ac', a);
+  return a;
+}
+// clear #area and rebuild; keeps the scroll position unless `top` is true
+var rebuild = function(top, build) {
+  var keep = top ? 0 : wrapEl.scrollTop;
+  var area = document.getElementById('area');
+  area.innerHTML = '';
+  var page = $(area, 'div', 'page');
+  build(page);
+  wrapEl.scrollTop = keep;
+  return page;
+}
+var topbar = function(page, brand, right) {
+  var t = $(page, 'div', 'top');
+  $(t, 'span', '', brand);
+  if (right !== undefined) $(t, 'span', 'r', right);
+  return t;
+}
+// row of decoy links (no effect), `active` is highlighted
+var navbar = function(page, labels, active) {
+  var n = $(page, 'div', 'nav');
+  labels.forEach(function(l) { $(n, 'button', 'link' + (l === active ? ' on' : ''), l); });
+  return n;
+}
+var toast = function(parent, msg, bad) {
+  var old = parent.querySelectorAll('.toast');
+  for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
+  return $(parent, 'div', 'toast' + (bad ? ' bad' : ''), msg);
+}
+var offscreen = function(el) {
+  var w = wrapEl.getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > w.bottom - 2) return 'down';
+  if (r.top < w.top + 2) return 'up';
+  return null;
+}
+// scroll first if `el` is not fully inside the page area, then do `act` on it
+var reach = function(el, what, act) {
+  var dir = offscreen(el);
+  if (dir && el.offsetParent !== null && getComputedStyle(el).position !== 'fixed' && !el.closest('.dialog')) {
+    return {type: 'scroll', el: wrapEl, text: dir, step_text: 'scroll ' + dir + ' to ' + what};
+  }
+  act.el = el;
+  return act;
+}
+var clickOrScroll = function(el, what, expect) {
+  return reach(el, what, {type: 'click', step_text: 'click ' + what, expect: expect});
+}
+// type `text` into `el`; clears a wrong value first (click, Ctrl+A, Backspace). Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var dir = offscreen(el);
+  if (dir) return {type: 'scroll', el: wrapEl, text: dir, step_text: 'scroll ' + dir + ' to ' + what};
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+var makeTabs = function(parent, labels, active, onpick) {
+  var bar = $(parent, 'div', 'tabs');
+  var res = {};
+  labels.forEach(function(l) {
+    res[l] = $(bar, 'button', 'tab' + (l === active ? ' on' : ''), l);
+    res[l].onclick = function() { onpick(l); };
+  });
+  return res;
+}
+
+var modalEl = null;
+var closeModal = function() { if (modalEl && modalEl.parentNode) modalEl.parentNode.removeChild(modalEl); modalEl = null; }
+// buttons: [{label, cls, fn}]; returns {box, row, btns: {label: element}}
+var openModal = function(title, text, buttons) {
+  closeModal();
+  var box = $(wrapEl, 'div', 'dialog');
+  modalEl = box;
+  $(box, 'h3', '', title);
+  if (text) $(box, 'p', '', text);
+  var res = {box: box, btns: {}};
+  res.row = $(box, 'div', 'row');
+  buttons.forEach(function(b) {
+    var e = $(res.row, 'button', 'btn ' + (b.cls || ''), b.label);
+    e.onclick = b.fn;
+    res.btns[b.label] = e;
+  });
+  return res;
+}
+
+var ITEMS = ['Running Watch', 'Yoga Mat', 'Cookware Set', 'Rain Jacket', 'Bike Lights', 'Desk Organiser', 'Travel Pillow', 'Water Filter', 'Garden Gloves'];
+var REASONS = ['Ordered by mistake', 'Found a better price', 'Delivery is too slow', 'Other'];
+var orders = {Active: [], Delivered: []}, tab = 'Delivered', cancelled = [], target = null, reason = null, ui = {};
+
+var genProblem = function() {
+  themeAccent();
+  var pool = core.shuffle(ITEMS.slice());
+  var n = 5000 + core.randi(0, 3000);
+  var k = 0;
+  var mk = function(status, day) { k++; return {id: n + k * 13, item: pool[k - 1], status: status, date: day}; };
+  var st = core.shuffle(['Processing', 'Shipped', 'Shipped']);
+  orders = {Active: [mk(st[0], 'Dec 1'), mk(st[1], 'Nov 30'), mk(st[2], 'Nov 28')], Delivered: [mk('Delivered', 'Nov 20'), mk('Delivered', 'Nov 11')]};
+  target = orders.Active.filter(function(o) { return o.status === 'Processing'; })[0];
+  target.reason = core.sample(REASONS);
+  tab = core.sample(['Active', 'Delivered']); cancelled = []; reason = null; closeModal();
+  render(true);
+  d3.select('#query').html(core.sample([
+    'Cancel the order that has not shipped yet. Give ' + target.reason + ' as the reason.',
+    'Your ' + target.item + ' order is still processing: cancel it, reason: ' + target.reason + '.',
+    'Cancel whichever active order is still Processing, choosing ' + target.reason + ' as the reason.',
+  ]));
+}
+
+var render = function(top) {
+  ui = {cancel: {}};
+  rebuild(top, function(page) {
+    topbar(page, 'Everyday Goods', 'Orders');
+    ui.tabs = makeTabs(page, ['Active', 'Delivered'], tab, function(t) { tab = t; render(true); });
+    orders[tab].forEach(function(o) {
+      var c = $(page, 'div', 'card');
+      var h = $(c, 'div', 'between');
+      $(h, 'span', 't', o.item);
+      $(h, 'span', 'badge' + (cancelled.indexOf(o.id) >= 0 ? ' sale' : ''), cancelled.indexOf(o.id) >= 0 ? 'Cancelled' : o.status);
+      $(c, 'span', 'm', 'Order #' + o.id + '  ·  ' + o.date);
+      var r = $(c, 'div', 'row');
+      $(r, 'button', 'btn ghost sm', o.status === 'Delivered' ? 'Write a review' : 'Track package');
+      if (o.status === 'Processing' && cancelled.indexOf(o.id) < 0) {
+        ui.cancel[o.id] = $(r, 'button', 'btn danger sm', 'Cancel order');
+        ui.cancel[o.id].onclick = function() { ui.pending = o; reason = null; askCancel(o); };
+      }
+    });
+  });
+}
+
+var askCancel = function(o) {
+  var m = openModal('Cancel order #' + o.id + '?', '', [
+    {label: 'Keep order', cls: 'ghost', fn: function() { closeModal(); }},
+    {label: 'Cancel order', cls: 'danger', fn: function() {
+      if (!reason) { toast(m.box, 'Pick a reason.', true); return; }
+      cancelled.push(o.id); closeModal(); render();
+      if (o === target && reason === target.reason) core.endEpisode(1.0);
+    }},
+  ]);
+  ui.modal = m; ui.reason = {};
+  m.box.style.top = '110px';
+  var body = $(m.box, 'div', '');
+  m.box.insertBefore(body, m.row);
+  REASONS.forEach(function(t) {
+    var l = $(body, 'label', 'choice');
+    var rb = $(l, 'input'); rb.type = 'radio'; rb.name = 'why'; rb.onchange = function() { reason = t; };
+    $(l, 'span', '', t);
+    ui.reason[t] = rb;
+  });
+}
+
+window.oracle = function() {
+  if (modalEl) {
+    if (ui.pending !== target) return {type: 'click', el: ui.modal.btns['Keep order'], step_text: 'click Keep order'};
+    if (reason !== target.reason) return {type: 'click', el: ui.reason[target.reason], step_text: 'choose ' + target.reason, expect: target.reason + ' is selected.'};
+    return {type: 'click', el: ui.modal.btns['Cancel order'], step_text: 'click Cancel order in the dialog', expect: 'The order is cancelled.'};
+  }
+  if (tab !== 'Active') return {type: 'click', el: ui.tabs['Active'], step_text: 'open the Active tab', expect: 'Active orders are shown.'};
+  return clickOrScroll(ui.cancel[target.id], 'Cancel order on the Processing order', 'A cancellation dialog opens.');
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

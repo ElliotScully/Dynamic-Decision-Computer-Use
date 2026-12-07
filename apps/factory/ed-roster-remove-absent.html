@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Class roster cleanup</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "desktop", "skills": ["click", "checkbox", "table", "modal-dialog"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 800px; height: 600px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 810px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 810px; }
+  #area { font-size: 14px; padding: 0; }
+  .page { font-family: system-ui, sans-serif; color: #222; min-height: 100%; }
+  .page button, .page input, .page textarea { font-family: inherit; }
+  .top { display: flex; justify-content: space-between; align-items: center; padding: 11px 14px; background: var(--ac); color: #fff; font-weight: 600; }
+  .top .r { font-weight: 400; font-size: 13px; }
+  h2 { margin: 12px 14px 4px; font-size: 17px; }
+  h3 { margin: 10px 14px 4px; font-size: 14px; }
+  .card { margin: 8px 12px; padding: 11px; background: #fff; border-radius: 10px; border: 1px solid #e0e0dc; }
+  .gray { background: #f6f6f4; }
+  .t { display: block; font-size: 15px; font-weight: 600; }
+  .m { display: block; font-size: 12px; color: #777; margin: 2px 0 6px; }
+  .p { font-weight: 600; font-size: 15px; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; background: var(--ac); color: #fff; font-size: 14px; cursor: pointer; }
+  .btn.ghost { background: #fff; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e; }
+  .btn.sm { padding: 4px 9px; font-size: 12px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .bar { margin: 12px 12px; display: flex; gap: 8px; align-items: center; }
+  .pad { padding: 4px 14px; }
+  .field { display: block; margin: 10px 12px; font-size: 13px; }
+  .field > span { display: block; margin-bottom: 3px; color: #555; }
+  .page input[type=text], .page input[type=number], .page textarea { display: block; width: 100%; box-sizing: border-box; padding: 7px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; }
+  .choice { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 14px; }
+  .tabs { display: flex; border-bottom: 1px solid #ddd; background: #fff; }
+  .tab { flex: 1; padding: 10px 4px; border: 0; background: none; font-size: 14px; color: #555; border-bottom: 3px solid transparent; cursor: pointer; }
+  .tab.on { color: var(--ac); border-bottom-color: var(--ac); font-weight: 600; }
+  .badge { display: inline-block; padding: 1px 7px; border-radius: 9px; font-size: 11px; background: #eef1ee; color: #355; }
+  .badge.warn { background: #fde7e4; color: #b3261e; }
+  .toast { margin: 8px 12px; padding: 8px 10px; background: #eef6ee; border: 1px solid #b9d9b9; border-radius: 6px; font-size: 13px; }
+  .toast.bad { background: #fdeceb; border-color: #e6b3b0; }
+  .dialog { position: fixed; left: 250px; top: 150px; width: 300px; padding: 16px; z-index: 20; background: #fff; border: 1px solid #888; border-radius: 10px; box-shadow: 0 0 0 2000px rgba(0,0,0,.35); }
+  .dialog h3 { margin: 0 0 8px; font-size: 16px; }
+  .dialog p { margin: 0 0 10px; font-size: 14px; }
+  .dialog .row { margin-top: 10px; justify-content: flex-end; }
+  .chip { display: inline-block; margin: 0 6px 6px 0; padding: 6px 12px; border: 1px solid #bbb; border-radius: 16px; background: #fff; font-size: 13px; cursor: pointer; }
+  .chip.on { background: var(--ac); border-color: var(--ac); color: #fff; }
+  .dd { position: relative; margin: 6px 0; }
+  .dd .cur { display: block; width: 100%; box-sizing: border-box; text-align: left; padding: 7px; font-size: 14px; background: #fff; border: 1px solid #bbb; border-radius: 6px; cursor: pointer; }
+  .dd .list { border: 1px solid #999; border-radius: 6px; background: #fff; margin-top: 2px; }
+  .dd .opt { display: block; width: 100%; box-sizing: border-box; text-align: left; padding: 7px; border: 0; background: #fff; font-size: 14px; cursor: pointer; }
+  .dd .opt.on { background: #eef1ee; font-weight: 600; }
+  table.tb { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.tb th { text-align: left; padding: 7px 8px; background: #f1f1ee; border-bottom: 1px solid #ddd; font-weight: 600; }
+  table.tb td { padding: 6px 8px; border-bottom: 1px solid #eee; }
+  table.tb tr.sel td { background: #eef3fb; }
+  table.tb input[type=text], table.tb input[type=number] { padding: 4px 6px; }
+  .side { display: flex; min-height: 100%; }
+  .side .nav { width: 150px; flex: none; background: #f4f4f1; padding: 8px 0; border-right: 1px solid #ddd; }
+  .side .main { flex: 1; min-width: 0; }
+  .nav .item { display: block; width: 100%; text-align: left; padding: 9px 14px; border: 0; background: none; font-size: 14px; cursor: pointer; color: #444; }
+  .nav .item.on { background: #fff; color: var(--ac); font-weight: 600; }
+
+  table.tb td.c, table.tb th.c { width: 40px; }
+  table.tb tr.gone td { color: #999; text-decoration: line-through; }
+</style>
+<script>
+var E = function(tag, attrs, kids) {
+  var e = document.createElement(tag);
+  for (var k in (attrs || {})) {
+    var v = attrs[k];
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k === 'style') e.style.cssText = v;
+    else e.setAttribute(k, v);
+  }
+  (kids || []).forEach(function(c) { if (c) e.appendChild(c); });
+  return e;
+}
+var add = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined && text !== null) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+}
+var wrapEl = function() { return document.getElementById('wrap'); }
+var themeAccent = function() {
+  var a = core.sample(['#1d6f5f', '#9a3b2e', '#33415c', '#7a4b94', '#b05a00', '#1f5fa8']);
+  document.documentElement.style.setProperty('--ac', a);
+  return a;
+}
+// clear #area and rebuild; keeps the scroll position unless `top` is true
+var rebuild = function(top, build) {
+  var w = wrapEl(), keep = top ? 0 : w.scrollTop;
+  var area = document.getElementById('area');
+  area.innerHTML = '';
+  var page = add(area, 'div', 'page');
+  build(page);
+  w.scrollTop = keep;
+  return page;
+}
+var topbar = function(page, brand, right) {
+  var t = add(page, 'div', 'top');
+  add(t, 'span', '', brand);
+  if (right !== undefined) add(t, 'span', 'r', right);
+  return t;
+}
+var toast = function(parent, msg, bad) {
+  var old = parent.querySelectorAll('.toast');
+  for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
+  return add(parent, 'div', 'toast' + (bad ? ' bad' : ''), msg);
+}
+var makeTabs = function(parent, labels, active, onpick) {
+  var bar = add(parent, 'div', 'tabs'), res = {};
+  labels.forEach(function(l) {
+    res[l] = add(bar, 'button', 'tab' + (l === active ? ' on' : ''), l);
+    res[l].onclick = function() { onpick(l); };
+  });
+  return res;
+}
+// a modal dialog (dims the page); returns {box, row} - add buttons to row
+var modal = function(page, title, text) {
+  var box = add(page, 'div', 'dialog');
+  add(box, 'h3', '', title);
+  if (text) add(box, 'p', '', text);
+  return {box: box, row: add(box, 'div', 'row')};
+}
+// a dropdown made of a button and option buttons (native popups are not visible to the model)
+var dropdown = function(parent, o) {   // o = {options, value, open, placeholder, onToggle(), onPick(v)}
+  var root = add(parent, 'div', 'dd');
+  var cur = add(root, 'button', 'cur', (o.value || o.placeholder || 'Select') + ' ▾');
+  cur.onclick = o.onToggle;
+  var opts = {};
+  if (o.open) {
+    var list = add(root, 'div', 'list');
+    o.options.forEach(function(v) {
+      var b = add(list, 'button', 'opt' + (v === o.value ? ' on' : ''), v);
+      b.onclick = function() { o.onPick(v); };
+      opts[v] = b;
+    });
+  }
+  return {root: root, cur: cur, opts: opts};
+}
+var chooseIn = function(dd, o, want, what) {
+  if (o.value === want) return null;
+  if (!o.open) return {type: 'click', el: dd.cur, step_text: 'open the ' + what + ' list'};
+  return {type: 'click', el: dd.opts[want], step_text: 'choose ' + want, expect: what + ' shows ' + want + '.'};
+}
+// ---- oracle helpers ----
+var offscreen = function(el) {
+  var w = wrapEl().getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > w.bottom - 2) return 'down';
+  if (r.top < w.top + 2) return 'up';
+  return null;
+}
+var inDialog = function(el) { return !!el.closest('.dialog'); }
+var reach = function(el, what, act) {
+  var dir = offscreen(el);
+  if (dir && !inDialog(el)) return {type: 'scroll', el: wrapEl(), text: dir, step_text: 'scroll ' + dir + ' to ' + what};
+  act.el = el;
+  return act;
+}
+var clickOrScroll = function(el, what, expect) {
+  return reach(el, what, {type: 'click', step_text: 'click ' + what, expect: expect});
+}
+// type `text` into `el` (clears a wrong value first). Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var dir = offscreen(el);
+  if (dir && !inDialog(el)) return {type: 'scroll', el: wrapEl(), text: dir, step_text: 'scroll ' + dir + ' to ' + what};
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+// what the page last copied, so the oracle knows what Ctrl+V pastes
+var clip = '';
+document.addEventListener('copy', function() {
+  var a = document.activeElement;
+  if (a && typeof a.selectionStart === 'number') clip = a.value.substring(a.selectionStart, a.selectionEnd);
+});
+// steps to put `want` on the clipboard by copying it out of input `src`; null when it is already there
+var copyStep = function(src, want, what) {
+  if (clip === want) return null;
+  if (document.activeElement !== src) return clickOrScroll(src, what, 'The box is focused.');
+  if (src.selectionStart !== 0 || src.selectionEnd !== src.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select ' + what};
+  return {type: 'press_key', text: 'Ctrl+C', step_text: 'copy ' + what, expect: 'The value is copied.'};
+}
+// steps to paste the clipboard (`want`) into `el`; null when it already holds `want`
+var pasteStep = function(el, want, what) {
+  if (el.value === want) return null;
+  var dir = offscreen(el);
+  if (dir && !inDialog(el)) return {type: 'scroll', el: wrapEl(), text: dir, step_text: 'scroll ' + dir + ' to ' + what};
+  if (el.value !== '') {
+    if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+    if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+    return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+  }
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what};
+  return {type: 'press_key', text: 'Ctrl+V', step_text: 'paste into ' + what, expect: 'The value appears in the box.'};
+}
+var pick = function(list) { return core.sample(list); }
+var pickN = function(list, n) { return core.shuffle(list.slice()).slice(0, n); }
+var NAMES = ['Ada Quill', 'Ben Hart', 'Chloe Reyes', 'Dev Patel', 'Ines Moreau', 'Kofi Mensah', 'Lena Fischer', 'Mateo Cruz', 'Nora Lindqvist', 'Omar Haddad', 'Priya Nair', 'Quinn Foster', 'Rosa Alvarez', 'Sam Okafor', 'Tara Whitfield', 'Umar Sheikh'];
+var first = function(n) { return n.split(' ')[0]; }
+
+var roster = [], dlg = false, limit = 4, ctrl = '', saveLabel = '', ui = {}, note = null;
+var genProblem = function() {
+  themeAccent();
+  limit = core.randi(3, 6);
+  saveLabel = pick(['Save roster', 'Update roster', 'Apply changes']);
+  var hit = core.randi(2, 5);
+  var names = pickN(NAMES, 8);
+  roster = names.map(function(n, i) {
+    var over = i < hit;
+    var a = over ? core.randi(limit, limit + 5) : core.randi(0, limit);
+    if (!over && i === hit) a = limit - 1;
+    return {name: n, abs: a, checked: false, removed: false, over: over};
+  });
+  roster = core.shuffle(roster);
+  dlg = false; note = null;
+  render(true);
+  var rule = pick(['at least ' + limit + ' absences', limit + ' or more absences']);
+  document.getElementById('query').innerHTML = pick([
+    'On the class roster, remove every student with ' + rule + ', then click ' + saveLabel + '.',
+    'Clean up the roster: select the students who have ' + rule + ', remove them, and finish with ' + saveLabel + '.',
+    'Tick each student with ' + rule + ' in the roster, use Remove selected and confirm, then ' + saveLabel + '.',
+  ]);
+}
+var render = function(top) {
+  ui = {cb: {}, restore: {}};
+  rebuild(top, function(page) {
+    topbar(page, 'Class roster', 'Room 14');
+    add(page, 'h2', '', 'Students');
+    var card = add(page, 'div', 'card');
+    var t = add(card, 'table', 'tb');
+    var hr = add(add(t, 'thead'), 'tr');
+    add(hr, 'th', 'c'); add(hr, 'th', '', 'Student'); add(hr, 'th', '', 'Absences'); add(hr, 'th', '', 'Status');
+    var tb = add(t, 'tbody');
+    roster.forEach(function(s) {
+      var tr = add(tb, 'tr', (s.checked ? 'sel ' : '') + (s.removed ? 'gone' : ''));
+      var cb = add(add(tr, 'td', 'c'), 'input'); cb.type = 'checkbox'; cb.checked = s.checked;
+      cb.onchange = function() { s.checked = cb.checked; render(); };
+      ui.cb[s.name] = cb;
+      add(tr, 'td', '', s.name); add(tr, 'td', '', String(s.abs));
+      var st = add(tr, 'td');
+      if (s.removed) {
+        var rb = add(st, 'button', 'btn sm ghost', 'Restore');
+        rb.onclick = function() { s.removed = false; render(); };
+        ui.restore[s.name] = rb;
+      } else st.textContent = 'Enrolled';
+    });
+    var n = roster.filter(function(s) { return s.checked; }).length;
+    var bar = add(page, 'div', 'bar');
+    ui.remove = add(bar, 'button', 'btn danger', 'Remove selected');
+    ui.remove.onclick = function() { if (n > 0) { dlg = true; render(); } else note = 'Tick at least one student first.', render(); };
+    ui.save = add(bar, 'button', 'btn', saveLabel);
+    ui.save.onclick = function() {
+      var ok = roster.every(function(s) { return s.removed === s.over; });
+      if (ok) core.endEpisode(1.0);
+      else { note = 'Not saved: the removed students do not match the absence rule.'; render(); }
+    };
+    if (note) { toast(page, note, true); note = null; }
+    if (dlg) {
+      var m = modal(page, 'Remove ' + n + ' student' + (n === 1 ? '' : 's') + '?', 'They will be taken off this roster.');
+      ui.cancel = add(m.row, 'button', 'btn ghost', 'Cancel');
+      ui.confirm = add(m.row, 'button', 'btn danger', 'Remove');
+      ui.cancel.onclick = function() { dlg = false; render(); };
+      ui.confirm.onclick = function() {
+        roster.forEach(function(s) { if (s.checked) { s.removed = true; s.checked = false; } });
+        dlg = false; render();
+      };
+    }
+  });
+}
+window.oracle = function() {
+  var sel = roster.filter(function(s) { return s.checked; });
+  var selOk = sel.every(function(s) { return s.over && !s.removed; });
+  if (dlg) {
+    if (selOk && sel.length) return {type: 'click', el: ui.confirm, step_text: 'click Remove in the dialog', expect: 'The students are marked as removed.'};
+    return {type: 'click', el: ui.cancel, step_text: 'cancel the dialog, the selection is wrong'};
+  }
+  for (var i = 0; i < roster.length; i++) {
+    var s = roster[i];
+    if (s.removed && !s.over) return {type: 'click', el: ui.restore[s.name], step_text: 'restore ' + s.name};
+  }
+  for (var i = 0; i < roster.length; i++) {
+    var s = roster[i];
+    if (s.checked && !(s.over && !s.removed)) return {type: 'click', el: ui.cb[s.name], step_text: 'untick ' + s.name};
+  }
+  for (var i = 0; i < roster.length; i++) {
+    var s = roster[i];
+    if (s.over && !s.removed && !s.checked) return {type: 'click', el: ui.cb[s.name], step_text: 'tick ' + s.name + ' (' + s.abs + ' absences)'};
+  }
+  if (sel.length) return {type: 'click', el: ui.remove, step_text: 'click Remove selected', expect: 'A confirmation dialog opens.'};
+  return {type: 'click', el: ui.save, step_text: 'click ' + saveLabel, expect: 'The roster is saved.'};
+}
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

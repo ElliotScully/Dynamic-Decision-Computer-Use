@@ -1,0 +1,34 @@
+{
+  "telemetry-only baseline": {
+    "clean_runs": 75,
+    "flow_completion": 0.26666666666666666,
+    "false_alarm_rate": 0.02666666666666667,
+    "bugged_runs": 0,
+    "recall": null,
+    "precision": 0.0,
+    "masked_rate": null,
+    "masked_unreported_rate": null,
+    "bug_recall": null,
+    "recall_by_family": {},
+    "bugged_flow_completion": null,
+    "mean_steps": 5.573333333333333,
+    "median_step_s": 0.0,
+    "p90_step_s": 0.0
+  },
+  "policy: scripted": {
+    "clean_runs": 75,
+    "flow_completion": 0.26666666666666666,
+    "false_alarm_rate": 0.02666666666666667,
+    "bugged_runs": 0,
+    "recall": null,
+    "precision": 0.0,
+    "masked_rate": null,
+    "masked_unreported_rate": null,
+    "bug_recall": null,
+    "recall_by_family": {},
+    "bugged_flow_completion": null,
+    "mean_steps": 5.573333333333333,
+    "median_step_s": 0.0,
+    "p90_step_s": 0.0
+  }
+}

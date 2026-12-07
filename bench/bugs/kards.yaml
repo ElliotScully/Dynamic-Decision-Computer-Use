@@ -1,0 +1,118 @@
+# Bugs for Kards. Flow ids: bench/flows/kards.yaml.
+- id: kards-add-card-dead
+  app: kards
+  family: dead_control
+  description: "The + button next to Add Card does nothing."
+  flows: [kards-add-card, kards-add-task, kards-complete-task, kards-delete-task, kards-rename-card, kards-save-reload, kards-duplicate-card]
+  patch:
+    js: "ddcuBug.swallow('#add-card-button');"
+
+- id: kards-add-task-dead
+  app: kards
+  family: dead_control
+  description: "The + button inside a card does nothing."
+  flows: [kards-add-task, kards-complete-task, kards-delete-task, kards-save-reload]
+  patch:
+    js: "ddcuBug.swallow('.parent-card .plus-button');"
+
+- id: kards-delete-wrong-task
+  app: kards
+  family: wrong_target
+  description: "The trash icon of the first task deletes the second task."
+  flows: [kards-delete-task]
+  patch:
+    js: "ddcuBug.clickOther('.parent-card li:nth-child(1) .fa-trash', '.parent-card li:nth-child(2) .fa-trash');"
+
+- id: kards-duplicate-deletes
+  app: kards
+  family: wrong_target
+  description: "Duplicate in the card menu deletes the card instead."
+  flows: [kards-duplicate-card]
+  patch:
+    js: "ddcuBug.clickOther('#card-context-menu-duplicate', '#card-context-menu-delete');"
+
+- id: kards-done-not-struck
+  app: kards
+  family: stale_display
+  description: "A task clicked as done is not shown struck through."
+  flows: [kards-complete-task]
+  visual_only: true
+  patch:
+    css: ".item-title, .parent-card li { text-decoration: none !important; }"
+
+- id: kards-card-title-lowercased
+  app: kards
+  family: wrong_value
+  description: "New cards get their title lowercased."
+  flows: [kards-add-card, kards-add-task, kards-rename-card, kards-save-reload, kards-duplicate-card]
+  patch:
+    source:
+      - {file: js/main.js, find: "let _cardTitle = e_addCardText.value;", replace: "let _cardTitle = e_addCardText.value.toLowerCase();"}
+
+- id: kards-task-title-truncated
+  app: kards
+  family: wrong_value
+  description: "Tasks are saved with only their first 3 characters."
+  flows: [kards-add-task, kards-delete-task, kards-save-reload]
+  patch:
+    source:
+      - {file: js/main.js, find: "let _inputValue = _newInput.value;", replace: "let _inputValue = _newInput.value.slice(0, 3);"}
+
+- id: kards-rename-truncated
+  app: kards
+  family: wrong_value
+  description: "A renamed card keeps only the first 6 characters of its new title."
+  flows: [kards-rename-card]
+  patch:
+    source:
+      - {file: js/main.js, find: "this.name = _input.value;", replace: "this.name = _input.value.slice(0, 6);"}
+
+- id: kards-add-card-overlap
+  app: kards
+  family: layout
+  description: "The Add Card box is moved on top of the first card, so it is covered once a card exists."
+  flows: [kards-add-card, kards-add-task]
+  visual_only: true
+  patch:
+    css: "#add-card { position: absolute; left: 10px; top: 76px; }"
+
+- id: kards-sidebar-button-opens-settings
+  app: kards
+  family: wrong_navigation
+  description: "The boards menu button opens Settings instead of the boards sidebar."
+  flows: [kards-add-board]
+  patch:
+    js: "ddcuBug.clickOther('#sidebar-button', '#settings-button');"
+
+- id: kards-save-throws
+  app: kards
+  family: console_error
+  description: "The Save icon saves, then throws an uncaught TypeError."
+  flows: [kards-save-reload]
+  patch:
+    js: "ddcuBug.throwAfter('#save-button');"
+
+- id: kards-add-card-503
+  app: kards
+  family: console_error
+  description: "Adding a card also calls a sync endpoint that answers 503."
+  flows: [kards-add-card, kards-add-task]
+  patch:
+    js: "ddcuBug.failBackend('#add-card-button', 503);"
+
+- id: kards-save-noop
+  app: kards
+  family: state_lost
+  description: "Saving writes nothing to localStorage, so a reload loses all cards."
+  flows: [kards-save-reload]
+  patch:
+    source:
+      - {file: js/main.js, find: "window.localStorage.setItem('kards-appData', JSON.stringify(appData));", replace: ""}
+
+- id: kards-cleared-on-unload
+  app: kards
+  family: state_lost
+  description: "The stored board is erased when the page unloads."
+  flows: [kards-save-reload]
+  patch:
+    js: "window.addEventListener('pagehide', function () { localStorage.removeItem('kards-appData'); });"

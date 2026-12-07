@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>API keys - Revoke</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "type", "checkbox", "modal-dialog"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; font-family: system-ui, sans-serif; color: #222; }
+  #area button { font-family: inherit; cursor: pointer; }
+  .top { padding: 13px 16px; color: #fff; font-weight: 600; font-size: 16px; display: flex; justify-content: space-between; align-items: center; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; color: #fff; font-size: 14px; }
+  .btn.ghost { background: #fff !important; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e !important; }
+  .btn.off { opacity: .45; }
+  .bar { margin: 10px 14px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .veil { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,.4); z-index: 4; }
+  .dlg { position: absolute; background: #fff; border-radius: 10px; padding: 16px; z-index: 6; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+  .dlg h3 { margin: 0 0 8px; font-size: 16px; }
+  .dlg p { margin: 0 0 8px; font-size: 14px; color: #444; }
+  .dlg .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  .dlg input[type=text], .dlg select { width: 100%; box-sizing: border-box; padding: 8px; font-size: 14px; border: 1px solid #999; border-radius: 6px; }
+  .err { margin: 8px 14px; padding: 8px 10px; background: #fdecea; color: #a1241b; border-radius: 6px; font-size: 13px; }
+  .okn { margin: 8px 14px; padding: 8px 10px; background: #e8f5e9; color: #1b5e20; border-radius: 6px; font-size: 13px; }
+  .dlg .err { margin: 8px 0 0; }
+  .lbl { display: block; font-size: 12px; color: #666; margin: 10px 0 4px; }
+  .field { display: block; margin: 8px 14px; font-size: 13px; color: #555; }
+  .field input[type=text], .field select, .field textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; font-family: inherit; background: #fff; color: #222; }
+  input.ro { border: 1px solid #ccc; background: #f6f6f4; border-radius: 5px; padding: 6px 8px; font-family: ui-monospace, monospace; font-size: 13px; color: #333; width: 100%; box-sizing: border-box; }
+  .tabs { display: flex; border-bottom: 1px solid #ddd; }
+  .tabs button { flex: 1; padding: 10px 6px; border: 0; background: none; font-size: 14px; color: #666; border-bottom: 2px solid transparent; }
+  .tabs button.on { color: #111; font-weight: 600; border-bottom-color: currentColor; }
+  .chk { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid #eee; font-size: 14px; }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; background: #eee; color: #444; }
+  .badge.red { background: #fde4e1; color: #a1241b; } .badge.green { background: #dff3e3; color: #1b6b30; }
+  .badge.blue { background: #dfeafd; color: #1d4ed8; } .badge.amber { background: #fdf0d3; color: #8a5a00; } .badge.gray { background: #ececec; color: #555; }
+  .muted { color: #888; font-size: 12px; }
+  .card { margin: 10px 14px; padding: 10px 12px; border: 1px solid #e2e2de; border-radius: 8px; }
+  table.t { border-collapse: collapse; width: 100%; font-size: 13px; }
+  table.t th { text-align: left; padding: 7px 8px; font-size: 12px; color: #666; border-bottom: 1px solid #ddd; font-weight: 600; }
+  table.t td { padding: 7px 8px; border-bottom: 1px solid #eee; }
+  table.t tr.sel td { background: #eaf1ff; }
+  .kr { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-bottom: 1px solid #eee; }
+  .kr.sel { background: #fff4ed; }
+  .kr .col { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+  .kr .nm { font-weight: 600; font-family: ui-monospace, monospace; font-size: 13px; }
+  .dlg { left: 24px; right: 24px; top: 190px; }
+</style>
+<script>
+// ---- shared helpers (copied into every app) ----
+var E = function(tag, attrs, kids) {            // build a DOM element
+  var e = document.createElement(tag);
+  for (var k in (attrs || {})) {
+    var v = attrs[k];
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.slice(0, 2) === 'on') e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  (kids || []).forEach(function(c) { if (c) e.appendChild(c); });
+  return e;
+}
+var wrapEl = function() { return document.getElementById('wrap'); }
+var mount = function(node) { var a = document.getElementById('area'); a.innerHTML = ''; a.appendChild(node); }
+
+// Put `text` into `el`: type it if empty, else clear first (click, Ctrl+A, Backspace). Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+// A scroll step when `el` is outside `box` (default: the page), else null.
+var scrollTo = function(el, stepText, box) {
+  box = box || wrapEl();
+  var b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > b.bottom - 2) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + stepText};
+  if (r.top < b.top + 2) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + stepText};
+  return null;
+}
+// Click `el`, scrolling to it first when needed.
+var clickEl = function(el, stepText, expect, box) {
+  return scrollTo(el, stepText, box) || {type: 'click', el: el, step_text: stepText, expect: expect};
+}
+var pick = function(list) { return core.sample(list); }
+var pickN = function(list, n) { return core.shuffle(list.slice()).slice(0, n); }
+var same = function(a, b) { return a.slice().sort().join('|') === b.slice().sort().join('|'); }
+// What the page last copied (Ctrl+C) so the oracle knows what Ctrl+V will paste.
+var clip = '';
+document.addEventListener('copy', function() {
+  var a = document.activeElement;
+  clip = (a && typeof a.selectionStart === 'number') ? a.value.substring(a.selectionStart, a.selectionEnd) : String(window.getSelection());
+});
+// Next step to copy all of `src`'s text (an input): click it, select all, Ctrl+C.
+var copyFrom = function(src, what) {
+  if (document.activeElement !== src) return {type: 'click', el: src, step_text: 'click ' + what};
+  if (src.selectionStart !== 0 || src.selectionEnd !== src.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select all the text in ' + what};
+  return {type: 'press_key', text: 'Ctrl+C', step_text: 'copy ' + what, expect: 'The text is copied.'};
+}
+// Paste `text` (copied from `src`) into `dest` (an input). Next oracle step, or null once dest holds it.
+// With src null it only clears a wrong dest and pastes (the caller has already copied).
+var pasteFrom = function(src, dest, srcWhat, destWhat, text) {
+  var full = function(el) { return el.selectionStart === 0 && el.selectionEnd === el.value.length; };
+  if (dest.value === text) return null;
+  if (dest.value !== '') {   // wrong text in dest: clear it first
+    if (document.activeElement !== dest) return {type: 'click', el: dest, step_text: 'click ' + destWhat + ' to clear it'};
+    if (!full(dest)) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+    return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+  }
+  if (clip !== text) return src ? copyFrom(src, srcWhat) : null;
+  if (document.activeElement !== dest) return {type: 'click', el: dest, step_text: 'click ' + destWhat};
+  return {type: 'press_key', text: 'Ctrl+V', step_text: 'paste into ' + destWhat, expect: destWhat + ' shows the text.'};
+}
+// d3 v3 drag that reports where the pointer was released: onDrop(clientX, clientY)
+var makeDraggable = function(el, onDrop) {
+  d3.select(el).call(d3.behavior.drag().on('dragend', function() {
+    var e = d3.event.sourceEvent;
+    if (e) onDrop(e.clientX, e.clientY);
+  }));
+}
+var hitTest = function(els, x, y) {   // the element of `els` whose box contains the point, or null
+  for (var i = 0; i < els.length; i++) {
+    var r = els[i].getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return els[i];
+  }
+  return null;
+}
+// ---- end shared helpers ----
+
+var KEYS = ['ci-deploy', 'build-bot', 'grafana-read', 'mobile-sdk', 'zapier-sync', 'staging-admin', 'billing-export', 'docs-search', 'terraform-ro', 'slack-notifier', 'audit-reader'];
+var SCOPES = ['read', 'write', 'admin'];
+var st = null, ui = null, target = null;
+
+var genProblem = function() {
+  var thr = pick([30, 60, 90]), n = core.randi(7, 9), names = pickN(KEYS, n), nStale = core.randi(2, 4);
+  var keys = names.map(function(nm, i) {
+    var stale = i < nStale, days;
+    days = stale ? thr + core.randi(8, 120) : core.randi(0, thr - 8);
+    return {id: i, name: nm, days: days, scope: pick(SCOPES), stale: stale};
+  });
+  keys = pickN(keys, n);
+  var extra = core.randf(0, 1) < 0.5 ? pick(keys.filter(function(k) { return !k.stale; })) : null;
+  var ids = keys.filter(function(k) { return k.stale || k === extra; }).map(function(k) { return k.id; });
+  target = {ids: ids, word: 'revoke'};
+  st = {accent: pick(['#b45309', '#1d4ed8', '#0f766e', '#6d28d9']), keys: keys, sel: [], dlg: false, derr: '', err: ''};
+  var base = 'every API key that has not been used for more than ' + thr + ' days';
+  d3.select('#query').html(extra
+    ? pick(['Revoke ' + base + ', plus the key named ' + extra.name + '. Type "revoke" when asked to confirm.', 'Revoke ' + extra.name + ' and ' + base + '; confirm by typing "revoke".'])
+    : pick(['Revoke ' + base + '. Confirm by typing "revoke".', 'Clean up the keys: revoke ' + base + ', typing "revoke" to confirm.']));
+  render();
+}
+
+var render = function() {
+  ui = {cb: {}};
+  var rows = st.keys.map(function(k) {
+    var cb = E('input', {type: 'checkbox'}); cb.checked = st.sel.indexOf(k.id) >= 0;
+    cb.onchange = function() { st.sel = cb.checked ? st.sel.concat([k.id]) : st.sel.filter(function(x) { return x !== k.id; }); st.err = ''; render(); };
+    ui.cb[k.id] = cb;
+    return E('div', {class: 'kr' + (cb.checked ? ' sel' : '')}, [cb, E('div', {class: 'col'}, [E('span', {class: 'nm', text: k.name}), E('span', {class: 'muted', text: 'Last used ' + (k.days === 0 ? 'today' : k.days + ' days ago')})]),
+      E('span', {class: 'badge ' + (k.scope === 'admin' ? 'red' : 'gray'), text: k.scope})]);
+  });
+  ui.rev = E('button', {class: 'btn danger' + (st.sel.length ? '' : ' off'), text: 'Revoke selected (' + st.sel.length + ')'});
+  ui.rev.onclick = function() { if (st.sel.length) { st.dlg = true; st.derr = ''; render(); } else { st.err = 'Select at least one key.'; render(); } };
+  var kids = [E('div', {class: 'top', style: 'background:' + st.accent}, [E('span', {text: 'API keys'}), E('span', {text: st.keys.length + ' active'})]), E('div', {class: 'bar'}, [ui.rev]), st.err ? E('div', {class: 'err', text: st.err}) : null].concat(rows);
+  if (st.dlg) {
+    ui.box = E('input', {type: 'text', placeholder: 'revoke'});
+    ui.box.value = st.typed || ''; ui.box.oninput = function() { st.typed = ui.box.value; };
+    ui.back = E('button', {class: 'btn ghost', text: 'Cancel'}); ui.back.onclick = function() { st.dlg = false; st.typed = ''; render(); };
+    ui.ok = E('button', {class: 'btn danger', text: 'Revoke ' + st.sel.length + ' keys'});
+    ui.ok.onclick = function() {
+      if ((st.typed || '') !== target.word) { st.derr = 'Type the word revoke to confirm.'; render(); return; }
+      if (!same(st.sel, target.ids)) { st.derr = 'Some of these keys should not be revoked, or some are missing.'; render(); return; }
+      core.endEpisode(1.0);
+    };
+    kids.push(E('div', {class: 'veil'}), E('div', {class: 'dlg'}, [E('h3', {text: 'Revoke ' + st.sel.length + ' keys?'}), E('p', {text: 'Apps using these keys stop working immediately.'}), ui.box, st.derr ? E('div', {class: 'err', text: st.derr}) : null, E('div', {class: 'acts'}, [ui.back, ui.ok])]));
+  }
+  mount(E('div', {}, kids));
+}
+
+window.oracle = function() {
+  if (st.dlg) {
+    if (!same(st.sel, target.ids)) return {type: 'click', el: ui.back, step_text: 'cancel: the selected keys are wrong'};
+    var t = typeInto(ui.box, target.word, 'the confirmation box');
+    if (t) return t;
+    return {type: 'click', el: ui.ok, step_text: 'click Revoke ' + st.sel.length + ' keys', expect: 'The keys are revoked.'};
+  }
+  var extra = st.sel.filter(function(i) { return target.ids.indexOf(i) < 0; });
+  if (extra.length) return clickEl(ui.cb[extra[0]], 'untick ' + st.keys.filter(function(k) { return k.id === extra[0]; })[0].name);
+  var missing = target.ids.filter(function(i) { return st.sel.indexOf(i) < 0; });
+  if (missing.length) return clickEl(ui.cb[missing[0]], 'tick ' + st.keys.filter(function(k) { return k.id === missing[0]; })[0].name, 'The key is selected.');
+  return clickEl(ui.rev, 'click Revoke selected', 'A confirmation opens.');
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

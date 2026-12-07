@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Wanderly my bookings</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "tabs", "select-dropdown", "modal-dialog", "multi-page-nav", "scroll"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #f6f6f4; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+
+  #area { font-size: 14px; padding: 0; }
+  #area * { box-sizing: border-box; }
+  .page { font-family: system-ui, sans-serif; color: #222; min-height: 667px; background: #f6f6f4; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .nav { font-size: 13px; font-weight: 400; opacity: .9; margin-left: 12px; background: none; border: 0; color: #fff; cursor: pointer; padding: 2px 0; }
+  .card { margin: 10px 12px; padding: 12px; background: #fff; border-radius: 10px; border: 1px solid #e2e2de; }
+  .card .title { display: block; font-size: 15px; font-weight: 600; }
+  .card .meta { display: block; font-size: 12px; color: #777; margin: 2px 0 6px; }
+  .btn { padding: 9px 16px; border: 0; border-radius: 6px; color: #fff; font-size: 14px; cursor: pointer; }
+  .btn.ghost { background: #fff !important; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e !important; }
+  .btn[disabled] { opacity: .45; cursor: default; }
+  .sec { margin: 12px 12px 4px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #666; }
+  .field { display: block; margin: 8px 12px; font-size: 13px; color: #444; }
+  .field > span { display: block; margin-bottom: 3px; }
+  #area input[type=text] { display: block; width: 100%; padding: 8px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; }
+  .row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 14px; }
+  .choice { display: flex; align-items: center; padding: 6px 0; font-size: 14px; }
+  .choice input { margin-right: 8px; }
+  .msg { margin: 8px 12px; padding: 8px 10px; font-size: 13px; background: #eef3ff; border-radius: 6px; color: #234; }
+  .tabs { display: flex; margin: 0 12px; border-bottom: 1px solid #ccc; }
+  .tab { padding: 8px 12px; font-size: 14px; background: none; border: 0; border-bottom: 3px solid transparent; cursor: pointer; color: #555; }
+  .tab.on { border-bottom-color: var(--ac); color: #111; font-weight: 600; }
+  button.chip { display: inline-block; padding: 6px 10px; margin: 0 6px 6px 0; font-size: 13px; border: 1px solid #bbb; border-radius: 16px; background: #fff; cursor: pointer; color: #333; }
+  button.chip.on { background: var(--ac); color: #fff; border-color: var(--ac); }
+  button.chip.off { color: #aaa; text-decoration: line-through; cursor: default; background: #f0f0f0; }
+  .stepper { display: inline-flex; align-items: center; }
+  .st-btn { width: 30px; height: 30px; border: 1px solid #aaa; background: #fff; border-radius: 15px; font-size: 16px; cursor: pointer; line-height: 1; padding: 0; }
+  .st-val { min-width: 34px; text-align: center; font-size: 15px; font-weight: 600; }
+  .cal { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 8px; margin: 8px 12px; }
+  .cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .cal-head button { width: 30px; height: 28px; border: 0; background: #eee; border-radius: 6px; font-size: 16px; cursor: pointer; padding: 0; }
+  .cal-title { font-weight: 600; font-size: 14px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+  .cal-dow { font-size: 11px; color: #888; padding: 3px 0; }
+  .day { padding: 6px 0; border: 0; background: #fff; border-radius: 6px; font-size: 13px; cursor: pointer; color: #222; }
+  .day.today { font-weight: 700; text-decoration: underline; }
+  .day.off { color: #bbb; cursor: default; text-decoration: line-through; background: #fafafa; }
+  .day.sel { background: var(--ac); color: #fff; }
+  .day.mid { background: #dfe9f7; }
+  .dd { position: relative; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px 10px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; cursor: pointer; color: #222; }
+  .dd-btn::after { content: ' \25BE'; float: right; color: #777; }
+  .dd-list { border: 1px solid #bbb; border-radius: 6px; background: #fff; margin-top: 2px; max-height: 190px; overflow: hidden; }
+  .dd-opt { padding: 7px 10px; font-size: 14px; cursor: pointer; color: #222; border-bottom: 1px solid #f0f0f0; }
+  .dd-opt.on { background: #e8eefb; font-weight: 600; }
+  .dialog { position: fixed; left: 24px; top: 170px; width: 327px; padding: 16px; z-index: 21; background: #fff; border-radius: 10px; box-shadow: 0 0 0 2000px rgba(0,0,0,.45); }
+  .dialog h3 { margin: 0 0 6px; font-size: 16px; }
+  .dialog p { margin: 0 0 12px; font-size: 14px; color: #444; }
+  .dialog .btn { margin-right: 8px; }
+  .price { font-weight: 700; font-size: 15px; }
+  .tag { display: inline-block; padding: 1px 7px; font-size: 11px; border-radius: 8px; background: #e6eee9; color: #264; margin-left: 4px; }
+  .foot { text-align: center; font-size: 11px; color: #999; padding: 14px 0 20px; }
+
+  .bk { display: flex; justify-content: space-between; align-items: center; }
+  .bk .btn { padding: 7px 12px; font-size: 13px; }
+  .status { font-size: 11px; font-weight: 700; color: #1a7f4b; }
+  .status.cancelled { color: #b3261e; }
+  .dialog .dd { margin-bottom: 12px; }
+</style>
+<script>
+
+var h = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+};
+var wrapEl = null, areaEl = null;
+document.addEventListener('DOMContentLoaded', function() { wrapEl = document.getElementById('wrap'); areaEl = document.getElementById('area'); });
+var say = function(templates) { document.getElementById('query').textContent = core.sample(templates); };
+
+// Click `el`, or scroll first when it is out of view (the page scrolls inside #wrap).
+var act = function(el, stepText, expect, type) {
+  var r = el.getBoundingClientRect(), w = wrapEl.getBoundingClientRect();
+  if (r.bottom > w.bottom - 1) return {type: 'scroll', el: wrapEl, text: 'down', step_text: 'scroll down to ' + stepText};
+  if (r.top < w.top) return {type: 'scroll', el: wrapEl, text: 'up', step_text: 'scroll up to ' + stepText};
+  return {type: type || 'click', el: el, step_text: stepText, expect: expect};
+};
+
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var DOWS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+var pad2 = function(n) { return (n < 10 ? '0' : '') + n; };
+var dkey = function(y, m, d) { var t = new Date(Date.UTC(y, m, d)); return t.getUTCFullYear() + '-' + pad2(t.getUTCMonth() + 1) + '-' + pad2(t.getUTCDate()); };
+var dparse = function(k) { var p = k.split('-'); return {y: +p[0], m: +p[1] - 1, d: +p[2]}; };
+var dadd = function(k, n) { var p = dparse(k); return dkey(p.y, p.m, p.d + n); };
+var ddow = function(k) { var p = dparse(k); return new Date(Date.UTC(p.y, p.m, p.d)).getUTCDay(); };
+var ddiff = function(a, b) { var p = dparse(a), q = dparse(b); return Math.round((Date.UTC(q.y, q.m, q.d) - Date.UTC(p.y, p.m, p.d)) / 86400000); };
+var dshort = function(k) { var p = dparse(k); return DOWS[ddow(k)] + ' ' + p.d + ' ' + MONTHS[p.m].slice(0, 3); };
+var dfull = function(k) { var p = dparse(k); return MONTHS[p.m] + ' ' + p.d; };
+var dtitle = function(k) { var p = dparse(k); return MONTHS[p.m] + ' ' + p.d + ', ' + p.y; };
+// a seeded "today" so month boundaries show up in some seeds
+var pickToday = function() { return dkey(2026, 1, core.randi(14, 30)); };
+
+// Custom select: a button that opens an inline list of options.
+var dds = [];
+document.addEventListener('click', function(e) {
+  dds.forEach(function(d) { if (d.isOpen() && !d.el.contains(e.target)) d.close(); });
+});
+var dropdown = function(parent, o) {
+  var d = {value: o.value === undefined ? null : o.value, el: h(parent, 'div', 'dd'), opts: {}, list: null};
+  d.btn = h(d.el, 'button', 'dd-btn', d.value === null ? (o.placeholder || 'Select') : d.value);
+  d.isOpen = function() { return d.list !== null; };
+  d.close = function() { if (d.list) { d.el.removeChild(d.list); d.list = null; } };
+  d.open = function() {
+    dds.forEach(function(x) { if (x !== d) x.close(); });
+    d.list = h(d.el, 'div', 'dd-list');
+    o.options.forEach(function(opt) {
+      var e = h(d.list, 'div', 'dd-opt' + (opt === d.value ? ' on' : ''), opt);
+      e.onclick = function() {
+        d.value = opt; d.btn.textContent = opt; d.close();
+        if (o.onChange) o.onChange(opt);
+      };
+      d.opts[opt] = e;
+    });
+  };
+  d.btn.onclick = function() { if (d.isOpen()) d.close(); else d.open(); };
+  // oracle helper: the click toward choosing `value`, null when chosen
+  d.step = function(value, what) {
+    if (d.value === value) return null;
+    if (!d.isOpen()) return act(d.btn, 'open the ' + what + ' menu', 'The ' + what + ' options are listed.');
+    return act(d.opts[value], 'choose ' + value + ' for ' + what, what + ' is ' + value + '.');
+  };
+  dds.push(d);
+  return d;
+};
+
+var msgEl = null;
+var flash = function(t) { msgEl.textContent = t; msgEl.style.display = 'block'; };
+// page with a colored top bar, nav links that only flash a notice, and a hidden notice line
+var shell = function(brand, accent, links) {
+  areaEl.innerHTML = '';
+  var page = h(areaEl, 'div', 'page');
+  page.style.setProperty('--ac', accent);
+  var top = h(page, 'div', 'topbar'); top.style.background = accent;
+  h(top, 'span', '', brand);
+  var nav = h(top, 'span');
+  (links || []).forEach(function(l) { h(nav, 'button', 'nav', l).onclick = function() { flash(l + ' is not available in this preview.'); }; });
+  msgEl = h(page, 'div', 'msg'); msgEl.style.display = 'none';
+  return page;
+};
+var chip = function(parent, text, cls, onclick) {
+  var c = h(parent, 'button', 'chip ' + (cls || ''), text);
+  if (onclick && cls !== 'off') c.onclick = onclick;
+  return c;
+};
+
+var modalEl = null;
+var closeModal = function() { if (modalEl) { modalEl.parentNode.removeChild(modalEl); modalEl = null; } };
+// buttons: [{label, cls, fn}]; returns {label: button element}
+var openModal = function(title, text, buttons) {
+  closeModal();
+  modalEl = h(wrapEl, 'div', 'dialog');
+  h(modalEl, 'h3', '', title);
+  h(modalEl, 'p', '', text);
+  var out = {};
+  buttons.forEach(function(b) { out[b.label] = h(modalEl, 'button', 'btn ' + (b.cls || ''), b.label); out[b.label].onclick = b.fn; });
+  return out;
+};
+
+var PEOPLE = ['Ada Quill', 'Ben Hart', 'Chloe Reyes', 'Dev Patel', 'Ines Moreau', 'Kofi Mensah', 'Mira Stone', 'Jon Alder',
+              'Priya Nair', 'Tomas Weber', 'Lena Ortiz', 'Sam Okafor', 'Yuki Tanaka', 'Rosa Bianchi', 'Omar Haddad', 'Nora Lindgren'];
+var ACCENTS = ['#1d6f5f', '#9a3b2e', '#33415c', '#7a4b94', '#b45309', '#0e7490'];
+
+var KINDS = [['Hotel', ['Harbor Light Suites', 'Casa Miradouro', 'Quinta Alba', 'Oak & Olive Inn', 'Villa Serena']],
+             ['Restaurant', ['Tasca do Rio', 'Fennel & Fig', 'Salt House', 'Nori Bar']],
+             ['Event', ['Lanterns live', 'Odd Harbor show', 'Jazz on the pier', 'Choir night']],
+             ['Car rental', ['Roadrunner SUV', 'City compact', 'Weekend van']]];
+var REASONS = ['Change of plans', 'Found a better price', 'Travel restrictions', 'Booked by mistake', 'Other'];
+var S = null, T = null, ui = {};
+
+var genProblem = function() {
+  closeModal();
+  var today = pickToday(), all = [];
+  KINDS.forEach(function(k) { core.shuffle(k[1].slice()).slice(0, 2).forEach(function(n) { all.push({kind: k[0], name: n}); }); });
+  all = core.shuffle(all).slice(0, 6);
+  var offs = core.shuffle([2, 5, 9, 14, 20, 27, 33]);
+  all.forEach(function(b, i) {
+    b.date = dadd(today, offs[i]); b.ref = 'WB-' + core.randi(1000, 9999); b.status = 'Confirmed'; b.past = false;
+  });
+  var past = [{kind: 'Hotel', name: 'Seaview Lodge', date: dadd(today, -20), ref: 'WB-' + core.randi(1000, 9999), status: 'Completed', past: true}];
+  var upcoming = all.slice().sort(function(a, b) { return a.date < b.date ? -1 : 1; });
+  var pick = core.sample(all);
+  var sameKind = all.filter(function(b) { return b.kind === pick.kind; });
+  var mode = sameKind.length === 1 ? 'kind' : core.sample(['name', 'ref']);
+  T = {ref: pick.ref, reason: core.sample(REASONS)};
+  S = {today: today, list: all.concat(past), tab: 'Upcoming', view: 'list', open: null, accent: core.sample(['#be123c', '#0f766e', '#1d4ed8', '#7c3aed']),
+       reason: null, cancelled: 0};
+  render();
+  var who = mode === 'name' ? 'the ' + pick.name + ' booking' : mode === 'ref' ? 'booking ' + pick.ref : 'the ' + pick.kind.toLowerCase() + ' booking';
+  var on = ' on ' + dshort(pick.date);
+  say([
+    'Cancel ' + who + (mode === 'ref' ? '' : on) + ' with the reason ' + T.reason + '.',
+    'Please cancel ' + who + ', saying ' + T.reason.toLowerCase() + ' as the reason.',
+    'Make sure ' + who + (mode === 'ref' ? '' : on) + ' is cancelled (reason: ' + T.reason + ').',
+  ]);
+};
+
+var render = function() {
+  dds.length = 0;
+  var page = shell('Wanderly', S.accent, ['Deals', 'Profile']);
+  if (S.view === 'list') renderList(page); else renderDetail(page);
+};
+
+var renderList = function(page) {
+  var tabs = h(page, 'div', 'tabs'); ui.tab = {};
+  ['Upcoming', 'Past'].forEach(function(t) {
+    ui.tab[t] = h(tabs, 'button', 'tab' + (S.tab === t ? ' on' : ''), t);
+    ui.tab[t].onclick = function() { S.tab = t; render(); };
+  });
+  ui.manage = {};
+  S.list.filter(function(b) { return (S.tab === 'Past') === b.past; }).sort(function(a, b) { return a.date < b.date ? -1 : 1; }).forEach(function(b) {
+    var c = h(page, 'div', 'card');
+    h(c, 'span', 'title', b.name);
+    h(c, 'span', 'meta', b.kind + ' · ' + dshort(b.date) + ' · ' + b.ref);
+    var r = h(c, 'div', 'bk');
+    h(r, 'span', 'status' + (b.status === 'Cancelled' ? ' cancelled' : ''), b.status);
+    ui.manage[b.ref] = h(r, 'button', 'btn ghost', 'Manage');
+    ui.manage[b.ref].onclick = function() { S.open = b.ref; S.view = 'detail'; render(); };
+  });
+};
+
+var renderDetail = function(page) {
+  var b = S.list.filter(function(x) { return x.ref === S.open; })[0];
+  ui.back = h(page, 'button', 'btn ghost', 'All bookings'); ui.back.style.margin = '10px 12px 0';
+  ui.back.onclick = function() { S.view = 'list'; render(); };
+  var c = h(page, 'div', 'card');
+  h(c, 'span', 'title', b.name);
+  h(c, 'span', 'meta', b.kind + ' · ' + dtitle(b.date));
+  h(c, 'span', 'meta', 'Reference ' + b.ref + ' · ' + b.status);
+  ui.mod = h(page, 'button', 'btn ghost', 'Change dates'); ui.mod.style.margin = '6px 12px';
+  ui.mod.onclick = function() { flash('Date changes are handled by the provider.'); };
+  ui.cancel = h(page, 'button', 'btn danger', 'Cancel booking'); ui.cancel.style.margin = '6px 12px';
+  ui.cancel.onclick = function() {
+    if (b.status === 'Cancelled') { flash('This booking is already cancelled.'); return; }
+    S.reason = null;
+    ui.dlg = openModal('Cancel ' + b.name + '?', 'Tell us why you are cancelling.', [
+      {label: 'Keep booking', cls: 'ghost', fn: closeModal},
+      {label: 'Cancel it', cls: 'danger', fn: function() {
+        if (!S.reason) { flash('Choose a reason first.'); return; }
+        var ok = b.ref === T.ref && S.reason === T.reason;
+        b.status = 'Cancelled'; closeModal();
+        core.endEpisode(ok ? 1.0 : -1.0);
+      }},
+    ]);
+    ui.reason = dropdown(modalEl, {options: REASONS, value: null, placeholder: 'Reason', onChange: function(v) { S.reason = v; }});
+    modalEl.insertBefore(ui.reason.el, ui.dlg['Keep booking']);
+  };
+};
+
+window.oracle = function() {
+  if (modalEl) {
+    if (S.open !== T.ref) return {type: 'click', el: ui.dlg['Keep booking'], step_text: 'click Keep booking (wrong booking)'};
+    var step = ui.reason.step(T.reason, 'reason');
+    if (step) return step;
+    return {type: 'click', el: ui.dlg['Cancel it'], step_text: 'click Cancel it', expect: 'The booking is cancelled.'};
+  }
+  if (S.view === 'detail') {
+    if (S.open !== T.ref) return {type: 'click', el: ui.back, step_text: 'go back to the booking list'};
+    return {type: 'click', el: ui.cancel, step_text: 'click Cancel booking', expect: 'A cancellation dialog opens.'};
+  }
+  if (S.tab !== 'Upcoming') return {type: 'click', el: ui.tab['Upcoming'], step_text: 'open the Upcoming tab'};
+  return act(ui.manage[T.ref], 'click Manage on the right booking', 'The booking details are shown.');
+};
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

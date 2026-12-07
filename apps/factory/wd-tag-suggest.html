@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Issue labels</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "type", "keyboard-shortcut"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  /* app size: 375x667 task area, query kept outside the screenshot */
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+  #area, #area button, #area input, #area select { font-family: system-ui, sans-serif; }
+  .page { color: #1f2328; min-height: 667px; background: #f6f7f9; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .sub { font-weight: 400; font-size: 12px; opacity: .85; }
+  .card { margin: 10px 12px; padding: 12px; background: #fff; border: 1px solid #dde1e6; border-radius: 8px; }
+  .card h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #5b6570; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; font-size: 14px; color: #fff; cursor: pointer; background: #2f6fed; }
+  .btn.ghost { background: #fff; color: #333; border: 1px solid #b9c0c8; }
+  .btn.danger { background: #b3261e; }
+  .btn.small { padding: 4px 9px; font-size: 12px; }
+  .hint { font-size: 12px; color: #77808a; margin: 3px 0; }
+  .toast { font-size: 12px; color: #1a7f4b; margin: 6px 12px; }
+  .field { display: block; margin: 8px 0; font-size: 13px; color: #44505c; }
+  .field input[type=text], .field input[type=password], .field input[type=number] { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #eef0f2; font-size: 14px; }
+  .row:last-child { border-bottom: 0; }
+  .tabs { display: flex; gap: 2px; padding: 0 10px; background: #fff; border-bottom: 1px solid #dde1e6; overflow: hidden; }
+  .tab { padding: 10px 10px; font-size: 13px; color: #5b6570; cursor: pointer; border: 0; background: none; border-bottom: 2px solid transparent; }
+  .tab.on { color: #1f2328; font-weight: 600; }
+  .dialog { position: fixed; left: 24px; top: 190px; width: 327px; padding: 16px; z-index: 20; background: #fff; border: 1px solid #7d8791; border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+  .dialog p { margin: 0 0 12px; font-size: 14px; }
+  .dialog .btn { margin-right: 8px; }
+  .switch { min-width: 44px; padding: 3px 8px; border-radius: 12px; border: 1px solid #b9c0c8; background: #e6e9ec; color: #555; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .switch.on { background: #1a7f4b; color: #fff; border-color: #1a7f4b; }
+  .combo { position: relative; }
+  .combo input { display: block; width: 100%; box-sizing: border-box; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+  .combo .list { border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; margin-top: 2px; max-height: 150px; overflow: hidden; }
+  .combo .opt { padding: 7px 9px; font-size: 13px; cursor: pointer; border-bottom: 1px solid #f0f1f3; }
+  .combo .opt:last-child { border-bottom: 0; }
+  .combo .opt.hi { background: #e3edff; }
+  .stepper { display: inline-flex; align-items: center; gap: 8px; }
+  .stepper .val { min-width: 34px; text-align: center; font-weight: 600; }
+  .stepper .btn { padding: 4px 11px; }
+  .chip { display: inline-block; margin: 0 4px 4px 0; padding: 3px 9px; border-radius: 11px; font-size: 12px; background: #e3edff; color: #1d4aa8; cursor: pointer; border: 0; }
+  .chip.on { background: #2f6fed; color: #fff; }
+  .star { background: none; border: 0; font-size: 26px; color: #c7ccd1; cursor: pointer; padding: 0 2px; }
+  .star.on { color: #e5a400; }
+  .tnode { padding: 5px 0; font-size: 14px; display: flex; align-items: center; }
+  .tnode .tog { width: 22px; text-align: center; color: #5b6570; cursor: pointer; font-size: 12px; }
+  .tnode .nm { cursor: pointer; padding: 2px 6px; border-radius: 4px; }
+  .tnode .nm.sel { background: #2f6fed; color: #fff; }
+  .acc-h { display: block; width: 100%; text-align: left; padding: 11px 12px; font-size: 14px; font-weight: 600; background: #fff; border: 1px solid #dde1e6; border-radius: 6px; margin-top: 6px; cursor: pointer; color: #1f2328; }
+  .acc-b { padding: 10px 12px; border: 1px solid #dde1e6; border-top: 0; background: #fff; border-radius: 0 0 6px 6px; }
+  table.tbl { border-collapse: collapse; width: 100%; font-size: 13px; background: #fff; }
+  .tbl th { text-align: left; padding: 7px 8px; background: #eef0f3; color: #5b6570; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .tbl td { padding: 7px 8px; border-bottom: 1px solid #eef0f2; }
+  .side { float: left; width: 170px; min-height: 667px; background: #20262d; box-sizing: border-box; padding-top: 6px; }
+  .side .nav { display: block; padding: 10px 14px; color: #c5ccd3; font-size: 14px; cursor: pointer; }
+  .side .nav.on { background: #2f3740; color: #fff; font-weight: 600; }
+  .main { margin-left: 170px; }
+
+
+
+
+  .chips { margin: 6px 0 10px; min-height: 28px; }
+  .tchip { display: inline-block; margin: 0 5px 5px 0; padding: 3px 4px 3px 10px; border-radius: 12px; background: #e3edff; color: #1d4aa8; font-size: 13px; }
+  .tchip .x { margin-left: 6px; border: 0; background: none; color: #1d4aa8; cursor: pointer; font-size: 13px; padding: 0 5px; }
+  .sug { border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; margin-top: 2px; }
+  .sug .opt { padding: 7px 9px; font-size: 13px; }
+  .sug .opt.hi { background: #dbe8ff; }
+  .issue { font-size: 15px; font-weight: 600; margin: 2px 0 4px; }
+
+</style>
+<script>
+
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+};
+var wrapEl = function() { return document.getElementById('wrap'); };
+var say = function(templates) { document.getElementById('query').textContent = core.sample(templates); };
+var cap = function(s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+
+// A scroll step when `el` is not fully inside the visible task area; otherwise null.
+var reveal = function(el) {
+  var w = wrapEl().getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > w.bottom - 2) return {type: 'scroll', el: wrapEl(), text: 'down', step_text: 'scroll down'};
+  if (r.top < w.top + 2) return {type: 'scroll', el: wrapEl(), text: 'up', step_text: 'scroll up'};
+  return null;
+};
+// Click `el`, scrolling to it first when it is off screen.
+var clickStep = function(el, stepText, expect) {
+  return reveal(el) || {type: 'click', el: el, step_text: stepText, expect: expect};
+};
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var r = reveal(el);
+  if (r) return r;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+
+// A confirm dialog inside #area. buttons: [[label, className, handler]]. Returns {box, btns}.
+var openDialog = function(message, buttons) {
+  closeDialog();
+  var box = mk(document.getElementById('area'), 'div', 'dialog');
+  mk(box, 'p', '', message);
+  var btns = {};
+  buttons.forEach(function(b) {
+    var x = mk(box, 'button', 'btn ' + b[1], b[0]);
+    x.onclick = b[2];
+    btns[b[0]] = x;
+  });
+  dialogBtns = btns;
+  return btns;
+};
+var dialogBtns = null;
+var closeDialog = function() {
+  var d = document.querySelector('#area .dialog');
+  if (d) d.parentNode.removeChild(d);
+  dialogBtns = null;
+};
+
+
+
+var ACCENTS = ['#2f6fed', '#0f8a5f', '#8a3ffc', '#c2410c', '#0e7490', '#b4235a'];
+// Fresh page with a coloured top bar inside #area. Returns the page element.
+var startPage = function(title, sub, accent) {
+  var area = document.getElementById('area');
+  area.innerHTML = ''; wrapEl().scrollTop = 0; dialogBtns = null;
+  var page = mk(area, 'div', 'page');
+  var bar = mk(page, 'div', 'topbar'); bar.style.background = accent;
+  mk(bar, 'span', '', title);
+  if (sub) mk(bar, 'span', 'sub', sub);
+  return page;
+};
+// Oracle step that empties a text field; null once it is empty.
+var clearField = function(el, what) {
+  if (el.value === '') return null;
+  var r = reveal(el); if (r) return r;
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the text in ' + what};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the text in ' + what};
+};
+
+
+var ALL = ['bug', 'bugfix', 'backend', 'frontend', 'needs-review', 'needs-design', 'blocked', 'p0', 'p1', 'p2', 'docs', 'security', 'regression', 'good-first-issue'];
+var ISSUES = ['Login redirects to a blank page', 'Export to CSV drops the last row', 'Add dark mode to the dashboard', 'Webhook retries never stop', 'Upgrade Postgres client library'];
+var tags = [], goalAdd = [], goalRemove = [], input = null, hi = -1, shown = [], sugEl = null, chipEls = {}, saveBtn = null, note = null, accent = '';
+
+var genProblem = function() {
+  accent = core.sample(ACCENTS); hi = -1;
+  var pool = core.shuffle(ALL.slice());
+  tags = pool.slice(0, 3); ORIG = tags.slice(); origTags = null; removed = [];
+  goalAdd = pool.slice(3, 3 + core.randi(1, 3));
+  goalRemove = core.randf(0, 1) < 0.5 ? [tags[core.randi(0, 3)]] : [];
+  var issue = core.sample(ISSUES);
+  draw(issue);
+  var adds = goalAdd.map(function(t) { return '"' + t + '"'; }).join(' and ');
+  var rem = goalRemove.length ? ' and remove ' + goalRemove[0] : '';
+  say([
+    'Label this issue with ' + adds + rem + ', choosing each from the suggestions. Then Save labels.',
+    'Add the label' + (goalAdd.length > 1 ? 's ' : ' ') + adds + rem + '. Pick from the dropdown and press Save labels.',
+  ]);
+}
+
+var matches = function() { var q = input.value.toLowerCase(); return q ? ALL.filter(function(t) { return t.indexOf(q) === 0 && tags.indexOf(t) < 0; }) : []; };
+var draw = function(issue) {
+  if (issue) draw.issue = issue;
+  var keep = input ? input.value : '';
+  var page = startPage('Issue #482', 'acme/api', accent);
+  var c = mk(page, 'div', 'card');
+  mk(c, 'div', 'issue', draw.issue); mk(c, 'p', 'hint', 'Opened 3 days ago by @priya');
+  mk(c, 'h3', '', 'Labels');
+  var chips = mk(c, 'div', 'chips'); chipEls = {};
+  tags.forEach(function(t) {
+    var ch = mk(chips, 'span', 'tchip'); mk(ch, 'span', '', t);
+    var x = mk(ch, 'button', 'x', 'x'); x.onclick = function() { tags.splice(tags.indexOf(t), 1); removed.push(t); draw(); };
+    chipEls[t] = x;
+  });
+  input = mk(c, 'input'); input.type = 'text'; input.placeholder = 'Add a label'; input.value = keep;
+  input.style.cssText = 'width:100%;box-sizing:border-box;padding:8px;font-size:14px;border:1px solid #b9c0c8;border-radius:6px';
+  sugEl = mk(c, 'div', ''); renderSug();
+  input.addEventListener('input', function() { hi = -1; renderSug(); });
+  input.addEventListener('keydown', function(e) {
+    if (e.key === 'ArrowDown') { hi = Math.min(hi + 1, shown.length - 1); renderSug(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { hi = Math.max(hi - 1, 0); renderSug(); e.preventDefault(); }
+    else if (e.key === 'Enter' && hi >= 0) { addTag(shown[hi]); e.preventDefault(); }
+  });
+  undoBtn = null;
+  if (removed.length) {
+    var u = mk(c, 'p', 'hint', 'Removed ' + removed[removed.length - 1] + '. ');
+    undoBtn = mk(u, 'button', 'btn ghost small', 'Undo');
+    undoBtn.onclick = function() { tags.push(removed.pop()); draw(); };
+  }
+  var sb = mk(page, 'div', ''); sb.style.margin = '4px 12px 20px';
+  saveBtn = mk(sb, 'button', 'btn', 'Save labels');
+  var other = mk(sb, 'button', 'btn ghost', 'Close issue'); other.style.marginLeft = '8px';
+  other.onclick = function() { note.textContent = 'Closing needs confirmation.'; };
+  note = mk(page, 'p', 'toast', '');
+  saveBtn.onclick = function() {
+    var want = tags.filter(function(t) { return goalRemove.indexOf(t) < 0; });
+    var ok = goalAdd.every(function(t) { return tags.indexOf(t) >= 0; }) && goalRemove.every(function(t) { return tags.indexOf(t) < 0; }) && tags.length === 3 - goalRemove.length + goalAdd.length;
+    if (ok) core.endEpisode(1.0); else note.textContent = 'Labels saved.';
+  };
+};
+var addTag = function(t) { tags.push(t); input.value = ''; hi = -1; draw(); };
+var renderSug = function() {
+  sugEl.innerHTML = ''; shown = matches();
+  if (!shown.length) return;
+  var box = mk(sugEl, 'div', 'sug');
+  shown.forEach(function(t, i) { var d = mk(box, 'div', 'opt' + (i === hi ? ' hi' : ''), t); d.onclick = function() { addTag(t); }; });
+};
+
+window.oracle = function() {
+  var lost = ORIG.some(function(t) { return goalRemove.indexOf(t) < 0 && tags.indexOf(t) < 0; });
+  if (lost && undoBtn) return clickStep(undoBtn, 'click Undo to restore the removed label', 'The label is back.');
+  for (var i = 0; i < tags.length; i++) {
+    var t = tags[i];
+    if (goalAdd.indexOf(t) < 0 && tags.indexOf(t) >= 0 && (goalRemove.indexOf(t) >= 0 || !isOriginal(t))) return clickStep(chipEls[t], 'remove the label ' + t, t + ' is gone.');
+  }
+  for (var j = 0; j < goalAdd.length; j++) {
+    var g = goalAdd[j];
+    if (tags.indexOf(g) >= 0) continue;
+    var idx = shown.indexOf(g);
+    if (input.value === g && idx >= 0) {
+      if (document.activeElement !== input) return {type: 'click', el: input, step_text: 'click the label box'};
+      if (hi < idx) return {type: 'press_key', text: 'ArrowDown', step_text: 'highlight ' + g + ' in the suggestions'};
+      if (hi > idx) return {type: 'press_key', text: 'ArrowUp', step_text: 'highlight ' + g + ' in the suggestions'};
+      return {type: 'press_key', text: 'Enter', step_text: 'press Enter to add ' + g, expect: g + ' is added to the labels.'};
+    }
+    var s = typeInto(input, g, 'the label box'); if (s) return s;
+  }
+  return clickStep(saveBtn, 'click Save labels', 'The labels are saved.');
+}
+var removed = [], undoBtn = null, origTags = null;
+var isOriginal = function(t) { if (!origTags) origTags = ORIG; return origTags.indexOf(t) >= 0; };
+var ORIG = [];
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

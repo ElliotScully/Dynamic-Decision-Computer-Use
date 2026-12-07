@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Invitations</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "tabs", "modal-dialog", "scroll"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+  * { box-sizing: border-box; }
+  #area { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #222; }
+  #area button { font-family: inherit; font-size: 14px; cursor: pointer; }
+  #area input[type=text] { font-family: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #bbb; border-radius: 6px; }
+  .dd { display: block; margin: 4px 0; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dd-list { border: 1px solid #ccc; border-radius: 6px; background: #fff; margin-top: 2px; }
+  .dd-opt { display: block; width: 100%; text-align: left; padding: 7px 10px; background: #fff; border: 0; border-bottom: 1px solid #eee; }
+  .dp { display: block; margin: 4px 0; }
+  .dp-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dp-pop { border: 1px solid #ccc; border-radius: 8px; background: #fff; margin-top: 2px; padding: 8px; }
+  .dp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .dp-head button { border: 1px solid #ccc; background: #fff; border-radius: 4px; padding: 2px 10px; }
+  .dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .dp-day { padding: 5px 0; text-align: center; background: #fff; border: 0; border-radius: 4px; font-size: 13px; }
+  .dp-day.sel { background: #2f6fed; color: #fff; }
+  .dp-wd { text-align: center; font-size: 11px; color: #888; }
+  .dlg-back { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,.35); z-index: 5; }
+  .dlg { position: absolute; z-index: 6; background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+  .dlg h3 { margin: 0 0 8px; font-size: 16px; }
+  .top { padding: 14px 16px; color: #fff; font-weight: 700; font-size: 17px; }
+  .tabs { display: flex; border-bottom: 1px solid #ddd; }
+  .tab { flex: 1; padding: 10px 0; border: 0; background: #fff; border-bottom: 3px solid transparent; color: #666; font-size: 13px; }
+  .tab.on { border-bottom-color: #2f6fed; color: #111; font-weight: 600; }
+  .card { margin: 10px 12px; padding: 12px; border: 1px solid #e2e2e2; border-radius: 10px; }
+  .card .t { display: block; font-weight: 600; font-size: 15px; }
+  .card .m { display: block; font-size: 12px; color: #777; margin: 3px 0 8px; }
+  .card .btns { display: flex; gap: 8px; }
+  .rsvp { flex: 1; padding: 8px 0; border: 1px solid #bbb; background: #fff; border-radius: 6px; }
+  .rsvp.on { background: #2f6fed; color: #fff; border-color: #2f6fed; }
+  .rsvp.on.no { background: #a3231a; border-color: #a3231a; }
+  .empty { padding: 30px 16px; text-align: center; color: #888; }
+  .dlg { left: 30px; top: 190px; width: 315px; }
+  .dlg p { margin: 0 0 12px; font-size: 14px; }
+  .acts { display: flex; justify-content: flex-end; gap: 8px; }
+  .acts button { padding: 8px 16px; border-radius: 6px; border: 1px solid #bbb; background: #fff; }
+  .acts .go { background: #a3231a; border: 0; color: #fff; }
+</style>
+<script>
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// create an element (with class and text) under parent
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+// click `el`, or scroll its container first (default #wrap) when `el` is outside the visible part
+var act = function(el, step, expect, box) {
+  box = box || document.getElementById('wrap');
+  var r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if (r.bottom > b.bottom) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + step};
+  if (r.top < b.top) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + step};
+  return {type: 'click', el: el, step_text: step, expect: expect};
+}
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+// Same as typeInto, but scrolls to the field first when it is out of view
+var typeVisible = function(el, text, what) {
+  var step = typeInto(el, text, what);
+  if (!step) return null;
+  var a = act(el, what);
+  return a.type === 'scroll' ? a : step;
+}
+
+// d3 v3 drag that tells where the pointer was released: onDrop(clientX, clientY)
+var makeDraggable = function(el, onDrop) {
+  d3.select(el).call(d3.behavior.drag().on('dragend', function() {
+    var e = d3.event.sourceEvent;
+    if (e) onDrop(e.clientX, e.clientY);
+  }));
+}
+
+// the element of `els` whose box contains the point, or null
+var hitTest = function(els, x, y) {
+  for (var i = 0; i < els.length; i++) {
+    var r = els[i].getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return els[i];
+  }
+  return null;
+}
+var EVENTS = [['Friday standup', 'Sam Okafor', 'Fri 9:30 AM'], ['Quarterly planning', 'Lena Fischer', 'Mon 2:00 PM'], ['Design crit', 'Marco Silva', 'Tue 11:00 AM'],
+  ['Team lunch', 'Aiko Tanaka', 'Wed 12:30 PM'], ['Onboarding Q&A', 'Dev Patel', 'Thu 3:00 PM'], ['Retro: sprint 14', 'Chloe Reyes', 'Fri 4:00 PM'],
+  ['Vendor call', 'Ben Hart', 'Tue 9:00 AM'], ['Book club', 'Ines Moreau', 'Wed 6:30 PM'], ['Demo day rehearsal', 'Kofi Mensah', 'Thu 10:00 AM']];
+var TABS = ['All', 'Pending', 'Accepted', 'Declined'];
+var items = [], tab = 'All', pending = null, ui = {}, accent = '';
+
+var genProblem = function() {
+  accent = core.sample(['#33415c', '#1d6f5f', '#7a4b94', '#9a3b2e']);
+  items = core.shuffle(EVENTS.slice()).slice(0, 6).map(function(e) { return {title: e[0], who: e[1], when: e[2], status: core.randf() < 0.25 ? 'accepted' : 'pending'}; });
+  items.forEach(function(i) { i.want = i.status; i.byName = core.randf() < 0.5; });
+  var open = core.shuffle(items.filter(function(i) { return i.status === 'pending'; })).slice(0, core.randi(3, 5));
+  open.forEach(function(i, k) { i.want = k % 2 === 0 ? 'accepted' : 'declined'; });
+  tab = core.sample(TABS); pending = null;
+  render();
+  var phrase = function(i) { return (i.want === 'accepted' ? 'accept' : 'decline') + ' ' + (i.byName ? 'the invitation from ' + i.who : i.title); };
+  var ps = open.map(phrase);
+  d3.select('#query').html(core.sample([
+    'Please ' + ps.slice(0, -1).join(', ') + ' and ' + ps[ps.length - 1] + '.',
+    'Respond to your invites: ' + ps.join('; ') + '.']));
+}
+
+var render = function() {
+  var area = document.getElementById('area'); area.innerHTML = '';
+  ui = {tabs: {}, yes: {}, no: {}};
+  var top = mk(area, 'div', 'top', 'Invitations'); top.style.background = accent;
+  var bar = mk(area, 'div', 'tabs');
+  TABS.forEach(function(t) {
+    var n = items.filter(function(i) { return t === 'All' || i.status === t.toLowerCase(); }).length;
+    ui.tabs[t] = mk(bar, 'button', 'tab' + (t === tab ? ' on' : ''), t + ' ' + n);
+    ui.tabs[t].onclick = function() { tab = t; render(); };
+  });
+  var shown = items.filter(function(i) { return tab === 'All' || i.status === tab.toLowerCase(); });
+  shown.forEach(function(i) {
+    var c = mk(area, 'div', 'card');
+    mk(c, 'span', 't', i.title);
+    mk(c, 'span', 'm', i.who + ' - ' + i.when);
+    var b = mk(c, 'div', 'btns');
+    ui.yes[i.title] = mk(b, 'button', 'rsvp' + (i.status === 'accepted' ? ' on' : ''), i.status === 'accepted' ? 'Accepted' : 'Accept');
+    ui.no[i.title] = mk(b, 'button', 'rsvp no' + (i.status === 'declined' ? ' on' : ''), i.status === 'declined' ? 'Declined' : 'Decline');
+    ui.yes[i.title].onclick = function() { i.status = i.status === 'accepted' ? 'pending' : 'accepted'; render(); check(); };
+    ui.no[i.title].onclick = function() { if (i.status === 'declined') { i.status = 'pending'; render(); check(); } else { pending = i; render(); } };
+  });
+  if (!shown.length) mk(area, 'div', 'empty', 'Nothing in this list.');
+  if (pending) {
+    mk(area, 'div', 'dlg-back');
+    var d = mk(area, 'div', 'dlg');
+    mk(d, 'h3', '', 'Decline invitation?');
+    mk(d, 'p', '', 'Decline "' + pending.title + '" from ' + pending.who + '? They will be notified.');
+    var a = mk(d, 'div', 'acts');
+    ui.cancel = mk(a, 'button', '', 'Keep invite');
+    ui.cancel.onclick = function() { pending = null; render(); };
+    ui.confirm = mk(a, 'button', 'go', 'Decline invite');
+    ui.confirm.onclick = function() { pending.status = 'declined'; pending = null; render(); check(); };
+  }
+}
+
+var check = function() { if (items.every(function(i) { return i.status === i.want; })) core.endEpisode(1.0); }
+
+window.oracle = function() {
+  if (pending) {
+    if (pending.want === 'declined') return {type: 'click', el: ui.confirm, step_text: 'confirm declining ' + pending.title, expect: pending.title + ' is declined.'};
+    return {type: 'click', el: ui.cancel, step_text: 'keep the invitation ' + pending.title};
+  }
+  var i = items.filter(function(o) { return o.status !== o.want; })[0];
+  var shown = tab === 'All' || i.status === tab.toLowerCase();
+  if (!shown) return {type: 'click', el: ui.tabs.All, step_text: 'open the All tab', expect: 'Every invitation is listed.'};
+  if (i.want === 'pending') return act(i.status === 'accepted' ? ui.yes[i.title] : ui.no[i.title], 'undo the response to ' + i.title, i.title + ' is pending again.');
+  var btn = i.want === 'accepted' ? ui.yes[i.title] : ui.no[i.title];
+  return act(btn, (i.want === 'accepted' ? 'accept ' : 'decline ') + i.title, i.want === 'accepted' ? i.title + ' is accepted.' : 'A confirmation dialog appears.');
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

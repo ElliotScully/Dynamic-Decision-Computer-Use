@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Scheduled jobs</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "select-dropdown", "tabs", "scroll"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  /* app size: 375x667 task area, query kept outside the screenshot */
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+  #area, #area button, #area input, #area select { font-family: system-ui, sans-serif; }
+  .page { color: #1f2328; min-height: 667px; background: #f6f7f9; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .sub { font-weight: 400; font-size: 12px; opacity: .85; }
+  .card { margin: 10px 12px; padding: 12px; background: #fff; border: 1px solid #dde1e6; border-radius: 8px; }
+  .card h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #5b6570; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; font-size: 14px; color: #fff; cursor: pointer; background: #2f6fed; }
+  .btn.ghost { background: #fff; color: #333; border: 1px solid #b9c0c8; }
+  .btn.danger { background: #b3261e; }
+  .btn.small { padding: 4px 9px; font-size: 12px; }
+  .hint { font-size: 12px; color: #77808a; margin: 3px 0; }
+  .toast { font-size: 12px; color: #1a7f4b; margin: 6px 12px; }
+  .field { display: block; margin: 8px 0; font-size: 13px; color: #44505c; }
+  .field input[type=text], .field input[type=password], .field input[type=number] { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #eef0f2; font-size: 14px; }
+  .row:last-child { border-bottom: 0; }
+  .tabs { display: flex; gap: 2px; padding: 0 10px; background: #fff; border-bottom: 1px solid #dde1e6; overflow: hidden; }
+  .tab { padding: 10px 10px; font-size: 13px; color: #5b6570; cursor: pointer; border: 0; background: none; border-bottom: 2px solid transparent; }
+  .tab.on { color: #1f2328; font-weight: 600; }
+  .dialog { position: fixed; left: 24px; top: 190px; width: 327px; padding: 16px; z-index: 20; background: #fff; border: 1px solid #7d8791; border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+  .dialog p { margin: 0 0 12px; font-size: 14px; }
+  .dialog .btn { margin-right: 8px; }
+  .switch { min-width: 44px; padding: 3px 8px; border-radius: 12px; border: 1px solid #b9c0c8; background: #e6e9ec; color: #555; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .switch.on { background: #1a7f4b; color: #fff; border-color: #1a7f4b; }
+  .combo { position: relative; }
+  .combo input { display: block; width: 100%; box-sizing: border-box; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+  .combo .list { border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; margin-top: 2px; max-height: 150px; overflow: hidden; }
+  .combo .opt { padding: 7px 9px; font-size: 13px; cursor: pointer; border-bottom: 1px solid #f0f1f3; }
+  .combo .opt:last-child { border-bottom: 0; }
+  .combo .opt.hi { background: #e3edff; }
+  .stepper { display: inline-flex; align-items: center; gap: 8px; }
+  .stepper .val { min-width: 34px; text-align: center; font-weight: 600; }
+  .stepper .btn { padding: 4px 11px; }
+  .chip { display: inline-block; margin: 0 4px 4px 0; padding: 3px 9px; border-radius: 11px; font-size: 12px; background: #e3edff; color: #1d4aa8; cursor: pointer; border: 0; }
+  .chip.on { background: #2f6fed; color: #fff; }
+  .star { background: none; border: 0; font-size: 26px; color: #c7ccd1; cursor: pointer; padding: 0 2px; }
+  .star.on { color: #e5a400; }
+  .tnode { padding: 5px 0; font-size: 14px; display: flex; align-items: center; }
+  .tnode .tog { width: 22px; text-align: center; color: #5b6570; cursor: pointer; font-size: 12px; }
+  .tnode .nm { cursor: pointer; padding: 2px 6px; border-radius: 4px; }
+  .tnode .nm.sel { background: #2f6fed; color: #fff; }
+  .acc-h { display: block; width: 100%; text-align: left; padding: 11px 12px; font-size: 14px; font-weight: 600; background: #fff; border: 1px solid #dde1e6; border-radius: 6px; margin-top: 6px; cursor: pointer; color: #1f2328; }
+  .acc-b { padding: 10px 12px; border: 1px solid #dde1e6; border-top: 0; background: #fff; border-radius: 0 0 6px 6px; }
+  table.tbl { border-collapse: collapse; width: 100%; font-size: 13px; background: #fff; }
+  .tbl th { text-align: left; padding: 7px 8px; background: #eef0f3; color: #5b6570; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .tbl td { padding: 7px 8px; border-bottom: 1px solid #eef0f2; }
+  .side { float: left; width: 170px; min-height: 667px; background: #20262d; box-sizing: border-box; padding-top: 6px; }
+  .side .nav { display: block; padding: 10px 14px; color: #c5ccd3; font-size: 14px; cursor: pointer; }
+  .side .nav.on { background: #2f3740; color: #fff; font-weight: 600; }
+  .main { margin-left: 170px; }
+
+
+  .ddbtn { display: block; width: 100%; box-sizing: border-box; text-align: left; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; color: #1f2328; cursor: pointer; }
+
+
+  .days { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .day { padding: 6px 10px; border-radius: 6px; border: 1px solid #b9c0c8; background: #fff; font-size: 13px; cursor: pointer; color: #1f2328; }
+  .day.on { background: #2f6fed; color: #fff; border-color: #2f6fed; }
+  .preview { font-family: monospace; font-size: 13px; background: #f1f3f5; padding: 8px; border-radius: 6px; margin-top: 8px; }
+
+</style>
+<script>
+
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+};
+var wrapEl = function() { return document.getElementById('wrap'); };
+var say = function(templates) { document.getElementById('query').textContent = core.sample(templates); };
+var cap = function(s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+
+// A scroll step when `el` is not fully inside the visible task area; otherwise null.
+var reveal = function(el) {
+  var w = wrapEl().getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > w.bottom - 2) return {type: 'scroll', el: wrapEl(), text: 'down', step_text: 'scroll down'};
+  if (r.top < w.top + 2) return {type: 'scroll', el: wrapEl(), text: 'up', step_text: 'scroll up'};
+  return null;
+};
+// Click `el`, scrolling to it first when it is off screen.
+var clickStep = function(el, stepText, expect) {
+  return reveal(el) || {type: 'click', el: el, step_text: stepText, expect: expect};
+};
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var r = reveal(el);
+  if (r) return r;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+
+// A confirm dialog inside #area. buttons: [[label, className, handler]]. Returns {box, btns}.
+var openDialog = function(message, buttons) {
+  closeDialog();
+  var box = mk(document.getElementById('area'), 'div', 'dialog');
+  mk(box, 'p', '', message);
+  var btns = {};
+  buttons.forEach(function(b) {
+    var x = mk(box, 'button', 'btn ' + b[1], b[0]);
+    x.onclick = b[2];
+    btns[b[0]] = x;
+  });
+  dialogBtns = btns;
+  return btns;
+};
+var dialogBtns = null;
+var closeDialog = function() {
+  var d = document.querySelector('#area .dialog');
+  if (d) d.parentNode.removeChild(d);
+  dialogBtns = null;
+};
+
+
+
+var ACCENTS = ['#2f6fed', '#0f8a5f', '#8a3ffc', '#c2410c', '#0e7490', '#b4235a'];
+// Fresh page with a coloured top bar inside #area. Returns the page element.
+var startPage = function(title, sub, accent) {
+  var area = document.getElementById('area');
+  area.innerHTML = ''; wrapEl().scrollTop = 0; dialogBtns = null;
+  var page = mk(area, 'div', 'page');
+  var bar = mk(page, 'div', 'topbar'); bar.style.background = accent;
+  mk(bar, 'span', '', title);
+  if (sub) mk(bar, 'span', 'sub', sub);
+  return page;
+};
+// Oracle step that empties a text field; null once it is empty.
+var clearField = function(el, what) {
+  if (el.value === '') return null;
+  var r = reveal(el); if (r) return r;
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the text in ' + what};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the text in ' + what};
+};
+
+var makeStepper = function(parent, min, max, value, step, unit) {
+  var s = {value: value, min: min, max: max, root: mk(parent, 'span', 'stepper')};
+  s.dec = mk(s.root, 'button', 'btn ghost', '−');
+  s.val = mk(s.root, 'span', 'val', '');
+  s.inc = mk(s.root, 'button', 'btn ghost', '+');
+  var draw = function() { s.val.textContent = s.value + (unit || ''); };
+  s.dec.onclick = function() { s.value = Math.max(s.min, s.value - step); draw(); };
+  s.inc.onclick = function() { s.value = Math.min(s.max, s.value + step); draw(); };
+  draw();
+  return s;
+};
+var stepperStep = function(s, target, what) {
+  if (s.value === target) return null;
+  var up = s.value < target;
+  return clickStep(up ? s.inc : s.dec, (up ? 'increase ' : 'decrease ') + what);
+};
+
+// Custom dropdown (a native <select> is not a candidate): a button plus a list of option rows.
+var makeDropdown = function(parent, options, value, onPick) {
+  var d = {value: value, open: false, root: mk(parent, 'div', 'combo'), btn: null, list: null, opts: {}};
+  d.btn = mk(d.root, 'button', 'ddbtn', '');
+  var render = function() {
+    d.btn.textContent = d.value + ' ▾';
+    if (d.list) { d.root.removeChild(d.list); d.list = null; }
+    d.opts = {};
+    if (!d.open) return;
+    d.list = mk(d.root, 'div', 'list');
+    options.forEach(function(o) {
+      var r = mk(d.list, 'div', 'opt' + (o === d.value ? ' hi' : ''), o);
+      r.onclick = function() { d.value = o; d.open = false; render(); if (onPick) onPick(o); };
+      d.opts[o] = r;
+    });
+  };
+  d.btn.onclick = function() { d.open = !d.open; render(); };
+  render();
+  return d;
+};
+// Oracle step: open the dropdown, then click the wanted option. Null when it already has the value.
+var dropdownStep = function(d, target, what) {
+  if (d.value === target) return null;
+  if (!d.open) return clickStep(d.btn, 'open the ' + what + ' dropdown', 'The ' + what + ' options are listed.');
+  return clickStep(d.opts[target], 'choose ' + target, what + ' is ' + target + '.');
+};
+
+var makeSwitch = function(parent, on, onChange) {
+  var b = mk(parent, 'button', 'switch' + (on ? ' on' : ''), on ? 'ON' : 'OFF');
+  b.on = on;
+  b.onclick = function() {
+    b.on = !b.on; b.className = 'switch' + (b.on ? ' on' : ''); b.textContent = b.on ? 'ON' : 'OFF';
+    if (onChange) onChange(b.on);
+  };
+  return b;
+};
+
+
+var FREQS = ['Every day', 'On selected weekdays', 'Every hour'];
+var DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+var JOBS = ['db-backup', 'report-export', 'cache-warmup', 'log-rotate', 'invoice-run'];
+var jobs = {}, jobNames = [], view = '', goal = {}, ui = {}, accent = '', saveBtn = null, tabEls = {}, note = null;
+
+var genProblem = function() {
+  accent = core.sample(ACCENTS);
+  jobNames = core.shuffle(JOBS.slice()).slice(0, 3); jobs = {};
+  jobNames.forEach(function(j) { jobs[j] = {freq: 'Every day', days: [], hour: core.randi(1, 6), enabled: core.randf(0, 1) < 0.5}; });
+  view = core.sample(jobNames);
+  var g = jobs[view = view];
+  goal.job = core.sample(jobNames);
+  goal.freq = 'On selected weekdays'; goal.days = core.shuffle(DAYS.slice()).slice(0, core.randi(1, 3)).sort(function(a, b) { return DAYS.indexOf(a) - DAYS.indexOf(b); });
+  goal.hour = jobs[goal.job].hour + core.sample([-1, 1, 2]); if (goal.hour < 0) goal.hour = jobs[goal.job].hour + 1;
+  goal.enabled = true;
+  draw();
+  say([
+    'Schedule ' + goal.job + ' to run on ' + goal.days.join(' and ') + ' at 0' + goal.hour + ':00 (weekday schedule), make sure it is enabled, then Save job.',
+    'Set the ' + goal.job + ' job to run weekly on ' + goal.days.join(' and ') + ' at 0' + goal.hour + ':00 and enable it. Save the job.',
+  ]);
+}
+
+var cronText = function(j) { return (j.freq === 'Every hour' ? '0 * * * *' : '0 ' + j.hour + ' * * ' + (j.freq === 'Every day' ? '*' : (j.days.length ? j.days.map(function(d) { return DAYS.indexOf(d) + 1; }).join(',') : '?'))); };
+var draw = function() {
+  var page = startPage('Scheduler', 'Jobs', accent); ui = {};
+  var tabs = mk(page, 'div', 'tabs'); tabEls = {};
+  jobNames.forEach(function(j) { var b = mk(tabs, 'button', 'tab' + (j === view ? ' on' : ''), j); b.onclick = function() { view = j; draw(); }; tabEls[j] = b; });
+  var j = jobs[view];
+  var c = mk(page, 'div', 'card'); mk(c, 'h3', '', 'Schedule');
+  var f = mk(c, 'div', 'field'); mk(f, 'span', '', 'Frequency');
+  ui.freq = makeDropdown(f, FREQS, j.freq, function(v) { j.freq = v; draw(); });
+  if (j.freq === 'On selected weekdays') {
+    var d = mk(c, 'div', 'days'); ui.days = {};
+    DAYS.forEach(function(x) { var b = mk(d, 'button', 'day' + (j.days.indexOf(x) >= 0 ? ' on' : ''), x); b.onclick = function() { var i = j.days.indexOf(x); if (i >= 0) j.days.splice(i, 1); else j.days.push(x); draw(); }; ui.days[x] = b; });
+  }
+  if (j.freq !== 'Every hour') {
+    var r = mk(c, 'div', 'row'); mk(r, 'span', '', 'Run at hour'); ui.hour = makeStepper(r, 0, 23, j.hour, 1, ':00');
+    var sync = function() { j.hour = ui.hour.value; }; ui.hour.dec.addEventListener('click', sync); ui.hour.inc.addEventListener('click', sync);
+  }
+  mk(c, 'div', 'preview', cronText(j));
+  var e = mk(page, 'div', 'card'); var er = mk(e, 'div', 'row'); mk(er, 'span', '', 'Enabled'); ui.on = makeSwitch(er, j.enabled, function(v) { j.enabled = v; });
+  saveBtn = mk(page, 'button', 'btn', 'Save job'); saveBtn.style.margin = '4px 12px 24px'; note = mk(page, 'p', 'toast', '');
+  saveBtn.onclick = function() { if (matches()) core.endEpisode(1.0); else note.textContent = 'Job saved.'; };
+};
+var matches = function() { var j = jobs[goal.job]; return j.freq === goal.freq && j.hour === goal.hour && j.enabled === goal.enabled && j.days.length === goal.days.length && goal.days.every(function(d) { return j.days.indexOf(d) >= 0; }); };
+
+window.oracle = function() {
+  var j = jobs[goal.job];
+  if (matches() && view === goal.job) return clickStep(saveBtn, 'click Save job', 'The job is saved.');
+  if (view !== goal.job) return {type: 'click', el: tabEls[goal.job], step_text: 'open the ' + goal.job + ' tab', expect: 'The ' + goal.job + ' schedule is shown.'};
+  var s = dropdownStep(ui.freq, goal.freq, 'frequency'); if (s) return s;
+  for (var i = 0; i < DAYS.length; i++) { var want = goal.days.indexOf(DAYS[i]) >= 0; if ((j.days.indexOf(DAYS[i]) >= 0) !== want) return clickStep(ui.days[DAYS[i]], (want ? 'select ' : 'unselect ') + DAYS[i], DAYS[i] + (want ? ' is highlighted.' : ' is not highlighted.')); }
+  if (j.hour !== goal.hour) return stepperStep(ui.hour, goal.hour, 'the run hour');
+  if (j.enabled !== goal.enabled) return clickStep(ui.on, 'enable the job', 'The job is ON.');
+  return clickStep(saveBtn, 'click Save job', 'The job is saved.');
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

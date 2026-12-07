@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Files - Move selected</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "checkbox", "select-dropdown", "modal-dialog"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; font-family: system-ui, sans-serif; color: #222; }
+  #area button { font-family: inherit; }
+  .top { padding: 14px 16px; color: #fff; font-weight: 600; font-size: 17px; display: flex; justify-content: space-between; align-items: center; }
+  .search { margin: 10px 12px; padding: 9px 12px; background: #f1f1ef; border-radius: 20px; color: #888; font-size: 13px; }
+  .sec { margin: 8px 16px 4px; font-size: 12px; color: #777; text-transform: uppercase; }
+  .row { display: flex; align-items: center; padding: 10px 16px; border-bottom: 1px solid #eee; font-size: 14px; }
+  .row .nm { flex: 1; }
+  .row .sz { width: 64px; font-size: 12px; color: #888; }
+  .btn { padding: 9px 16px; border: 0; border-radius: 6px; color: #fff; font-size: 14px; cursor: pointer; }
+  .btn.ghost { background: #fff !important; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e !important; }
+  .bar { margin: 12px 16px; display: flex; gap: 8px; }
+  .veil { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,.4); z-index: 4; }
+  .dlg { position: absolute; left: 24px; right: 24px; top: 190px; background: #fff; border-radius: 10px; padding: 16px; z-index: 6; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+  .dlg h3 { margin: 0 0 10px; font-size: 17px; }
+  .dlg input[type=text], .dlg select { width: 100%; box-sizing: border-box; padding: 9px; font-size: 15px; border: 1px solid #999; border-radius: 6px; }
+  .dlg .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .toast { margin: 10px 16px; padding: 9px 12px; background: #eaf5ea; border-radius: 6px; font-size: 13px; }
+  .note { margin: 8px 16px; font-size: 13px; color: #b3261e; }
+  .lbl { display: block; font-size: 12px; color: #666; margin: 10px 0 4px; }
+  .field { display: block; margin: 10px 16px; font-size: 14px; }
+  .field input[type=text], .field select, .field textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 9px; font-size: 15px; border: 1px solid #bbb; border-radius: 6px; font-family: inherit; background: #fff; }
+  .tabs { display: flex; border-bottom: 1px solid #ddd; font-size: 14px; color: #666; }
+  .tabs button { flex: 1; padding: 11px 6px; border: 0; background: none; font-size: 14px; color: #666; border-bottom: 2px solid transparent; }
+  .tabs button.on { color: #111; font-weight: 600; border-bottom-color: currentColor; }
+  .chk { display: flex; align-items: center; gap: 10px; padding: 9px 16px; font-size: 14px; }
+  h2 { margin: 12px 16px 4px; font-size: 17px; }
+  .dd { margin-top: 4px; }
+  .dd-btn { width: 100%; box-sizing: border-box; text-align: left; padding: 9px; font-size: 15px; border: 1px solid #999; border-radius: 6px; background: #fff; color: #222; }
+  .dd-list { border: 1px solid #bbb; border-radius: 6px; margin-top: 2px; background: #fff; }
+  .dd-opt { padding: 9px 10px; font-size: 14px; border-bottom: 1px solid #f0f0f0; }
+  .dd-opt.on { background: #eef2ff; font-weight: 600; }
+  .row .cb { margin-right: 12px; }
+  .ty { font-size: 11px; color: #fff; border-radius: 4px; padding: 1px 6px; margin-right: 10px; }
+  .sel-bar { margin: 0 16px; padding: 8px 12px; background: #eef2ff; border-radius: 6px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
+</style>
+<script>
+// ---- shared helpers (copied into every app) ----
+var E = function(tag, attrs, kids) {            // build a DOM element
+  var e = document.createElement(tag);
+  for (var k in (attrs || {})) {
+    var v = attrs[k];
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.slice(0, 2) === 'on') e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  (kids || []).forEach(function(c) { if (c) e.appendChild(c); });
+  return e;
+}
+var wrapEl = function() { return document.getElementById('wrap'); }
+var mount = function(node) { var a = document.getElementById('area'); a.innerHTML = ''; a.appendChild(node); }
+
+// Put `text` into `el`: type it if empty, else clear first (click, Ctrl+A, Backspace). Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+// A scroll step when `el` is outside `box` (default: the page), else null.
+var scrollTo = function(el, stepText, box) {
+  box = box || wrapEl();
+  var b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > b.bottom - 2) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + stepText};
+  if (r.top < b.top + 2) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + stepText};
+  return null;
+}
+// Click `el`, scrolling to it first when needed.
+var clickEl = function(el, stepText, expect, box) {
+  return scrollTo(el, stepText, box) || {type: 'click', el: el, step_text: stepText, expect: expect};
+}
+var dragEl = function(el, target, stepText, expect) {
+  return scrollTo(el, stepText) || scrollTo(target, stepText) ||
+         {type: 'drag', el: el, target: target, step_text: stepText, expect: expect};
+}
+var pick = function(list) { return core.sample(list); }
+var pickN = function(list, n) { return core.shuffle(list.slice()).slice(0, n); }
+// ---- end shared helpers ----
+// What the page last copied (Ctrl+C / Cut) so the oracle knows what Ctrl+V will paste.
+var clip = '';
+document.addEventListener('copy', function() {
+  var a = document.activeElement;
+  clip = (a && typeof a.selectionStart === 'number') ? a.value.substring(a.selectionStart, a.selectionEnd) : String(window.getSelection());
+});
+// A dropdown built from a button and a list of options (native <select> popups are not visible to the model).
+// o = {options, value, open, placeholder, onToggle(), onPick(value)}; returns {root, btn, opts: {value: element}}.
+var dropdown = function(o) {
+  var btn = E('button', {class: 'dd-btn', text: (o.value || o.placeholder || 'Select') + ' ▾'});
+  btn.onclick = o.onToggle;
+  var kids = [btn], opts = {};
+  if (o.open) {
+    var list = E('div', {class: 'dd-list'});
+    o.options.forEach(function(v) {
+      var d = E('div', {class: 'dd-opt' + (v === o.value ? ' on' : ''), text: v});
+      d.onclick = function() { o.onPick(v); };
+      opts[v] = d;
+      list.appendChild(d);
+    });
+    kids.push(list);
+  }
+  return {root: E('div', {class: 'dd'}, kids), btn: btn, opts: opts};
+}
+// Oracle step to make dropdown `dd` (built by `dropdown`) show `want`; null when it already does.
+var chooseIn = function(dd, o, want, what) {
+  if (o.value === want) return null;
+  if (!o.open) return {type: 'click', el: dd.btn, step_text: 'open the ' + what + ' list'};
+  return {type: 'click', el: dd.opts[want], step_text: 'choose ' + want, expect: what + ' shows ' + want + '.'};
+}
+
+var FILES = ['invoice-march', 'invoice-april', 'team-photo', 'logo-sketch', 'minutes-0312', 'tax-notes', 'poster-final', 'receipt-hotel',
+  'onboarding-guide', 'kickoff-deck', 'banner-ad', 'budget-plan', 'contract-signed', 'scan-id'];
+var TYPES = {pdf: '#c2410c', png: '#0f766e', docx: '#2563eb'};
+var DESTS = ['Archive', 'Shared with team', 'Finance', 'Personal', 'Projects 2025', 'Backup'];
+var MOVE = ['Move', 'Move here', 'Move selected'];
+
+var st = null, ui = null, target = null;
+
+var genProblem = function() {
+  var names = pickN(FILES, 8);
+  var exts = ['pdf', 'png', 'docx'];
+  var files = names.map(function(n, i) { return {name: n, ext: exts[i % 3], sel: false}; });
+  files = core.shuffle(files);
+  var ext = pick(exts);
+  var dests = pickN(DESTS, 4);
+  var dest = pick(dests);
+  target = {ext: ext, dest: dest};
+  var count = files.filter(function(f) { return f.ext === ext; }).length;
+  st = {accent: pick(['#2563eb', '#0f766e', '#7c3aed', '#be123c']), files: files, dests: dests, dlg: false, mv: pick(MOVE), msg: '', pick: '', ddOpen: false};
+  var e = ext.toUpperCase();
+  d3.select('#query').html(pick([
+    'Select all the .' + ext + ' files and move them to ' + dest + '.',
+    'Move every ' + e + ' file into the ' + dest + ' folder.',
+    'Put the ' + e + ' files (all of them) in ' + dest + '.',
+  ]));
+  render();
+}
+
+var chosen = function() { return st.files.filter(function(f) { return f.sel; }); }
+var ok = function() {
+  var want = st.files.filter(function(f) { return f.ext === target.ext; });
+  return chosen().length === want.length && chosen().every(function(f) { return f.ext === target.ext; });
+}
+
+var render = function() {
+  ui = {cb: {}};
+  var kids = [E('div', {class: 'top', style: 'background:' + st.accent}, [E('span', {text: 'Inbox files'}), E('span', {text: 'Edit'})]),
+              E('div', {class: 'search', text: 'Search files'})];
+  st.files.forEach(function(f) {
+    var cb = E('input', {type: 'checkbox', class: 'cb'});
+    cb.checked = f.sel;
+    cb.onchange = function() { f.sel = cb.checked; render(); };
+    ui.cb[f.name] = cb;
+    kids.push(E('div', {class: 'row'}, [cb, E('span', {class: 'ty', style: 'background:' + TYPES[f.ext], text: f.ext}), E('span', {class: 'nm', text: f.name + '.' + f.ext})]));
+  });
+  ui.openMove = E('button', {class: 'btn', style: 'background:' + st.accent, text: st.mv + ' to...'});
+  ui.openMove.onclick = function() { if (chosen().length) { st.dlg = true; st.pick = ''; st.ddOpen = false; render(); } };
+  kids.push(E('div', {class: 'bar'}, [ui.openMove, E('button', {class: 'btn ghost', text: 'Share'}), E('button', {class: 'btn ghost', text: 'Star'})]));
+  if (st.msg) kids.push(E('div', {class: 'note', text: st.msg}));
+  if (st.dlg) {
+    st.dd = {options: st.dests, value: st.pick, open: st.ddOpen, placeholder: 'Choose a folder',
+             onToggle: function() { st.ddOpen = !st.ddOpen; render(); }, onPick: function(v) { st.pick = v; st.ddOpen = false; render(); }};
+    ui.sel = dropdown(st.dd);
+    ui.cancel = E('button', {class: 'btn ghost', text: 'Cancel'});
+    ui.cancel.onclick = function() { st.dlg = false; render(); };
+    ui.go = E('button', {class: 'btn', style: 'background:' + st.accent, text: st.mv});
+    ui.go.onclick = function() {
+      var d = st.pick;
+      if (!d) return;
+      if (ok() && d === target.dest) core.endEpisode(1.0);
+      else { chosen().forEach(function(f) { f.sel = false; }); st.dlg = false; st.msg = 'Moved to ' + d + ' (check the selection)'; st.files = st.files.slice(); render(); }
+    };
+    kids.push(E('div', {class: 'veil'}), E('div', {class: 'dlg'}, [E('h3', {text: 'Move ' + chosen().length + ' file(s) to'}), ui.sel.root, E('div', {class: 'acts'}, [ui.cancel, ui.go])]));
+  }
+  mount(E('div', {}, kids));
+}
+
+window.oracle = function() {
+  if (st.dlg) {
+    if (!ok()) return {type: 'click', el: ui.cancel, step_text: 'cancel: the selection is wrong'};
+    var c = chooseIn(ui.sel, st.dd, target.dest, 'the folder list');
+    if (c) return c;
+    return {type: 'click', el: ui.go, step_text: 'click ' + st.mv};
+  }
+  for (var i = 0; i < st.files.length; i++) {
+    var f = st.files[i], want = f.ext === target.ext;
+    if (f.sel !== want) return clickEl(ui.cb[f.name], (want ? 'tick ' : 'untick ') + f.name + '.' + f.ext);
+  }
+  return clickEl(ui.openMove, 'click ' + st.mv + ' to');
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

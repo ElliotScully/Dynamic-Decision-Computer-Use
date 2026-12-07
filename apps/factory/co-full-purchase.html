@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Stride sneakers - full purchase</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "type", "radio", "multi-page-nav", "scroll"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+
+  .page { font-family: system-ui, sans-serif; color: #222; min-height: 100%; }
+  .page button, .page input, .page select { font-family: inherit; }
+  .top { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: var(--ac); color: #fff; font-weight: 600; }
+  .top .r { font-weight: 400; font-size: 13px; }
+  .nav { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 14px; background: #fff; border-bottom: 1px solid #e3e3e0; font-size: 13px; }
+  .nav .link { padding: 2px 0; }
+  .link { background: none; border: 0; color: #444; font-size: 13px; cursor: pointer; padding: 0; }
+  .link.on { color: var(--ac); font-weight: 600; }
+  .link.u { text-decoration: underline; color: var(--ac); }
+  h2 { margin: 14px 14px 4px; font-size: 17px; }
+  h3 { margin: 10px 14px 4px; font-size: 14px; }
+  .card { margin: 8px 12px; padding: 11px; background: #fff; border-radius: 10px; border: 1px solid #e0e0dc; }
+  .gray { background: #f6f6f4; }
+  .t { display: block; font-size: 15px; font-weight: 600; }
+  .m { display: block; font-size: 12px; color: #777; margin: 2px 0 6px; }
+  .p { font-weight: 600; font-size: 15px; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; background: var(--ac); color: #fff; font-size: 14px; cursor: pointer; }
+  .btn.ghost { background: #fff; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e; }
+  .btn.sm { padding: 5px 10px; font-size: 13px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .bar { margin: 12px 12px; }
+  .pad { padding: 0 14px; }
+  .field { display: block; margin: 10px 12px; font-size: 13px; }
+  .field > span { display: block; margin-bottom: 3px; color: #555; }
+  #area input[type=text], #area input[type=number], #area select { display: block; width: 100%; box-sizing: border-box; padding: 8px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; }
+  .choice { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; }
+  .chip { display: inline-block; margin: 0 6px 6px 0; padding: 6px 12px; border: 1px solid #bbb; border-radius: 16px; background: #fff; font-size: 13px; cursor: pointer; }
+  .chip.on { background: var(--ac); border-color: var(--ac); color: #fff; }
+  .tabs { display: flex; border-bottom: 1px solid #ddd; background: #fff; }
+  .tab { flex: 1; padding: 10px 4px; border: 0; background: none; font-size: 14px; color: #555; border-bottom: 3px solid transparent; cursor: pointer; }
+  .tab.on { color: var(--ac); border-bottom-color: var(--ac); font-weight: 600; }
+  .badge { display: inline-block; padding: 1px 7px; border-radius: 9px; font-size: 11px; background: #eef1ee; color: #355; }
+  .badge.sale { background: #fde7e4; color: #b3261e; }
+  .toast { margin: 8px 12px; padding: 8px 10px; background: #eef6ee; border: 1px solid #b9d9b9; border-radius: 6px; font-size: 13px; }
+  .toast.bad { background: #fdeceb; border-color: #e6b3b0; }
+  .dialog { position: fixed; left: 24px; top: 170px; width: 300px; padding: 16px; z-index: 20; background: #fff; border: 1px solid #888; border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.35); font-family: system-ui, sans-serif; }
+  .dialog h3 { margin: 0 0 8px; font-size: 16px; }
+  .dialog p { margin: 0 0 12px; font-size: 14px; }
+  .dialog .row { margin-top: 10px; justify-content: flex-end; }
+  .dd { position: relative; margin: 10px 12px; }
+  .dd .cur { display: block; width: 100%; box-sizing: border-box; text-align: left; padding: 8px; font-size: 14px; background: #fff; border: 1px solid #bbb; border-radius: 6px; cursor: pointer; }
+  .dd .list { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; background: #fff; border: 1px solid #999; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.2); }
+  .dd .opt { display: block; width: 100%; box-sizing: border-box; text-align: left; padding: 8px; border: 0; background: #fff; font-size: 14px; cursor: pointer; }
+  .dd .opt.on { background: #eef1ee; font-weight: 600; }
+  .cal { margin: 8px 12px; }
+  .cal .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-weight: 600; font-size: 14px; }
+  .cal .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .cal .dn { text-align: center; font-size: 11px; color: #888; }
+  .cal .day { padding: 7px 0; border: 1px solid #ddd; border-radius: 5px; background: #fff; font-size: 13px; cursor: pointer; }
+  .cal .day.on { background: var(--ac); color: #fff; border-color: var(--ac); }
+  .cal .day.off { color: #bbb; background: #f4f4f4; cursor: default; }
+  table.t2 { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.t2 th { text-align: left; padding: 7px 8px; background: #f1f1ee; border-bottom: 1px solid #ddd; font-weight: 600; }
+  table.t2 td { padding: 7px 8px; border-bottom: 1px solid #eee; }
+
+
+</style>
+<script>
+
+// the script runs in <head>, so look the page area up on use
+Object.defineProperty(window, 'wrapEl', {get: function() { return document.getElementById('wrap'); }});
+var $ = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined && text !== null) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+}
+var money = function(n) { return '$' + n.toFixed(2); }
+var themeAccent = function() {
+  var a = core.sample(['#1d6f5f', '#9a3b2e', '#33415c', '#7a4b94', '#b05a00', '#1f5fa8']);
+  document.documentElement.style.setProperty('--ac', a);
+  return a;
+}
+// clear #area and rebuild; keeps the scroll position unless `top` is true
+var rebuild = function(top, build) {
+  var keep = top ? 0 : wrapEl.scrollTop;
+  var area = document.getElementById('area');
+  area.innerHTML = '';
+  var page = $(area, 'div', 'page');
+  build(page);
+  wrapEl.scrollTop = keep;
+  return page;
+}
+var topbar = function(page, brand, right) {
+  var t = $(page, 'div', 'top');
+  $(t, 'span', '', brand);
+  if (right !== undefined) $(t, 'span', 'r', right);
+  return t;
+}
+// row of decoy links (no effect), `active` is highlighted
+var navbar = function(page, labels, active) {
+  var n = $(page, 'div', 'nav');
+  labels.forEach(function(l) { $(n, 'button', 'link' + (l === active ? ' on' : ''), l); });
+  return n;
+}
+var toast = function(parent, msg, bad) {
+  var old = parent.querySelectorAll('.toast');
+  for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
+  return $(parent, 'div', 'toast' + (bad ? ' bad' : ''), msg);
+}
+var offscreen = function(el) {
+  var w = wrapEl.getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > w.bottom - 2) return 'down';
+  if (r.top < w.top + 2) return 'up';
+  return null;
+}
+// scroll first if `el` is not fully inside the page area, then do `act` on it
+var reach = function(el, what, act) {
+  var dir = offscreen(el);
+  if (dir && el.offsetParent !== null && getComputedStyle(el).position !== 'fixed' && !el.closest('.dialog')) {
+    return {type: 'scroll', el: wrapEl, text: dir, step_text: 'scroll ' + dir + ' to ' + what};
+  }
+  act.el = el;
+  return act;
+}
+var clickOrScroll = function(el, what, expect) {
+  return reach(el, what, {type: 'click', step_text: 'click ' + what, expect: expect});
+}
+// type `text` into `el`; clears a wrong value first (click, Ctrl+A, Backspace). Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var dir = offscreen(el);
+  if (dir) return {type: 'scroll', el: wrapEl, text: dir, step_text: 'scroll ' + dir + ' to ' + what};
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+var MODELS = ['Coast Runner', 'Metro Court', 'Ridge Trail', 'Loop Knit', 'Peak Hiker', 'Daily Slip-on', 'Sprint Pro'];
+var SIZES = ['7', '8', '9', '10', '11'];
+var SHIP = ['Standard (free)', 'Express ($12)', 'Pickup in store'];
+var NAMES = ['Mira Stone', 'Jon Alder', 'Priya Nair', 'Tomas Weber', 'Lena Ortiz', 'Sam Okafor'];
+var items = [], view = 'list', cur = null, sizePick = null, bag = [], shipPick = null, target = null, ui = {};
+
+var genProblem = function() {
+  themeAccent();
+  var prices = core.shuffle([59, 64, 72, 85, 90, 110]);
+  items = core.shuffle(MODELS.slice()).slice(0, 4).map(function(n, i) { return {id: i, name: n, price: prices[i]}; });
+  var kind = core.sample(['cheapest', 'most expensive']);
+  var sorted = items.slice().sort(function(a, b) { return a.price - b.price; });
+  target = {item: kind === 'cheapest' ? sorted[0] : sorted[3], size: core.sample(SIZES), name: core.sample(NAMES), ship: core.sample(SHIP), kind: kind};
+  view = 'list'; cur = null; sizePick = null; bag = []; shipPick = null;
+  render(true);
+  var t = target;
+  d3.select('#query').html(core.sample([
+    'Buy the ' + t.kind + ' pair in size ' + t.size + ', check out as "' + t.name + '" with ' + t.ship + ' and place the order.',
+    'Order the ' + t.kind + ' sneakers, size ' + t.size + '. At checkout enter "' + t.name + '", choose ' + t.ship + ', then place the order.',
+    'Get a size ' + t.size + ' of the ' + t.kind + ' shoe; the name is "' + t.name + '", shipping ' + t.ship + '. Finish by placing the order.',
+  ]));
+}
+
+var bagOk = function() { return bag.length === 1 && bag[0].item === target.item && bag[0].size === target.size; }
+
+var render = function(top) {
+  ui = {view: {}, size: {}, rm: {}, ship: {}};
+  rebuild(top, function(page) {
+    ui.bagLink = $(topbar(page, 'Stride', ''), 'button', 'link', 'Bag (' + bag.length + ')');
+    ui.bagLink.style.color = '#fff';
+    ui.bagLink.onclick = function() { view = 'bag'; render(true); };
+    if (view === 'list') {
+      $(page, 'h2', '', 'Sneakers');
+      items.forEach(function(x) {
+        var c = $(page, 'div', 'card between');
+        var l = $(c, 'div', '');
+        $(l, 'span', 't', x.name);
+        $(l, 'span', 'p', money(x.price));
+        ui.view[x.id] = $(c, 'button', 'btn sm', 'View');
+        ui.view[x.id].onclick = function() { cur = x; sizePick = null; view = 'detail'; render(true); };
+      });
+    } else if (view === 'detail') {
+      ui.back = $(page, 'button', 'link u', 'All sneakers'); ui.back.style.margin = '10px 14px 0';
+      ui.back.onclick = function() { view = 'list'; render(true); };
+      $(page, 'h2', '', cur.name);
+      $(page, 'span', 'p pad', money(cur.price)).style.display = 'block';
+      $(page, 'h3', '', 'Size');
+      var sp = $(page, 'div', 'pad');
+      SIZES.forEach(function(s) {
+        var b = $(sp, 'button', 'chip' + (sizePick === s ? ' on' : ''), s);
+        b.onclick = function() { sizePick = s; render(); };
+        ui.size[s] = b;
+      });
+      ui.add = $(page, 'button', 'btn', 'Add to bag');
+      ui.add.style.margin = '12px 14px'; ui.add.style.display = 'block';
+      ui.add.onclick = function() {
+        if (!sizePick) { toast(page, 'Pick a size first.', true); return; }
+        bag.push({item: cur, size: sizePick}); view = 'bag'; render(true);
+      };
+    } else if (view === 'bag') {
+      ui.back = $(page, 'button', 'link u', 'Continue shopping'); ui.back.style.margin = '10px 14px 0';
+      ui.back.onclick = function() { view = 'list'; render(true); };
+      $(page, 'h2', '', 'Your bag');
+      bag.forEach(function(b, i) {
+        var c = $(page, 'div', 'card between');
+        var l = $(c, 'div', '');
+        $(l, 'span', 't', b.item.name);
+        $(l, 'span', 'm', 'Size ' + b.size + '  ·  ' + money(b.item.price));
+        ui.rm[i] = $(c, 'button', 'btn ghost sm', 'Remove');
+        ui.rm[i].onclick = function() { bag.splice(i, 1); render(); };
+      });
+      ui.checkout = $(page, 'button', 'btn', 'Checkout');
+      ui.checkout.style.margin = '12px 14px'; ui.checkout.style.display = 'block';
+      ui.checkout.onclick = function() { view = 'checkout'; render(true); };
+    } else {
+      ui.back = $(page, 'button', 'link u', 'Back to bag'); ui.back.style.margin = '10px 14px 0';
+      ui.back.onclick = function() { view = 'bag'; render(true); };
+      $(page, 'h2', '', 'Checkout');
+      var l = $(page, 'label', 'field'); $(l, 'span', '', 'Full name');
+      ui.name = $(l, 'input'); ui.name.type = 'text';
+      var sp2 = $(page, 'div', 'pad');
+      SHIP.forEach(function(s) {
+        var lab = $(sp2, 'label', 'choice');
+        var r = $(lab, 'input'); r.type = 'radio'; r.name = 'ship'; r.checked = shipPick === s;
+        r.onchange = function() { shipPick = s; };
+        $(lab, 'span', '', s);
+        ui.ship[s] = r;
+      });
+      ui.place = $(page, 'button', 'btn', 'Place order');
+      ui.place.style.margin = '12px 14px'; ui.place.style.display = 'block';
+      ui.place.onclick = function() {
+        if (bagOk() && ui.name.value === target.name && shipPick === target.ship) core.endEpisode(1.0);
+        else toast(page, 'Check the bag, name and shipping.', true);
+      };
+    }
+  });
+}
+
+window.oracle = function() {
+  if (view === 'list') {
+    if (bag.length && !bagOk()) return {type: 'click', el: ui.bagLink, step_text: 'open the bag to fix it'};
+    if (bagOk()) return {type: 'click', el: ui.bagLink, step_text: 'open the bag', expect: 'The bag page opens.'};
+    return clickOrScroll(ui.view[target.item.id], 'View on ' + target.item.name, 'The product page opens.');
+  }
+  if (view === 'detail') {
+    if (cur !== target.item) return {type: 'click', el: ui.back, step_text: 'click All sneakers'};
+    if (sizePick !== target.size) return clickOrScroll(ui.size[target.size], 'size ' + target.size, 'Size ' + target.size + ' is highlighted.');
+    return clickOrScroll(ui.add, 'Add to bag', 'The bag page opens.');
+  }
+  if (view === 'bag') {
+    for (var i = 0; i < bag.length; i++) {
+      if (!(bag[i].item === target.item && bag[i].size === target.size)) return clickOrScroll(ui.rm[i], 'Remove on the wrong pair', 'The pair leaves the bag.');
+    }
+    if (!bag.length) return {type: 'click', el: ui.back, step_text: 'click Continue shopping'};
+    return clickOrScroll(ui.checkout, 'Checkout', 'The checkout form opens.');
+  }
+  if (!bagOk()) return {type: 'click', el: ui.back, step_text: 'click Back to bag'};
+  var s = typeInto(ui.name, target.name, 'the Full name field');
+  if (s) return s;
+  if (shipPick !== target.ship) return clickOrScroll(ui.ship[target.ship], target.ship, target.ship + ' is selected.');
+  return clickOrScroll(ui.place, 'Place order', 'The order is placed.');
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

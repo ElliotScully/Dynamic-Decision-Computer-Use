@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Tag editor</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "standard", "skills": ["click", "type", "keyboard-shortcut"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #area { font-family: system-ui, sans-serif; }
+  .caption { font-size: 11px; font-weight: 600; margin: 2px 0 4px; }
+  .chips { margin-bottom: 6px; }
+  .chip { display: inline-block; margin: 0 3px 3px 0; padding: 1px 6px; border-radius: 9px; font-size: 10px; color: #fff; }
+  #area input[type=text] { width: 140px; box-sizing: border-box; font-size: 11px; padding: 3px; }
+  .note { font-size: 10px; color: #b3261e; margin-top: 4px; }
+  .save { margin-top: 8px; font-size: 11px; padding: 3px 12px; }
+  .remove { margin-left: 4px; padding: 0 3px; font-size: 9px; }
+</style>
+<script>
+var WORDS = ['red', 'blue', 'urgent', 'draft', 'billing', 'bug', 'idea', 'travel', 'home', 'work'];
+var CAPTIONS = ['Tags', 'Labels', 'Topics'];
+var SAVE_LABELS = ['Save', 'Done', 'Apply'];
+
+var target = null;    // tags the item must have when saved
+var existing = [];    // tags it already has; removing one is allowed
+var chipsEl = null, input = null, saveButton = null;
+
+var chipTexts = function() {
+  return Array.prototype.map.call(chipsEl.querySelectorAll('.chip-text'), function(e) { return e.textContent; });
+}
+
+var addChip = function(text, color) {
+  var chip = d3.select(chipsEl).append('span').attr('class', 'chip').style('background', color);
+  chip.append('span').attr('class', 'chip-text').html(text);
+  chip.append('button').attr('class', 'remove').html('x')
+      .on('click', function() { chipsEl.removeChild(chip.node()); });
+}
+
+var genProblem = function() {
+  var area = d3.select('#area');
+  area.html('');
+  var color = core.sample(['#2f6fed', '#0f8a5f', '#8a3ffc', '#c2410c']);
+  var words = core.shuffle(WORDS.slice());
+  target = words.slice(0, 2);
+  existing = words.slice(2, 2 + core.randi(0, 2));
+
+  area.append('div').attr('class', 'caption').html(core.sample(CAPTIONS));
+  chipsEl = area.append('div').attr('class', 'chips').node();
+  existing.forEach(function(w) { addChip(w, '#777'); });
+  input = area.append('input').attr('type', 'text').node();
+  input.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && input.value.trim() !== '') {
+      addChip(input.value.trim(), color);
+      input.value = '';
+    }
+  });
+  saveButton = area.append('button').attr('class', 'save').html(core.sample(SAVE_LABELS)).node();
+  saveButton.onclick = function() {
+    var have = chipTexts();
+    var allowed = existing.concat(target);
+    var ok = target.every(function(t) { return have.indexOf(t) >= 0; }) &&
+             have.every(function(t, i) { return allowed.indexOf(t) >= 0 && have.indexOf(t) === i; });
+    if (ok) core.endEpisode(1.0);
+    else {  // a wrong save is harmless: say so and the task goes on
+      d3.select('#area').selectAll('.note').remove();
+      d3.select('#area').append('div').attr('class', 'note').html('Not saved');
+    }
+  };
+
+  var templates = [
+    'Add "' + target[0] + '" and "' + target[1] + '", then ' + saveButton.textContent + '.',
+    'Tag it "' + target[0] + '" and "' + target[1] + '" and click ' + saveButton.textContent + '.',
+  ];
+  d3.select('#query').html(core.sample(templates));
+}
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click the ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) {
+    return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  }
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+// next action that makes progress, from the live page state (also after wrong actions)
+window.oracle = function() {
+  var chips = Array.prototype.slice.call(chipsEl.querySelectorAll('.chip'));
+  var have = chipTexts();
+  var allowed = existing.concat(target);
+  for (var i = 0; i < chips.length; i++) {   // a duplicate or unwanted chip: remove it
+    var removeButton = chips[i].querySelector('.remove');
+    if (removeButton && (allowed.indexOf(have[i]) < 0 || have.indexOf(have[i]) !== i)) {
+      return {type: 'click', el: removeButton, step_text: 'remove the extra tag ' + have[i]};
+    }
+  }
+  for (var i = 0; i < target.length; i++) {
+    if (have.indexOf(target[i]) >= 0) continue;
+    if (input.value === target[i]) {
+      return {type: 'press_key', text: 'Enter', step_text: 'press Enter to add the tag',
+              expect: 'The tag ' + target[i] + ' appears as a chip.'};
+    }
+    var step = typeInto(input, target[i], 'the tag field');
+    if (step) return step;
+  }
+  return {type: 'click', el: saveButton, step_text: 'click ' + saveButton.textContent};
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="wrap">
+  <div id="query"></div>
+  <div id="area"></div>
+</div>
+</body>
+</html>

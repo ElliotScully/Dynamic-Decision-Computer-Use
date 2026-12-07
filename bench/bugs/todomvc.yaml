@@ -1,0 +1,236 @@
+# Bugs for the three TodoMVC builds. Flow ids are the ones in bench/flows/todomvc.yaml.
+
+# --- vanilla ES5 ---------------------------------------------------------------------------
+- id: es5-toggle-dead
+  app: todomvc-es5
+  family: dead_control
+  description: "The checkbox of a todo does nothing when clicked."
+  flows: &toggle_flows [todomvc-add-complete-count, todomvc-three-complete-middle, todomvc-filter-active, todomvc-filter-completed, todomvc-clear-completed, todomvc-uncheck]
+  patch:
+    js: "ddcuBug.swallow('.todo-list .toggle');"
+
+- id: es5-clear-button-hidden
+  app: todomvc-es5
+  family: dead_control
+  description: "The Clear completed button is never shown, so completed todos cannot be cleared."
+  flows: [todomvc-clear-completed]
+  patch:
+    source:
+      - {file: view.js, find: "$clearCompleted.style.display = visible ? \"block\" : \"none\";", replace: "$clearCompleted.style.display = \"none\";"}
+
+- id: es5-toggle-wrong-item
+  app: todomvc-es5
+  family: wrong_target
+  description: "Ticking a todo's checkbox completes the next todo in the list instead."
+  flows: [todomvc-three-complete-middle, todomvc-filter-active, todomvc-filter-completed]
+  patch:
+    js: >
+      ddcuBug.on('.todo-list .toggle', function (e, el) {
+        var all = document.querySelectorAll('.todo-list .toggle');
+        var i = [].indexOf.call(all, el);
+        if (all.length > 1) { e.stopImmediatePropagation(); e.preventDefault(); ddcuBug.proxyClick(all[(i + 1) % all.length]); }
+      });
+
+- id: es5-delete-stale
+  app: todomvc-es5
+  family: stale_display
+  description: "Deleting a todo removes it from the data, but the row stays on screen."
+  flows: [todomvc-delete-todo]
+  patch:
+    source:
+      - {file: controller.js, find: "self.view.render(\"removeItem\", id);", replace: ""}
+
+- id: es5-counter-stale
+  app: todomvc-es5
+  family: stale_display
+  description: "The 'items left' counter stops updating after its first change."
+  flows: [todomvc-add-complete-count, todomvc-three-complete-middle, todomvc-clear-completed, todomvc-uncheck]
+  patch:
+    js: "ddcuBug.stale('.todo-count', 1);"
+
+- id: es5-counter-off-by-one
+  app: todomvc-es5
+  family: wrong_value
+  description: "The 'items left' counter shows one less than the real number."
+  flows: [todomvc-add-todo, todomvc-add-complete-count, todomvc-three-complete-middle, todomvc-clear-completed, todomvc-toggle-all]
+  patch:
+    source:
+      - {file: model.js, find: "            callback(todos);", replace: "            todos.active = Math.max(todos.active - 1, 0);\n            callback(todos);"}
+
+- id: es5-counter-overlap
+  app: todomvc-es5
+  family: layout
+  description: "The 'items left' counter is drawn over the filter links, hiding All / Active / Completed."
+  flows: [todomvc-add-todo, todomvc-filter-active]
+  visual_only: true
+  patch:
+    css: ".todoapp .footer .todo-count { position: absolute; left: 150px; z-index: 5; background: #fff; padding: 6px 80px 6px 6px; }"
+
+- id: es5-completed-link-wrong
+  app: todomvc-es5
+  family: wrong_navigation
+  description: "The Completed filter link opens the Active view."
+  flows: [todomvc-filter-completed]
+  patch:
+    js: "ddcuBug.redirect('.filters a[href=\"#/completed\"]', '#/active');"
+
+- id: es5-clear-throws
+  app: todomvc-es5
+  family: console_error
+  description: "Clear completed clears the list, then throws an uncaught TypeError."
+  flows: [todomvc-clear-completed]
+  patch:
+    js: "ddcuBug.throwAfter('.clear-completed');"
+
+# --- jQuery ---------------------------------------------------------------------------------
+- id: jq-enter-dead
+  app: todomvc-jquery
+  family: dead_control
+  description: "Pressing Enter in the new-todo field does not add the todo."
+  flows: &add_flows [todomvc-add-todo, todomvc-add-complete-count, todomvc-three-complete-middle, todomvc-filter-active, todomvc-clear-completed, todomvc-toggle-all, todomvc-delete-todo, todomvc-uncheck]
+  patch:
+    js: "ddcuBug.swallowKey('.new-todo', 'Enter');"
+
+- id: jq-delete-always-last
+  app: todomvc-jquery
+  family: wrong_target
+  description: "The x button of any todo deletes the last todo."
+  flows: [todomvc-delete-todo]
+  patch:
+    source:
+      - {file: app.js, find: "this.todos.splice(this.indexFromEl(e.target), 1);", replace: "this.todos.splice(this.todos.length - 1, 1);"}
+
+- id: jq-clear-completed-wrong
+  app: todomvc-jquery
+  family: wrong_target
+  description: "Clear completed removes the active todos and keeps the completed ones."
+  flows: [todomvc-clear-completed]
+  patch:
+    source:
+      - {file: app.js, find: "this.todos = this.getActiveTodos();\n            this.filter = 'all';", replace: "this.todos = this.getCompletedTodos();\n            this.filter = 'all';"}
+
+- id: jq-delete-stale
+  app: todomvc-jquery
+  family: stale_display
+  description: "A deleted todo stays on screen until the next unrelated change."
+  flows: [todomvc-delete-todo]
+  patch:
+    source:
+      - {file: app.js, find: "this.todos.splice(this.indexFromEl(e.target), 1);\n            this.render();", replace: "this.todos.splice(this.indexFromEl(e.target), 1);"}
+
+- id: jq-text-truncated
+  app: todomvc-jquery
+  family: wrong_value
+  description: "New todos are saved with only their first 4 characters."
+  flows: *add_flows
+  patch:
+    source:
+      - {file: app.js, find: "title: val,", replace: "title: val.slice(0, 4),"}
+
+- id: jq-plural-wrong
+  app: todomvc-jquery
+  family: wrong_value
+  description: "The counter always says 'items', even for 1 item."
+  flows: [todomvc-add-todo, todomvc-delete-todo, todomvc-clear-completed, todomvc-uncheck]
+  patch:
+    source:
+      - {file: app.js, find: "return count === 1 ? word : word + 's';", replace: "return word + 's';"}
+
+- id: jq-active-filter-shows-all
+  app: todomvc-jquery
+  family: wrong_value
+  description: "The Active filter lists every todo, completed ones included."
+  flows: [todomvc-filter-active]
+  patch:
+    source:
+      - {file: app.js, find: "return this.getActiveTodos();\n            }\n\n            if (this.filter === 'completed')", replace: "return this.todos;\n            }\n\n            if (this.filter === 'completed')"}
+
+- id: jq-label-clipped
+  app: todomvc-jquery
+  family: layout
+  description: "Long todo text is clipped to 40 px, so only the first letters can be read."
+  flows: [todomvc-add-todo, todomvc-delete-todo]
+  visual_only: true
+  patch:
+    css: ".todo-list li label { display: block; max-width: 40px; overflow: hidden; white-space: nowrap; }"
+
+- id: jq-all-link-wrong
+  app: todomvc-jquery
+  family: wrong_navigation
+  description: "The Active filter link opens the All view."
+  flows: [todomvc-filter-active]
+  patch:
+    js: "ddcuBug.redirect('.filters a[href=\"#/active\"]', '#/all');"
+
+- id: jq-add-5xx
+  app: todomvc-jquery
+  family: console_error
+  description: "Adding a todo also calls a backend that answers 500."
+  flows: [todomvc-add-todo, todomvc-add-complete-count]
+  patch:
+    js: "ddcuBug.on('.new-todo', function (e) { if (e.key === 'Enter') fetch('/__fault/500', {method: 'POST'}); }, ['keyup']);"
+
+# --- Vue ------------------------------------------------------------------------------------
+- id: vue-clear-dead
+  app: todomvc-vue
+  family: dead_control
+  description: "The Clear completed button does nothing."
+  flows: [todomvc-clear-completed]
+  patch:
+    source:
+      - {file: assets/index-CO9Gq1IP.js, find: "onClick:i[0]||=e=>t.$emit(`delete-completed`)", replace: "onClick:i[0]||=e=>{}"}
+
+- id: vue-toggle-all-first-only
+  app: todomvc-vue
+  family: wrong_target
+  description: "Mark all as complete only completes the first todo."
+  flows: [todomvc-toggle-all]
+  patch:
+    js: >
+      ddcuBug.on('.toggle-all-container label, .toggle-all', function (e) {
+        e.stopImmediatePropagation(); e.preventDefault();
+        ddcuBug.proxyClick(document.querySelector('.todo-list .toggle'));
+      });
+
+- id: vue-counter-plural
+  app: todomvc-vue
+  family: wrong_value
+  description: "The counter always says 'items', even for 1 item."
+  flows: [todomvc-add-todo, todomvc-delete-todo, todomvc-clear-completed, todomvc-uncheck]
+  patch:
+    source:
+      - {file: assets/index-CO9Gq1IP.js, find: "r.value===1?`item`:`items`", replace: "`items`"}
+
+- id: vue-counter-off-by-one
+  app: todomvc-vue
+  family: wrong_value
+  description: "The counter shows one more than the real number of items left."
+  flows: [todomvc-add-todo, todomvc-add-complete-count, todomvc-three-complete-middle, todomvc-delete-todo, todomvc-toggle-all]
+  patch:
+    source:
+      - {file: assets/index-CO9Gq1IP.js, find: "G(`strong`,null,Se(r.value),1)", replace: "G(`strong`,null,Se(r.value+1),1)"}
+
+- id: vue-toggle-throws
+  app: todomvc-vue
+  family: console_error
+  description: "Ticking a todo works, then throws an uncaught TypeError."
+  flows: [todomvc-add-complete-count, todomvc-three-complete-middle, todomvc-uncheck]
+  patch:
+    js: "ddcuBug.throwAfter('.todo-list .toggle');"
+
+- id: vue-label-overlap
+  app: todomvc-vue
+  family: layout
+  description: "The todo text is shifted left under the checkbox."
+  flows: [todomvc-add-todo, todomvc-filter-active]
+  visual_only: true
+  patch:
+    css: ".todo-list li label { margin-left: -42px; }"
+
+- id: vue-active-link-wrong
+  app: todomvc-vue
+  family: wrong_navigation
+  description: "The Active filter link opens the Completed view."
+  flows: [todomvc-filter-active]
+  patch:
+    js: "ddcuBug.redirect('.filters a[href=\"#/active\"]', '#/completed');"

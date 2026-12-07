@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>DNS manager</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "desktop", "skills": ["click", "type", "select-dropdown", "table", "modal-dialog", "search-filter"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  /* desktop size: 800x600 task area, query kept outside the screenshot */
+  #wrap, #sync-task-cover { width: 800px; height: 600px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 810px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 810px; }
+  #area { font-size: 14px; padding: 0; }
+  #area, #area button, #area input, #area select { font-family: system-ui, sans-serif; }
+  .page { color: #1f2328; min-height: 600px; background: #f6f7f9; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .sub { font-weight: 400; font-size: 12px; opacity: .85; }
+  .card { margin: 10px 12px; padding: 12px; background: #fff; border: 1px solid #dde1e6; border-radius: 8px; }
+  .card h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #5b6570; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; font-size: 14px; color: #fff; cursor: pointer; background: #2f6fed; }
+  .btn.ghost { background: #fff; color: #333; border: 1px solid #b9c0c8; }
+  .btn.danger { background: #b3261e; }
+  .btn.small { padding: 4px 9px; font-size: 12px; }
+  .hint { font-size: 12px; color: #77808a; margin: 3px 0; }
+  .toast { font-size: 12px; color: #1a7f4b; margin: 6px 12px; }
+  .field { display: block; margin: 8px 0; font-size: 13px; color: #44505c; }
+  .field input[type=text], .field input[type=password], .field input[type=number] { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #eef0f2; font-size: 14px; }
+  .row:last-child { border-bottom: 0; }
+  .tabs { display: flex; gap: 2px; padding: 0 10px; background: #fff; border-bottom: 1px solid #dde1e6; overflow: hidden; }
+  .tab { padding: 10px 10px; font-size: 13px; color: #5b6570; cursor: pointer; border: 0; background: none; border-bottom: 2px solid transparent; }
+  .tab.on { color: #1f2328; font-weight: 600; }
+  .dialog { position: fixed; left: 24px; top: 190px; width: 752px; padding: 16px; z-index: 20; background: #fff; border: 1px solid #7d8791; border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+  .dialog p { margin: 0 0 12px; font-size: 14px; }
+  .dialog .btn { margin-right: 8px; }
+  .switch { min-width: 44px; padding: 3px 8px; border-radius: 12px; border: 1px solid #b9c0c8; background: #e6e9ec; color: #555; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .switch.on { background: #1a7f4b; color: #fff; border-color: #1a7f4b; }
+  .combo { position: relative; }
+  .combo input { display: block; width: 100%; box-sizing: border-box; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+  .combo .list { border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; margin-top: 2px; max-height: 150px; overflow: hidden; }
+  .combo .opt { padding: 7px 9px; font-size: 13px; cursor: pointer; border-bottom: 1px solid #f0f1f3; }
+  .combo .opt:last-child { border-bottom: 0; }
+  .combo .opt.hi { background: #e3edff; }
+  .stepper { display: inline-flex; align-items: center; gap: 8px; }
+  .stepper .val { min-width: 34px; text-align: center; font-weight: 600; }
+  .stepper .btn { padding: 4px 11px; }
+  .chip { display: inline-block; margin: 0 4px 4px 0; padding: 3px 9px; border-radius: 11px; font-size: 12px; background: #e3edff; color: #1d4aa8; cursor: pointer; border: 0; }
+  .chip.on { background: #2f6fed; color: #fff; }
+  .star { background: none; border: 0; font-size: 26px; color: #c7ccd1; cursor: pointer; padding: 0 2px; }
+  .star.on { color: #e5a400; }
+  .tnode { padding: 5px 0; font-size: 14px; display: flex; align-items: center; }
+  .tnode .tog { width: 22px; text-align: center; color: #5b6570; cursor: pointer; font-size: 12px; }
+  .tnode .nm { cursor: pointer; padding: 2px 6px; border-radius: 4px; }
+  .tnode .nm.sel { background: #2f6fed; color: #fff; }
+  .acc-h { display: block; width: 100%; text-align: left; padding: 11px 12px; font-size: 14px; font-weight: 600; background: #fff; border: 1px solid #dde1e6; border-radius: 6px; margin-top: 6px; cursor: pointer; color: #1f2328; }
+  .acc-b { padding: 10px 12px; border: 1px solid #dde1e6; border-top: 0; background: #fff; border-radius: 0 0 6px 6px; }
+  table.tbl { border-collapse: collapse; width: 100%; font-size: 13px; background: #fff; }
+  .tbl th { text-align: left; padding: 7px 8px; background: #eef0f3; color: #5b6570; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .tbl td { padding: 7px 8px; border-bottom: 1px solid #eef0f2; }
+  .side { float: left; width: 170px; min-height: 600px; background: #20262d; box-sizing: border-box; padding-top: 6px; }
+  .side .nav { display: block; padding: 10px 14px; color: #c5ccd3; font-size: 14px; cursor: pointer; }
+  .side .nav.on { background: #2f3740; color: #fff; font-weight: 600; }
+  .main { margin-left: 170px; }
+
+
+  .ddbtn { display: block; width: 100%; box-sizing: border-box; text-align: left; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; color: #1f2328; cursor: pointer; }
+
+
+  .bar2 { display: flex; gap: 8px; margin: 10px 12px; align-items: center; }
+  .bar2 input[type=text] { padding: 7px 9px; font-size: 13px; border: 1px solid #b9c0c8; border-radius: 6px; width: 200px; }
+  .formline { display: flex; gap: 8px; align-items: flex-end; }
+  .formline label { font-size: 12px; color: #5b6570; display: block; }
+  .formline input[type=text], .formline select { display: block; margin-top: 3px; padding: 7px; font-size: 13px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+
+</style>
+<script>
+
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+};
+var wrapEl = function() { return document.getElementById('wrap'); };
+var say = function(templates) { document.getElementById('query').textContent = core.sample(templates); };
+var cap = function(s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+
+// A scroll step when `el` is not fully inside the visible task area; otherwise null.
+var reveal = function(el) {
+  var w = wrapEl().getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > w.bottom - 2) return {type: 'scroll', el: wrapEl(), text: 'down', step_text: 'scroll down'};
+  if (r.top < w.top + 2) return {type: 'scroll', el: wrapEl(), text: 'up', step_text: 'scroll up'};
+  return null;
+};
+// Click `el`, scrolling to it first when it is off screen.
+var clickStep = function(el, stepText, expect) {
+  return reveal(el) || {type: 'click', el: el, step_text: stepText, expect: expect};
+};
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var r = reveal(el);
+  if (r) return r;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+
+// A confirm dialog inside #area. buttons: [[label, className, handler]]. Returns {box, btns}.
+var openDialog = function(message, buttons) {
+  closeDialog();
+  var box = mk(document.getElementById('area'), 'div', 'dialog');
+  mk(box, 'p', '', message);
+  var btns = {};
+  buttons.forEach(function(b) {
+    var x = mk(box, 'button', 'btn ' + b[1], b[0]);
+    x.onclick = b[2];
+    btns[b[0]] = x;
+  });
+  dialogBtns = btns;
+  return btns;
+};
+var dialogBtns = null;
+var closeDialog = function() {
+  var d = document.querySelector('#area .dialog');
+  if (d) d.parentNode.removeChild(d);
+  dialogBtns = null;
+};
+
+
+
+var ACCENTS = ['#2f6fed', '#0f8a5f', '#8a3ffc', '#c2410c', '#0e7490', '#b4235a'];
+// Fresh page with a coloured top bar inside #area. Returns the page element.
+var startPage = function(title, sub, accent) {
+  var area = document.getElementById('area');
+  area.innerHTML = ''; wrapEl().scrollTop = 0; dialogBtns = null;
+  var page = mk(area, 'div', 'page');
+  var bar = mk(page, 'div', 'topbar'); bar.style.background = accent;
+  mk(bar, 'span', '', title);
+  if (sub) mk(bar, 'span', 'sub', sub);
+  return page;
+};
+// Oracle step that empties a text field; null once it is empty.
+var clearField = function(el, what) {
+  if (el.value === '') return null;
+  var r = reveal(el); if (r) return r;
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the text in ' + what};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the text in ' + what};
+};
+
+// Custom dropdown (a native <select> is not a candidate): a button plus a list of option rows.
+var makeDropdown = function(parent, options, value, onPick) {
+  var d = {value: value, open: false, root: mk(parent, 'div', 'combo'), btn: null, list: null, opts: {}};
+  d.btn = mk(d.root, 'button', 'ddbtn', '');
+  var render = function() {
+    d.btn.textContent = d.value + ' ▾';
+    if (d.list) { d.root.removeChild(d.list); d.list = null; }
+    d.opts = {};
+    if (!d.open) return;
+    d.list = mk(d.root, 'div', 'list');
+    options.forEach(function(o) {
+      var r = mk(d.list, 'div', 'opt' + (o === d.value ? ' hi' : ''), o);
+      r.onclick = function() { d.value = o; d.open = false; render(); if (onPick) onPick(o); };
+      d.opts[o] = r;
+    });
+  };
+  d.btn.onclick = function() { d.open = !d.open; render(); };
+  render();
+  return d;
+};
+// Oracle step: open the dropdown, then click the wanted option. Null when it already has the value.
+var dropdownStep = function(d, target, what) {
+  if (d.value === target) return null;
+  if (!d.open) return clickStep(d.btn, 'open the ' + what + ' dropdown', 'The ' + what + ' options are listed.');
+  return clickStep(d.opts[target], 'choose ' + target, what + ' is ' + target + '.');
+};
+
+
+var TYPES = ['A', 'AAAA', 'CNAME', 'MX', 'TXT'];
+var HOSTS = ['www', 'api', 'mail', 'staging', 'docs', 'status', 'cdn'];
+var NAVS = ['Overview', 'Records', 'Nameservers', 'DNSSEC'];
+var recs = [], goal = null, nav = '', accent = '', navEls = {}, ui = {}, delBtns = [], addBtn = null, filterInput = null, note = null, domain = '', mode = 'add', filterWord = '';
+
+var genProblem = function() {
+  accent = core.sample(ACCENTS); nav = core.sample(NAVS);
+  domain = core.sample(['acme.dev', 'northwind.io', 'brightlabs.net', 'orbit.cloud']);
+  var hs = core.shuffle(HOSTS.slice());
+  recs = [0, 1, 2, 3, 4].map(function(i) { return {host: hs[i], type: core.sample(['A', 'CNAME', 'TXT', 'MX']), value: core.sample(['203.0.113.', '198.51.100.', '192.0.2.']) + core.randi(2, 250), initial: true}; });
+  mode = core.sample(['add', 'delete', 'add']);
+  if (mode === 'add') {
+    goal = {host: hs[5], type: core.sample(['A', 'AAAA', 'CNAME']), value: ''};
+    goal.value = goal.type === 'A' ? '203.0.113.' + core.randi(2, 250) : goal.type === 'AAAA' ? '2001:db8::' + core.randi(2, 90) : core.sample(['lb', 'edge', 'app']) + '.' + domain + '.';
+    say([
+      'Add a ' + goal.type + ' record for host "' + goal.host + '" pointing to "' + goal.value + '" (record type ' + goal.type + ').',
+      'Create DNS record: host "' + goal.host + '", type ' + goal.type + ', value "' + goal.value + '". Click Add record.',
+    ]);
+  } else {
+    var victim = recs[core.randi(0, recs.length)];
+    goal = {host: victim.host};
+    filterWord = '';
+    say([
+      'Delete the DNS record for ' + victim.host + '.' + domain + ' (confirm the deletion).',
+      'Remove the ' + victim.host + ' record from ' + domain + '. Use the filter box with "' + victim.host + '" if you like, then confirm.',
+    ]);
+  }
+  draw();
+}
+
+var draw = function() {
+  closeDialog();
+  var keep = filterInput ? filterInput.value : '';
+  var page = startPage('DNS', domain, accent);
+  var side = mk(page, 'div', 'side'); navEls = {};
+  NAVS.forEach(function(n) { var b = mk(side, 'div', 'nav' + (n === nav ? ' on' : ''), n); b.onclick = function() { nav = n; draw(); }; navEls[n] = b; });
+  var main = mk(page, 'div', 'main'); delBtns = []; ui = {}; filterInput = null;
+  if (nav !== 'Records') { var c = mk(main, 'div', 'card'); mk(c, 'h3', '', nav); mk(c, 'p', 'hint', nav === 'Overview' ? '5 records · propagation complete' : 'Managed by your registrar.'); return; }
+  var fb = mk(main, 'div', 'bar2'); filterInput = mk(fb, 'input'); filterInput.type = 'text'; filterInput.placeholder = 'Filter records'; filterInput.value = keep;
+  filterInput.oninput = function() { fillRows(); };
+  var tw = mk(main, 'div', 'card'); tbody = mk(mk(tw, 'table', 'tbl'), 'tbody');
+  fillRows();
+  var fc = mk(main, 'div', 'card'); mk(fc, 'h3', '', 'Add record');
+  var fl = mk(fc, 'div', 'formline');
+  var a = mk(fl, 'label', '', 'Host'); ui.host = mk(a, 'input'); ui.host.type = 'text'; ui.host.placeholder = 'subdomain';
+  var b2 = mk(fl, 'div', '', 'Type'); b2.style.cssText = 'font-size:12px;color:#5b6570;width:90px'; ui.type = makeDropdown(b2, TYPES, 'A', null);
+  var c2 = mk(fl, 'label', '', 'Value'); ui.value = mk(c2, 'input'); ui.value.type = 'text'; ui.value.placeholder = 'target';
+  addBtn = mk(fl, 'button', 'btn', 'Add record');
+  note = mk(fc, 'p', 'hint', '');
+  addBtn.onclick = function() {
+    if (!ui.host.value || !ui.value.value) { note.textContent = 'Host and value are required.'; return; }
+    recs.push({host: ui.host.value, type: ui.type.value, value: ui.value.value, initial: false});
+    if (mode === 'add' && recs.some(function(r) { return !r.initial && r.host === goal.host && r.type === goal.type && r.value === goal.value; }) && recs.every(function(r) { return r.initial || (r.host === goal.host && r.type === goal.type && r.value === goal.value); })) core.endEpisode(1.0);
+    else draw();
+  };
+};
+var tbody = null;
+var fillRows = function() {
+  tbody.innerHTML = ''; delBtns = [];
+  var q = filterInput ? filterInput.value.toLowerCase() : '';
+  recs.forEach(function(r, i) {
+    if (q && (r.host + r.type + r.value).toLowerCase().indexOf(q) < 0) return;
+    var tr = mk(tbody, 'tr'); mk(mk(tr, 'td'), 'span', '', r.host); mk(mk(tr, 'td'), 'span', '', r.type); mk(mk(tr, 'td'), 'span', '', r.value);
+    var b = mk(mk(tr, 'td'), 'button', 'btn ghost small', 'Delete');
+    b.onclick = function() {
+      pendingRec = r;
+      openDialog('Delete the record for ' + r.host + '.' + domain + '?', [['Cancel', 'ghost', function() { pendingRec = null; closeDialog(); }], ['Delete', 'danger', function() {
+        recs.splice(recs.indexOf(r), 1); pendingRec = null;
+        if (mode === 'delete' && r.host === goal.host) core.endEpisode(1.0); else core.endEpisode(-1.0);
+      }]]);
+    };
+    delBtns.push({rec: r, el: b});
+  });
+};
+var pendingRec = null;
+var wrongNew = function() { return recs.filter(function(r) { return !r.initial && !(mode === 'add' && r.host === goal.host && r.type === goal.type && r.value === goal.value); })[0]; };
+
+window.oracle = function() {
+  if (pendingRec && dialogBtns) {
+    var ok = mode === 'delete' && pendingRec.host === goal.host;
+    return ok ? {type: 'click', el: dialogBtns['Delete'], step_text: 'click Delete', expect: 'The record is removed.'} : {type: 'click', el: dialogBtns['Cancel'], step_text: 'cancel this deletion'};
+  }
+  if (nav !== 'Records') return {type: 'click', el: navEls['Records'], step_text: 'open Records', expect: 'The record table is shown.'};
+  var bad = wrongNew();
+  if (bad) {
+    var q = filterInput.value; if (q) { var c = clearField(filterInput, 'the filter box'); if (c) return c; }
+    var d = delBtns.filter(function(x) { return x.rec === bad; })[0];
+    return clickStep(d.el, 'delete the extra record ' + bad.host);
+  }
+  if (mode === 'delete') {
+    var want = goal.host;
+    if (filterInput.value !== '' && filterInput.value !== want) { var c2 = clearField(filterInput, 'the filter box'); if (c2) return c2; }
+    var row = delBtns.filter(function(x) { return x.rec.host === want; })[0];
+    if (!row) return typeInto(filterInput, want, 'the filter box');
+    return clickStep(row.el, 'delete the ' + want + ' record', 'A confirmation dialog opens.');
+  }
+  var s = typeInto(ui.host, goal.host, 'the host field'); if (s) return s;
+  var dd = dropdownStep(ui.type, goal.type, 'record type'); if (dd) return dd;
+  s = typeInto(ui.value, goal.value, 'the value field'); if (s) return s;
+  return clickStep(addBtn, 'click Add record', 'The record is added.');
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Event with location</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "desktop", "skills": ["click", "type", "copy-paste", "scroll"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 800px; height: 600px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 810px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 810px; }
+  #area { font-size: 14px; padding: 0; }
+  * { box-sizing: border-box; }
+  #area { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #222; }
+  #area button { font-family: inherit; font-size: 14px; cursor: pointer; }
+  #area input[type=text] { font-family: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #bbb; border-radius: 6px; }
+  .dd { display: block; margin: 4px 0; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dd-list { border: 1px solid #ccc; border-radius: 6px; background: #fff; margin-top: 2px; }
+  .dd-opt { display: block; width: 100%; text-align: left; padding: 7px 10px; background: #fff; border: 0; border-bottom: 1px solid #eee; }
+  .dp { display: block; margin: 4px 0; }
+  .dp-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dp-pop { border: 1px solid #ccc; border-radius: 8px; background: #fff; margin-top: 2px; padding: 8px; }
+  .dp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .dp-head button { border: 1px solid #ccc; background: #fff; border-radius: 4px; padding: 2px 10px; }
+  .dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .dp-day { padding: 5px 0; text-align: center; background: #fff; border: 0; border-radius: 4px; font-size: 13px; }
+  .dp-day.sel { background: #2f6fed; color: #fff; }
+  .dp-wd { text-align: center; font-size: 11px; color: #888; }
+  .dlg-back { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,.35); z-index: 5; }
+  .dlg { position: absolute; z-index: 6; background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+  .dlg h3 { margin: 0 0 8px; font-size: 16px; }
+  .top { padding: 12px 18px; color: #fff; font-weight: 700; font-size: 16px; }
+  .cols { display: flex; gap: 18px; padding: 14px 18px; }
+  .pane { flex: 1; }
+  .pane h3 { margin: 0 0 10px; font-size: 15px; }
+  .contact { padding: 8px 10px; border: 1px solid #e2e2e2; border-radius: 8px; margin-bottom: 8px; }
+  .contact .n { display: block; font-weight: 600; }
+  .contact input { display: block; width: 100%; margin-top: 4px; font-size: 12px !important; background: #fafafa; }
+  .form .l { display: block; font-size: 12px; color: #666; margin: 10px 0 3px; }
+  .form input[type=text] { width: 100%; }
+  .err { color: #a3231a; font-size: 12px; min-height: 16px; margin-top: 8px; }
+  .save { margin-top: 8px; padding: 9px 22px; border: 0; border-radius: 6px; color: #fff; }
+</style>
+<script>
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// create an element (with class and text) under parent
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+// click `el`, or scroll its container first (default #wrap) when `el` is outside the visible part
+var act = function(el, step, expect, box) {
+  box = box || document.getElementById('wrap');
+  var r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if (r.bottom > b.bottom) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + step};
+  if (r.top < b.top) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + step};
+  return {type: 'click', el: el, step_text: step, expect: expect};
+}
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+// Same as typeInto, but scrolls to the field first when it is out of view
+var typeVisible = function(el, text, what) {
+  var step = typeInto(el, text, what);
+  if (!step) return null;
+  var a = act(el, what);
+  return a.type === 'scroll' ? a : step;
+}
+
+// d3 v3 drag that tells where the pointer was released: onDrop(clientX, clientY)
+var makeDraggable = function(el, onDrop) {
+  d3.select(el).call(d3.behavior.drag().on('dragend', function() {
+    var e = d3.event.sourceEvent;
+    if (e) onDrop(e.clientX, e.clientY);
+  }));
+}
+
+// the element of `els` whose box contains the point, or null
+var hitTest = function(els, x, y) {
+  for (var i = 0; i < els.length; i++) {
+    var r = els[i].getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return els[i];
+  }
+  return null;
+}
+var PEOPLE = [['Dr. Maya Chen', '48 Harbor Lane, Suite 3'], ['Tomas Ruiz', '17 Orchard Row'], ['Priya Nair', '902 Linden Avenue'], ['Leo Fischer', '5 Quarry Street, Floor 2'],
+  ['Studio Nine', '210 Mill Road, Unit 9'], ['Aunt Rosa', '33 Juniper Court']];
+var EVENTS = ['Checkup', 'Lunch meeting', 'Piano lesson pickup', 'Team workshop', 'Birthday dinner', 'Paperwork signing'];
+var people = [], goal = null, copied = null, ui = {}, accent = '';
+
+document.addEventListener('copy', function(e) {
+  var t = e.target;
+  if (t && typeof t.value === 'string') copied = t.value.substring(t.selectionStart, t.selectionEnd);
+}, true);
+
+var genProblem = function() {
+  accent = core.sample(['#33415c', '#1d6f5f', '#7a4b94', '#9a3b2e']);
+  people = core.shuffle(PEOPLE.slice()).slice(0, 5);
+  var p = core.sample(people);
+  goal = {who: p, title: core.sample(EVENTS)}; copied = null;
+  var area = document.getElementById('area'); area.innerHTML = '';
+  ui = {addr: {}};
+  var top = mk(area, 'div', 'top', 'Planner'); top.style.background = accent;
+  var cols = mk(area, 'div', 'cols');
+  var left = mk(cols, 'div', 'pane'); mk(left, 'h3', '', 'Contacts');
+  people.forEach(function(c) {
+    var r = mk(left, 'div', 'contact'); mk(r, 'span', 'n', c[0]);
+    var a = mk(r, 'input'); a.type = 'text'; a.value = c[1]; a.readOnly = true; ui.addr[c[0]] = a;
+  });
+  var right = mk(cols, 'div', 'pane form'); mk(right, 'h3', '', 'New event');
+  mk(right, 'span', 'l', 'Title'); ui.title = mk(right, 'input'); ui.title.type = 'text';
+  mk(right, 'span', 'l', 'Location'); ui.loc = mk(right, 'input'); ui.loc.type = 'text'; ui.loc.placeholder = 'Add a place';
+  ui.err = mk(right, 'div', 'err', '');
+  ui.save = mk(right, 'button', 'save', 'Save event'); ui.save.style.background = accent;
+  ui.save.onclick = function() {
+    if (ui.title.value === goal.title && ui.loc.value === goal.who[1]) core.endEpisode(1.0);
+    else ui.err.textContent = 'Title or location is not right yet.';
+  };
+  d3.select('#query').html(core.sample([
+    'Create an event titled "' + goal.title + '" and use ' + goal.who[0] + '\'s address from Contacts as the location (copy and paste it).',
+    'New event "' + goal.title + '": copy the address of ' + goal.who[0] + ' into the Location field, then save.',
+    'Save "' + goal.title + '" at the place where ' + goal.who[0] + ' lives. Copy the address from their contact card.']));
+}
+
+window.oracle = function() {
+  var addr = goal.who[1], a = ui.addr[goal.who[0]];
+  var s = typeInto(ui.title, goal.title, 'the title field');
+  if (s && ui.title.value !== goal.title) return s;
+  if (ui.loc.value === addr) return {type: 'click', el: ui.save, step_text: 'click Save event', expect: 'The event is saved.'};
+  if (ui.loc.value !== '') {
+    if (document.activeElement !== ui.loc) return {type: 'click', el: ui.loc, step_text: 'click the Location field to clear it'};
+    if (ui.loc.selectionStart !== 0 || ui.loc.selectionEnd !== ui.loc.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+    return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+  }
+  if (copied !== addr) {
+    if (document.activeElement !== a) return {type: 'click', el: a, step_text: 'click the address of ' + goal.who[0]};
+    if (a.selectionStart !== 0 || a.selectionEnd !== a.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the whole address'};
+    return {type: 'press_key', text: 'Ctrl+C', step_text: 'copy the address', expect: 'The address is on the clipboard.'};
+  }
+  if (document.activeElement !== ui.loc) return {type: 'click', el: ui.loc, step_text: 'click the Location field'};
+  return {type: 'press_key', text: 'Ctrl+V', step_text: 'paste the address', expect: 'The Location field shows the address.'};
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

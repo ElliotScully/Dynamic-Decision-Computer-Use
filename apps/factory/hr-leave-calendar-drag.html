@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Leave calendar</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "desktop", "skills": ["click", "drag"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 800px; height: 600px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 810px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 810px; }
+  #area { font-size: 14px; padding: 0; }
+  * { box-sizing: border-box; }
+  #area { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #1f2328; }
+  #area button { font-family: inherit; cursor: pointer; }
+  #area input[type=text] { font-family: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #b9bec7; border-radius: 6px; background: #fff; width: 100%; }
+  .page { --accent: #2563eb; min-height: 600px; background: #f4f5f7; font-size: 14px; }
+  .page.mob { display: flex; flex-direction: column; }
+  .page.desk { display: flex; }
+  .top { background: var(--accent); color: #fff; padding: 13px 16px; display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 16px; }
+  .top .sub { font-size: 12px; font-weight: 400; opacity: .85; }
+  .body { padding: 10px 12px; flex: 1; min-width: 0; }
+  .desk .body { padding: 12px 16px; }
+  .dense .card { padding: 7px 10px; }
+  .side { width: 140px; background: #1f2937; color: #fff; padding: 12px 0; flex: none; }
+  .side .brand { padding: 4px 16px 12px; font-weight: 700; font-size: 15px; }
+  .nav-item { display: block; width: 100%; text-align: left; background: transparent; border: 0; color: #cbd5e1; padding: 9px 16px; font-size: 14px; }
+  .nav-item.on { background: rgba(255,255,255,.15); color: #fff; font-weight: 600; }
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .mtop { display: flex; justify-content: space-between; padding: 12px 16px; background: #fff; border-bottom: 1px solid #dde0e5; font-weight: 600; font-size: 16px; }
+  .mtop .sub { font-size: 12px; font-weight: 400; color: #667; }
+  .tabbar { display: flex; border-top: 1px solid #d8dbe0; background: #fff; }
+  .tabbar .nav-item { flex: 1; text-align: center; color: #667; padding: 11px 0; font-size: 13px; border-top: 2px solid transparent; }
+  .tabbar .nav-item.on { color: var(--accent); background: #fff; border-top-color: var(--accent); }
+  .stub { padding: 30px 16px; color: #667; text-align: center; }
+  .h { margin: 6px 0 6px; font-size: 13px; font-weight: 600; color: #4a5263; text-transform: uppercase; letter-spacing: .04em; }
+  .card { background: #fff; border: 1px solid #dde0e5; border-radius: 8px; padding: 10px 12px; margin: 0 0 8px; }
+  .card .t { display: block; font-weight: 600; font-size: 14px; }
+  .card .m { display: block; font-size: 12px; color: #667; margin-top: 2px; }
+  .btn { padding: 9px 14px; border: 1px solid transparent; border-radius: 6px; background: #e6e8ec; color: #1f2328; font-size: 14px; }
+  .btn.pri { background: var(--accent); color: #fff; }
+  .btn.dan { background: #b3261e; color: #fff; }
+  .btn.sm { padding: 4px 9px; font-size: 12px; }
+  .btn.ghost { background: #fff; border-color: #b9bec7; }
+  .btns { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; align-items: center; }
+  .note { margin: 8px 0; padding: 8px 10px; border-radius: 6px; font-size: 13px; }
+  .note.err { background: #fde8e6; color: #9b1c14; border: 1px solid #f3b8b3; }
+  .note.ok { background: #e3f4ea; color: #145a32; border: 1px solid #a9dcbd; }
+  .note.info { background: #e8eefc; color: #1e3a8a; border: 1px solid #b6c6f2; }
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid #cdd1d8; margin-bottom: 8px; }
+  .tab { padding: 8px 12px; background: transparent; border: 0; border-bottom: 2px solid transparent; font-size: 14px; color: #556; }
+  .tab.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  .crow { display: flex; align-items: center; gap: 10px; padding: 8px 4px; font-size: 14px; }
+  .crow input { width: 18px; height: 18px; flex: none; margin: 0; }
+  .crow .grow { flex: 1; min-width: 0; }
+  .crow .sm { font-size: 12px; color: #667; display: block; }
+  .tbl-wrap { overflow: hidden; background: #fff; border: 1px solid #dde0e5; border-radius: 8px; }
+  .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .tbl th { text-align: left; padding: 8px 8px; background: #eceff3; color: #444; font-weight: 600; border-bottom: 1px solid #dde0e5; }
+  .tbl th.sortable { cursor: pointer; }
+  .tbl td { padding: 7px 8px; border-bottom: 1px solid #eef0f3; vertical-align: middle; }
+  .tbl td input[type=checkbox], .tbl th input[type=checkbox] { width: 17px; height: 17px; margin: 0; }
+  .tbl tr.sel td { background: #eaf1fe; }
+  .badge { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 9px; background: #e4e7ee; color: #444; }
+  .badge.g { background: #d9f0e2; color: #14532d; }
+  .badge.r { background: #fbdcd9; color: #9b1c14; }
+  .badge.y { background: #fdf0c8; color: #6b4e00; }
+  .ov { position: fixed; left: 0; top: 0; width: 800px; height: 600px; background: rgba(0,0,0,.4); z-index: 30; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .dlg { background: #fff; border-radius: 10px; padding: 16px; width: 100%; max-width: 340px; box-shadow: 0 8px 28px rgba(0,0,0,.3); }
+  .dlg-title { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+  .dlg-text { margin: 0 0 10px; color: #444; }
+  .dlg-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+  .field { display: block; margin: 8px 0; font-size: 13px; color: #444; }
+  .field span { display: block; margin-bottom: 3px; }
+  .dd { position: relative; margin: 6px 0; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #b9bec7; border-radius: 6px; font-size: 14px; }
+  .dd-list { border: 1px solid #b9bec7; border-radius: 6px; background: #fff; margin-top: 2px; }
+  .dd-opt { display: block; width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 0; border-bottom: 1px solid #eee; font-size: 14px; }
+  .dd-opt.on { background: #eaf1fe; font-weight: 600; }
+  .chip { background: #fff; border: 1px solid #cdd1d8; border-radius: 16px; padding: 5px 11px; margin: 3px; display: inline-block; cursor: grab; font-size: 13px; }
+  .zone { background: #eceff3; border: 1px dashed #aab0bb; border-radius: 8px; padding: 6px; margin-bottom: 8px; min-height: 40px; }
+  .zone-h { display: block; font-weight: 600; font-size: 13px; padding: 3px 4px 6px; color: #3d4452; }
+  .drow { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid #dde0e5; border-radius: 8px; padding: 9px 10px; margin-bottom: 6px; cursor: grab; }
+  .drow .grip { color: #99a; font-size: 16px; }
+  .drow .grow { flex: 1; min-width: 0; }
+  .drow .t { display: block; font-weight: 600; }
+  .drow .m { display: block; font-size: 12px; color: #667; }
+
+  .wrapcal { display: flex; gap: 10px; align-items: flex-start; }
+  .pending { width: 150px; flex: none; }
+  .cal { flex: 1; min-width: 0; }
+  .weekrow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 4px; }
+  .weekrow .zone { margin: 0; min-height: 78px; padding: 3px; }
+  .weekrow .chip { font-size: 11px; padding: 3px 6px; display: block; margin: 2px 0; border-radius: 10px; }
+</style>
+<script>
+var SIZE = "desktop";
+// ---- shared helpers (the same in every hr- app) ----
+var DESK = SIZE === 'desktop';
+var PAGE = null, S = null, T = null, ui = {}, LOOK = {}, wrapEl = null, LASTUP = null;
+var NAV = {cur: null, home: null, items: {}};
+var ACC = ['#2563eb', '#0f766e', '#7c3aed', '#b45309', '#be185d', '#1d4ed8', '#047857', '#c2410c'];
+var PEOPLE = ['Maya Brooks', 'Sam Ortega', 'Priya Nair', 'Leo Fischer', 'Hana Sato', 'Omar Haddad', 'Grace Liu', 'Tomas Novak',
+  'Aisha Khan', 'Noah Bennett', 'Elena Rossi', 'Ravi Menon', 'Chloe Martin', 'Jonas Berg', 'Fatima Zahra', 'Diego Alvarez',
+  'Nora Lindqvist', 'Ethan Walsh', 'Mei Tanaka', 'Lucas Moreau', 'Zoe Adeyemi', 'Victor Hugo', 'Ida Kowalski', 'Kai Nakamura'];
+var TEAMS = ['Engineering', 'Design', 'Sales', 'Support', 'Finance', 'Operations'];
+var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+var E = function(tag, cls, text, parent) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== null && text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+var pickN = function(n, list) { return core.shuffle(list.slice()).slice(0, n); }
+var look = function() {   // call first in genProblem
+  LOOK = {accent: core.sample(ACC), dense: core.randi(0, 2) === 1};
+  NAV = {cur: null, home: null, items: {}, real: []};
+  wrapEl = document.getElementById('wrap');
+  wrapEl.scrollTop = 0;
+}
+var done = function(ok) { core.endEpisode(ok ? 1.0 : -1.0); }
+var cap = function(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+var listAnd = function(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+var first = function(n) { return n.split(' ')[0]; }
+
+// rebuild the page from S (keeps the scroll position); render() is defined by the app
+var draw = function() {
+  var area = document.getElementById('area'), st = wrapEl.scrollTop;
+  area.innerHTML = '';
+  PAGE = E('div', 'page ' + (DESK ? 'desk' : 'mob') + (LOOK.dense ? ' dense' : ''), null, area);
+  PAGE.style.setProperty('--accent', LOOK.accent);
+  ui = {};
+  render();
+  wrapEl.scrollTop = st;
+}
+
+// page chrome: o = {title, sub, nav: [labels], home}. Returns the body element, or null while a stub tab is open.
+var shell = function(o) {
+  if (NAV.cur === null) NAV.cur = o.home;
+  NAV.home = o.home; NAV.items = {}; NAV.real = o.real || [];
+  var navBtn = function(label, parent) {
+    var b = E('button', 'nav-item' + (NAV.cur === label ? ' on' : ''), label, parent);
+    b.onclick = function() { NAV.cur = label; draw(); };
+    NAV.items[label] = b;
+  };
+  var body;
+  if (DESK) {
+    var side = E('div', 'side', null, PAGE);
+    E('div', 'brand', o.brand || 'PeopleHub', side);
+    o.nav.forEach(function(l) { navBtn(l, side); });
+    var main = E('div', 'main', null, PAGE);
+    var mtop = E('div', 'mtop', null, main);
+    E('span', null, o.title, mtop); E('span', 'sub', o.sub || '', mtop);
+    body = E('div', 'body', null, main);
+  } else {
+    var top = E('div', 'top', null, PAGE);
+    E('span', null, o.title, top); E('span', 'sub', o.sub || '', top);
+    body = E('div', 'body', null, PAGE);
+    var bar = E('div', 'tabbar', null, PAGE);
+    o.nav.forEach(function(l) { navBtn(l, bar); });
+  }
+  if (NAV.cur !== o.home && NAV.real.indexOf(NAV.cur) < 0) { E('div', 'stub', 'Nothing to show in ' + NAV.cur + ' yet.', body); return null; }
+  return body;
+}
+var navFix = function() {
+  if (NAV.cur === NAV.home || NAV.real.indexOf(NAV.cur) >= 0) return null;
+  return act(NAV.items[NAV.home], 'open ' + NAV.home, NAV.home + ' is shown.');
+}
+var Btn = function(parent, label, kind, fn) {
+  var b = E('button', 'btn ' + (kind || ''), label, parent);
+  b.onclick = fn;
+  return b;
+}
+var Check = function(parent, label, checked, onchange) {   // -> input; label text is a sibling span
+  var l = E('label', 'crow', null, parent);
+  var i = E('input', null, null, l);
+  i.type = 'checkbox'; i.checked = !!checked;
+  i.onchange = function() { onchange(i.checked); };
+  E('span', 'grow', label, l);
+  return i;
+}
+var Field = function(parent, label, placeholder, value) {
+  var l = E('label', 'field', null, parent);
+  E('span', null, label, l);
+  var i = E('input', null, null, l);
+  i.type = 'text'; i.placeholder = placeholder || ''; i.value = value || '';
+  return i;
+}
+var Note = function(parent) {   // shows S.note = {kind, text} when set
+  if (S && S.note) E('div', 'note ' + S.note.kind, S.note.text, parent);
+}
+var Tabs = function(parent, labels, cur, onpick) {
+  var t = {btns: {}};
+  var row = E('div', 'tabs', null, parent);
+  labels.forEach(function(l) {
+    var b = E('button', 'tab' + (l === cur ? ' on' : ''), l, row);
+    b.onclick = function() { onpick(l); };
+    t.btns[l] = b;
+  });
+  return t;
+}
+// button + option list; open state lives in S.open[id]
+var Menu = function(parent, id, options, value, placeholder, onpick) {
+  var m = {btn: null, items: {}, id: id, value: value, open: !!(S.open && S.open[id])};
+  var box = E('div', 'dd', null, parent);
+  m.btn = E('button', 'dd-btn', (value || placeholder) + ' ▾', box);
+  m.btn.onclick = function() { S.open = S.open || {}; S.open[id] = !S.open[id]; draw(); };
+  if (m.open) {
+    var list = E('div', 'dd-list', null, box);
+    options.forEach(function(o) {
+      var b = E('button', 'dd-opt' + (o === value ? ' on' : ''), o, list);
+      b.onclick = function() { S.open[id] = false; onpick(o); };
+      m.items[o] = b;
+    });
+  }
+  return m;
+}
+var setMenu = function(m, value, what) {   // oracle step, null when already chosen
+  if (m.value === value) return null;
+  if (!m.open) return act(m.btn, 'open the ' + what + ' menu', 'The ' + what + ' options are listed.');
+  return act(m.items[value], 'choose ' + value, 'The ' + what + ' shows ' + value + '.');
+}
+// o: {title, text, build(body), buttons: [{label, kind, fn}]} -> {btns, body}
+var Modal = function(o) {
+  var ov = E('div', 'ov', null, PAGE);
+  var d = E('div', 'dlg', null, ov);
+  E('div', 'dlg-title', o.title, d);
+  if (o.text) E('p', 'dlg-text', o.text, d);
+  var m = {btns: {}, body: E('div', null, null, d)};
+  if (o.build) o.build(m.body, m);
+  var row = E('div', 'dlg-btns', null, d);
+  o.buttons.forEach(function(b) { m.btns[b.label] = Btn(row, b.label, b.kind, b.fn); });
+  return m;
+}
+// table: cols = [{label, sort: fn(a, b)|null, w}], returns {tb, th: {label: el}}
+var Table = function(parent, cols, onsort, sortState) {
+  var wrap = E('div', 'tbl-wrap', null, parent);
+  var tbl = E('table', 'tbl', null, wrap);
+  var head = E('tr', null, null, E('thead', null, null, tbl));
+  var t = {th: {}, tb: E('tbody', null, null, tbl), head: head};
+  cols.forEach(function(c) {
+    var arrow = sortState && sortState.key === c.label ? (sortState.dir > 0 ? ' ↑' : ' ↓') : '';
+    var h = E('th', c.sort ? 'sortable' : '', c.label + arrow, head);
+    if (c.w) h.style.width = c.w;
+    if (c.sort) h.onclick = function() { onsort(c.label); };
+    t.th[c.label] = h;
+  });
+  return t;
+}
+
+// ---- oracle helpers ----
+var scrollersOf = function(el) {
+  var out = [];
+  for (var p = el.parentElement; p; p = p.parentElement) {
+    var o = getComputedStyle(p).overflowY;
+    if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) out.push(p);
+  }
+  return out;
+}
+// click `el`, or scroll its container first when it is not fully on screen
+var act = function(el, step, expect) {
+  var s = reveal(el, step);
+  return s || {type: 'click', el: el, step_text: step, expect: expect};
+}
+var reveal = function(el, step) {   // a scroll step when el is out of view, else null
+  var r = el.getBoundingClientRect(), sc = scrollersOf(el);
+  for (var i = 0; i < sc.length; i++) {
+    var b = sc[i].getBoundingClientRect();
+    if (r.bottom > b.bottom - 1) return {type: 'scroll', el: sc[i], text: 'down', step_text: 'scroll down to ' + step};
+    if (r.top < b.top + 1) return {type: 'scroll', el: sc[i], text: 'up', step_text: 'scroll up to ' + step};
+  }
+  return null;
+}
+var dragAct = function(el, target, step, expect) {
+  return reveal(el, step) || reveal(target, step) || {type: 'drag', el: el, target: target, step_text: step, expect: expect};
+}
+var typeInto = function(el, text, what) {   // null when el already holds text
+  var s = reveal(el, what);
+  if (s) return s;
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+var setCheck = function(input, want, what) {   // null when already right
+  if (input.checked === want) return null;
+  return act(input, (want ? 'tick ' : 'untick ') + what, what + ' is ' + (want ? 'checked.' : 'unchecked.'));
+}
+
+// ---- drag support: items call onDrop(elementUnderPointer) after a drag ----
+document.addEventListener('mouseup', function(e) { LASTUP = e; }, true);
+var Draggable = function(el, onDrop) {
+  d3.select(el).call(d3.behavior.drag().on('dragend', function() {
+    if (!LASTUP) return;
+    var u = document.elementFromPoint(LASTUP.clientX, LASTUP.clientY);
+    if (u) onDrop(u);
+  }));
+}
+var closestAttr = function(el, attr) { return el && el.closest ? el.closest('[' + attr + ']') : null; }
+
+var DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+var genProblem = function() {
+  look();
+  var names = pickN(3, PEOPLE), dates = [];
+  for (var w = 0; w < 3; w++) for (var d = 0; d < 5; d++) dates.push({key: w + '-' + d, dow: DOW[d], num: 2 + w * 7 + d, week: w, d: d});
+  var phr = function(c) {
+    var opts = ['on ' + c.dow + ' Dec ' + c.num];
+    if (c.week === 0) opts.push('on the first ' + c.dow + ' shown');
+    if (c.week === 2) opts.push('on the last ' + c.dow + ' shown');
+    return core.sample(opts);
+  };
+  var chosen = pickN(2, dates), who = names.slice(0, 2), goal = {};
+  names.forEach(function(n) { goal[n] = 'pool'; });
+  who.forEach(function(n, i) { goal[n] = chosen[i].key; });
+  var place = {}; names.forEach(function(n) { place[n] = 'pool'; });
+  S = {names: names, dates: dates, place: place, note: null, label: core.sample(['Confirm schedule', 'Save leave plan'])};
+  T = {goal: goal};
+  draw();
+  var text = who[0] + ' ' + phr(chosen[0]) + ' and ' + who[1] + ' ' + phr(chosen[1]);
+  d3.select('#query').html(core.sample([
+    'Schedule ' + text + ' (drag their requests onto the calendar), then click ' + S.label + '.',
+    'Put the leave of ' + text + '. Finish with ' + S.label + '.',
+  ]));
+}
+var render = function() {
+  var body = shell({title: 'Team leave calendar', sub: 'December', nav: ['Calendar', 'Requests', 'Policies'], home: 'Calendar'});
+  if (!body) return;
+  ui.cards = {}; ui.heads = {};
+  var wrap = E('div', 'wrapcal', null, body);
+  var chipFor = function(parent, n, zn) {
+    var ch = E('div', 'chip', null, parent);
+    E('span', null, n, ch);
+    ch.setAttribute('data-cell', zn);
+    Draggable(ch, function(u) {
+      var z = closestAttr(u, 'data-cell');
+      if (!z || z.getAttribute('data-cell') === S.place[n]) return;
+      S.place[n] = z.getAttribute('data-cell'); S.note = null; draw();
+    });
+    ui.cards[n] = ch;
+  };
+  var left = E('div', 'pending zone', null, wrap); left.setAttribute('data-cell', 'pool');
+  ui.heads.pool = E('span', 'zone-h ui-droppable', 'Pending requests', left);
+  S.names.forEach(function(n) { if (S.place[n] === 'pool') chipFor(left, n, 'pool'); });
+  var cal = E('div', 'cal', null, wrap);
+  for (var w = 0; w < 3; w++) {
+    var row = E('div', 'weekrow', null, cal);
+    S.dates.filter(function(c) { return c.week === w; }).forEach(function(c) {
+      var z = E('div', 'zone', null, row); z.setAttribute('data-cell', c.key);
+      ui.heads[c.key] = E('span', 'zone-h ui-droppable', c.dow + ' ' + c.num, z);
+      S.names.forEach(function(n) { if (S.place[n] === c.key) chipFor(z, n, c.key); });
+    });
+  }
+  Note(body);
+  ui.save = Btn(E('div', 'btns', null, body), S.label, 'pri', function() {
+    if (S.names.every(function(n) { return S.place[n] === T.goal[n]; })) { done(true); return; }
+    S.note = {kind: 'err', text: 'Not saved: some leave days are not on the requested dates.'}; draw();
+  });
+}
+window.oracle = function() {
+  var s = navFix(); if (s) return s;
+  for (var i = 0; i < S.names.length; i++) {
+    var n = S.names[i];
+    if (S.place[n] !== T.goal[n]) {
+      var g = T.goal[n], c = S.dates.filter(function(x) { return x.key === g; })[0];
+      var label = g === 'pool' ? 'Pending requests' : c.dow + ' ' + c.num;
+      return dragAct(ui.cards[n], ui.heads[g], 'drag ' + n + ' to ' + label, n + ' is placed on ' + label + '.');
+    }
+  }
+  return act(ui.save, 'click ' + S.label, 'The leave plan is saved.');
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

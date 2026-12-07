@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Roamly stays</title>
+<!-- recoverable: the form keeps its values, results can be reopened with Edit search, only Confirm ends the episode -->
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "type", "date-picker", "multi-page-nav", "search-filter"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #f6f6f4; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+
+  #area { font-size: 14px; padding: 0; }
+  #area * { box-sizing: border-box; }
+  .page { font-family: system-ui, sans-serif; color: #222; min-height: 667px; background: #f6f6f4; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .nav { font-size: 13px; font-weight: 400; opacity: .9; margin-left: 12px; background: none; border: 0; color: #fff; cursor: pointer; padding: 2px 0; }
+  .card { margin: 10px 12px; padding: 12px; background: #fff; border-radius: 10px; border: 1px solid #e2e2de; }
+  .card .title { display: block; font-size: 15px; font-weight: 600; }
+  .card .meta { display: block; font-size: 12px; color: #777; margin: 2px 0 6px; }
+  .btn { padding: 9px 16px; border: 0; border-radius: 6px; color: #fff; font-size: 14px; cursor: pointer; }
+  .btn.ghost { background: #fff !important; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e !important; }
+  .btn[disabled] { opacity: .45; cursor: default; }
+  .sec { margin: 12px 12px 4px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #666; }
+  .field { display: block; margin: 8px 12px; font-size: 13px; color: #444; }
+  .field > span { display: block; margin-bottom: 3px; }
+  #area input[type=text] { display: block; width: 100%; padding: 8px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; }
+  .row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 14px; }
+  .choice { display: flex; align-items: center; padding: 6px 0; font-size: 14px; }
+  .choice input { margin-right: 8px; }
+  .msg { margin: 8px 12px; padding: 8px 10px; font-size: 13px; background: #eef3ff; border-radius: 6px; color: #234; }
+  .tabs { display: flex; margin: 0 12px; border-bottom: 1px solid #ccc; }
+  .tab { padding: 8px 12px; font-size: 14px; background: none; border: 0; border-bottom: 3px solid transparent; cursor: pointer; color: #555; }
+  .tab.on { border-bottom-color: var(--ac); color: #111; font-weight: 600; }
+  button.chip { display: inline-block; padding: 6px 10px; margin: 0 6px 6px 0; font-size: 13px; border: 1px solid #bbb; border-radius: 16px; background: #fff; cursor: pointer; color: #333; }
+  button.chip.on { background: var(--ac); color: #fff; border-color: var(--ac); }
+  button.chip.off { color: #aaa; text-decoration: line-through; cursor: default; background: #f0f0f0; }
+  .stepper { display: inline-flex; align-items: center; }
+  .st-btn { width: 30px; height: 30px; border: 1px solid #aaa; background: #fff; border-radius: 15px; font-size: 16px; cursor: pointer; line-height: 1; padding: 0; }
+  .st-val { min-width: 34px; text-align: center; font-size: 15px; font-weight: 600; }
+  .cal { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 8px; margin: 8px 12px; }
+  .cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .cal-head button { width: 30px; height: 28px; border: 0; background: #eee; border-radius: 6px; font-size: 16px; cursor: pointer; padding: 0; }
+  .cal-title { font-weight: 600; font-size: 14px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+  .cal-dow { font-size: 11px; color: #888; padding: 3px 0; }
+  .day { padding: 6px 0; border: 0; background: #fff; border-radius: 6px; font-size: 13px; cursor: pointer; color: #222; }
+  .day.today { font-weight: 700; text-decoration: underline; }
+  .day.off { color: #bbb; cursor: default; text-decoration: line-through; background: #fafafa; }
+  .day.sel { background: var(--ac); color: #fff; }
+  .day.mid { background: #dfe9f7; }
+  .dd { position: relative; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px 10px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; cursor: pointer; color: #222; }
+  .dd-btn::after { content: ' \25BE'; float: right; color: #777; }
+  .dd-list { border: 1px solid #bbb; border-radius: 6px; background: #fff; margin-top: 2px; max-height: 190px; overflow: hidden; }
+  .dd-opt { padding: 7px 10px; font-size: 14px; cursor: pointer; color: #222; border-bottom: 1px solid #f0f0f0; }
+  .dd-opt.on { background: #e8eefb; font-weight: 600; }
+  .dialog { position: fixed; left: 24px; top: 170px; width: 327px; padding: 16px; z-index: 21; background: #fff; border-radius: 10px; box-shadow: 0 0 0 2000px rgba(0,0,0,.45); }
+  .dialog h3 { margin: 0 0 6px; font-size: 16px; }
+  .dialog p { margin: 0 0 12px; font-size: 14px; color: #444; }
+  .dialog .btn { margin-right: 8px; }
+  .price { font-weight: 700; font-size: 15px; }
+  .tag { display: inline-block; padding: 1px 7px; font-size: 11px; border-radius: 8px; background: #e6eee9; color: #264; margin-left: 4px; }
+  .foot { text-align: center; font-size: 11px; color: #999; padding: 14px 0 20px; }
+
+  .hero { padding: 6px 14px 12px; color: #fff; font-size: 13px; }
+  .hotel { display: flex; justify-content: space-between; }
+  .rate { display: inline-block; padding: 2px 6px; border-radius: 6px; color: #fff; font-size: 12px; font-weight: 700; }
+</style>
+<script>
+
+var h = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+};
+var wrapEl = null, areaEl = null;
+document.addEventListener('DOMContentLoaded', function() { wrapEl = document.getElementById('wrap'); areaEl = document.getElementById('area'); });
+var say = function(templates) { document.getElementById('query').textContent = core.sample(templates); };
+
+// Click `el`, or scroll first when it is out of view (the page scrolls inside #wrap).
+var act = function(el, stepText, expect, type) {
+  var r = el.getBoundingClientRect(), w = wrapEl.getBoundingClientRect();
+  if (r.bottom > w.bottom - 1) return {type: 'scroll', el: wrapEl, text: 'down', step_text: 'scroll down to ' + stepText};
+  if (r.top < w.top) return {type: 'scroll', el: wrapEl, text: 'up', step_text: 'scroll up to ' + stepText};
+  return {type: type || 'click', el: el, step_text: stepText, expect: expect};
+};
+
+// Put `text` into `el`: type it if empty, otherwise clear it first (click, Ctrl+A, Backspace),
+// because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var r = el.getBoundingClientRect(), w = wrapEl.getBoundingClientRect();
+  if (r.bottom > w.bottom - 1 || r.top < w.top) return act(el, what);
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var DOWS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+var pad2 = function(n) { return (n < 10 ? '0' : '') + n; };
+var dkey = function(y, m, d) { var t = new Date(Date.UTC(y, m, d)); return t.getUTCFullYear() + '-' + pad2(t.getUTCMonth() + 1) + '-' + pad2(t.getUTCDate()); };
+var dparse = function(k) { var p = k.split('-'); return {y: +p[0], m: +p[1] - 1, d: +p[2]}; };
+var dadd = function(k, n) { var p = dparse(k); return dkey(p.y, p.m, p.d + n); };
+var ddow = function(k) { var p = dparse(k); return new Date(Date.UTC(p.y, p.m, p.d)).getUTCDay(); };
+var ddiff = function(a, b) { var p = dparse(a), q = dparse(b); return Math.round((Date.UTC(q.y, q.m, q.d) - Date.UTC(p.y, p.m, p.d)) / 86400000); };
+var dshort = function(k) { var p = dparse(k); return DOWS[ddow(k)] + ' ' + p.d + ' ' + MONTHS[p.m].slice(0, 3); };
+var dfull = function(k) { var p = dparse(k); return MONTHS[p.m] + ' ' + p.d; };
+var dtitle = function(k) { var p = dparse(k); return MONTHS[p.m] + ' ' + p.d + ', ' + p.y; };
+// a seeded "today" so month boundaries show up in some seeds
+var pickToday = function() { return dkey(2026, 1, core.randi(14, 30)); };
+
+// Month grid. o: {key (month shown), min, isOff(key), cls(key), today, onPick(key)}. Call cal.render() after state changes.
+var calendar = function(parent, o) {
+  var cal = {y: dparse(o.key).y, m: dparse(o.key).m, cells: {}, el: h(parent, 'div', 'cal')};
+  cal.render = function() {
+    cal.el.innerHTML = '';
+    cal.cells = {};
+    var head = h(cal.el, 'div', 'cal-head');
+    cal.prevEl = h(head, 'button', '', '\u2039');
+    cal.titleEl = h(head, 'span', 'cal-title', MONTHS[cal.m] + ' ' + cal.y);
+    cal.nextEl = h(head, 'button', '', '\u203A');
+    cal.prevEl.onclick = function() { cal.m--; if (cal.m < 0) { cal.m = 11; cal.y--; } cal.render(); };
+    cal.nextEl.onclick = function() { cal.m++; if (cal.m > 11) { cal.m = 0; cal.y++; } cal.render(); };
+    var grid = h(cal.el, 'div', 'cal-grid');
+    ['S', 'M', 'T', 'W', 'T', 'F', 'S'].forEach(function(d) { h(grid, 'span', 'cal-dow', d); });
+    var first = dkey(cal.y, cal.m, 1), n = 0;
+    for (var d = 1; ; d++) {
+      var k = dkey(cal.y, cal.m, d);
+      if (dparse(k).m !== cal.m) break;
+      var off = (o.min && k < o.min) || (o.isOff && o.isOff(k));
+      var b = h(grid, 'button', 'day' + (off ? ' off' : '') + (k === o.today ? ' today' : '') + (o.cls ? ' ' + (o.cls(k) || '') : ''), String(d));
+      if (d === 1) b.style.gridColumnStart = String(ddow(first) + 1);
+      cal.cells[k] = b;
+      if (!off) b.onclick = (function(key) { return function() { o.onPick(key); }; })(k);
+    }
+  };
+  cal.render();
+  // oracle helper: the click that brings `key` into view and picks it; null never (always an action)
+  cal.step = function(key, what, expect) {
+    var p = dparse(key);
+    if (cal.y * 12 + cal.m < p.y * 12 + p.m) return {type: 'click', el: cal.nextEl, step_text: 'go to the next month'};
+    if (cal.y * 12 + cal.m > p.y * 12 + p.m) return {type: 'click', el: cal.prevEl, step_text: 'go to the previous month'};
+    return act(cal.cells[key], what || ('pick ' + dfull(key)), expect);
+  };
+  return cal;
+};
+
+var stepper = function(parent, o) {
+  var s = {value: o.value, el: h(parent, 'span', 'stepper')};
+  s.minus = h(s.el, 'button', 'st-btn', '\u2212');
+  s.val = h(s.el, 'span', 'st-val', String(o.value));
+  s.plus = h(s.el, 'button', 'st-btn', '+');
+  s.set = function(v) {
+    v = Math.max(o.min, Math.min(o.max, v));
+    s.value = v; s.val.textContent = String(v);
+    if (o.onChange) o.onChange(v);
+  };
+  s.minus.onclick = function() { s.set(s.value - 1); };
+  s.plus.onclick = function() { s.set(s.value + 1); };
+  // oracle helper: click toward `goal`, null when there
+  s.step = function(goal, what) {
+    if (s.value === goal) return null;
+    var up = s.value < goal;
+    return act(up ? s.plus : s.minus, (up ? 'increase ' : 'decrease ') + what);
+  };
+  return s;
+};
+
+var PEOPLE = ['Ada Quill', 'Ben Hart', 'Chloe Reyes', 'Dev Patel', 'Ines Moreau', 'Kofi Mensah', 'Mira Stone', 'Jon Alder',
+              'Priya Nair', 'Tomas Weber', 'Lena Ortiz', 'Sam Okafor', 'Yuki Tanaka', 'Rosa Bianchi', 'Omar Haddad', 'Nora Lindgren'];
+var ACCENTS = ['#1d6f5f', '#9a3b2e', '#33415c', '#7a4b94', '#b45309', '#0e7490'];
+
+var CITIES = ['Lisbon', 'Porto', 'Seville', 'Valencia', 'Ghent', 'Bruges', 'Split', 'Kotor'];
+var HOTELS = ['Casa Miradouro', 'Hotel Aurora', 'The Tilework Inn', 'Pensao Rio', 'Harbor Light Suites', 'Quinta Alba', 'Grand Plaza',
+              'Oak & Olive', 'Villa Serena', 'Blue Door Rooms', 'Atlas Hostel & Suites'];
+var SEARCH_LABELS = ['Search stays', 'Find hotels', 'Show stays'];
+var BOOK_LABELS = ['Confirm booking', 'Book now', 'Reserve'];
+
+var S = null, T = null, ui = {};
+
+var genProblem = function() {
+  var today = pickToday();
+  var city = core.sample(CITIES);
+  var inn = dadd(today, core.randi(2, 22));
+  var out = dadd(inn, core.randi(2, 5));
+  var hotels = core.shuffle(HOTELS.slice()).slice(0, 4);
+  var prices = core.shuffle([68, 79, 94, 112, 129, 148, 171, 196]).slice(0, 4);
+  var rates = core.shuffle([7.4, 7.9, 8.3, 8.6, 8.9, 9.2, 9.5]).slice(0, 4);
+  var list = hotels.map(function(n, i) { return {name: n, price: prices[i], rate: rates[i], free: core.randf(0, 1) < 0.5}; });
+  var mode = core.sample(['cheapest', 'top rated']);
+  var pick = list.slice().sort(function(a, b) { return mode === 'cheapest' ? a.price - b.price : b.rate - a.rate; })[0];
+  T = {city: city, inn: inn, out: out, guests: core.randi(1, 5), hotel: pick.name};
+  S = {today: today, view: 'search', dest: '', inn: null, out: null, guests: 2, list: list, chosen: null,
+       accent: core.sample(ACCENTS), searchLabel: core.sample(SEARCH_LABELS), bookLabel: core.sample(BOOK_LABELS),
+       month: today, searched: null, note: ''};
+  render();
+  var d = dfull(T.inn) + ' to ' + dfull(T.out), g = T.guests + (T.guests === 1 ? ' guest' : ' guests');
+  var which = mode === 'cheapest' ? 'the cheapest hotel' : 'the best-rated hotel';
+  say([
+    'Search stays in "' + T.city + '" from ' + d + ' for ' + g + ' and book ' + which + '.',
+    'Book ' + which + ' in "' + T.city + '" for ' + g + ', checking in ' + dfull(T.inn) + ' and out ' + dfull(T.out) + '.',
+    'Make sure ' + g + ' are booked into ' + which + ' in "' + T.city + '" (' + d + ').',
+  ]);
+};
+
+var rangeCls = function(k) {
+  if (k === S.inn || k === S.out) return 'sel';
+  return S.inn && S.out && k > S.inn && k < S.out ? 'mid' : '';
+};
+
+var pickDate = function(k) {
+  if (!S.inn || S.out) { S.inn = k; S.out = null; }
+  else if (k > S.inn) S.out = k;
+  else S.inn = k;
+  ui.cal.render();
+  ui.range.textContent = rangeText();
+};
+var rangeText = function() {
+  return S.inn ? dshort(S.inn) + (S.out ? '  →  ' + dshort(S.out) : '  →  pick check-out') : 'Pick check-in';
+};
+
+var render = function() {
+  areaEl.innerHTML = '';
+  ui = {};
+  var page = h(areaEl, 'div', 'page');
+  page.style.setProperty('--ac', S.accent);
+  var top = h(page, 'div', 'topbar'); top.style.background = S.accent;
+  h(top, 'span', '', 'Roamly');
+  var nav = h(top, 'span');
+  h(nav, 'button', 'nav', 'Trips').onclick = function() { S.note = 'You have no upcoming trips.'; render(); };
+  h(nav, 'button', 'nav', 'Sign in').onclick = function() { S.note = 'Sign-in is unavailable in this preview.'; render(); };
+  if (S.note) { h(page, 'div', 'msg', S.note); S.note = ''; }
+  if (S.view === 'search') renderSearch(page);
+  else if (S.view === 'results') renderResults(page);
+  else renderConfirm(page);
+};
+
+var renderSearch = function(page) {
+  var f = h(page, 'label', 'field'); h(f, 'span', '', 'Where to?');
+  ui.dest = h(f, 'input'); ui.dest.type = 'text'; ui.dest.placeholder = 'City or region'; ui.dest.value = S.dest;
+  ui.dest.oninput = function() { S.dest = ui.dest.value; };
+  ui.range = h(page, 'div', 'msg', rangeText());
+  ui.cal = calendar(page, {key: S.month, min: S.today, today: S.today, cls: rangeCls, onPick: pickDate});
+  var row = h(page, 'div', 'row'); row.style.margin = '0 12px';
+  h(row, 'span', '', 'Guests');
+  ui.guests = stepper(row, {value: S.guests, min: 1, max: 6, onChange: function(v) { S.guests = v; }});
+  var bar = h(page, 'div'); bar.style.margin = '12px';
+  ui.search = h(bar, 'button', 'btn', S.searchLabel); ui.search.style.background = S.accent; ui.search.style.width = '100%';
+  ui.search.onclick = function() {
+    if (!S.dest || !S.inn || !S.out) { S.note = 'Add a destination and both dates first.'; render(); return; }
+    S.searched = {city: S.dest, inn: S.inn, out: S.out, guests: S.guests};
+    S.view = 'results'; render();
+  };
+};
+
+var nights = function() { return ddiff(S.searched.inn, S.searched.out); };
+
+var renderResults = function(page) {
+  var s = S.searched;
+  var card = h(page, 'div', 'card');
+  h(card, 'span', 'title', s.city);
+  h(card, 'span', 'meta', dshort(s.inn) + ' - ' + dshort(s.out) + ' · ' + s.guests + (s.guests === 1 ? ' guest' : ' guests'));
+  ui.edit = h(card, 'button', 'btn ghost', 'Edit search');
+  ui.edit.onclick = function() { S.view = 'search'; render(); };
+  ui.pick = {};
+  S.list.forEach(function(x) {
+    var c = h(page, 'div', 'card');
+    var r = h(c, 'div', 'hotel');
+    h(r, 'span', 'title', x.name);
+    var rate = h(r, 'span', 'rate', String(x.rate)); rate.style.background = x.rate >= 9 ? '#1a7f4b' : '#3d5a99';
+    h(c, 'span', 'meta', (x.free ? 'Free cancellation' : 'Non-refundable') + ' · $' + x.price * nights() + ' total, ' + nights() + ' nights');
+    var r2 = h(c, 'div', 'hotel');
+    h(r2, 'span', 'price', '$' + x.price + ' / night');
+    var b = h(r2, 'button', 'btn', 'Select'); b.style.background = S.accent;
+    b.onclick = function() { S.chosen = x.name; S.view = 'confirm'; render(); };
+    ui.pick[x.name] = b;
+  });
+};
+
+var renderConfirm = function(page) {
+  var s = S.searched, x = S.list.filter(function(i) { return i.name === S.chosen; })[0];
+  ui.back = h(page, 'button', 'btn ghost', 'Back to results'); ui.back.style.margin = '10px 12px 0';
+  ui.back.onclick = function() { S.view = 'results'; render(); };
+  var c = h(page, 'div', 'card');
+  h(c, 'span', 'title', x.name);
+  h(c, 'span', 'meta', s.city + ' · ' + dshort(s.inn) + ' - ' + dshort(s.out));
+  h(c, 'span', 'meta', s.guests + (s.guests === 1 ? ' guest' : ' guests') + ' · ' + nights() + ' nights');
+  h(c, 'span', 'price', 'Total $' + x.price * nights());
+  ui.book = h(page, 'button', 'btn', S.bookLabel); ui.book.style.cssText = 'margin:12px;background:' + S.accent;
+  ui.book.onclick = function() {
+    var ok = s.city === T.city && s.inn === T.inn && s.out === T.out && s.guests === T.guests && S.chosen === T.hotel;
+    core.endEpisode(ok ? 1.0 : -1.0);
+  };
+};
+
+var searchOk = function() {
+  var s = S.searched;
+  return s && s.city === T.city && s.inn === T.inn && s.out === T.out && s.guests === T.guests;
+};
+
+window.oracle = function() {
+  if (S.view === 'confirm') {
+    if (S.chosen !== T.hotel || !searchOk()) return {type: 'click', el: ui.back, step_text: 'go back to the results'};
+    return {type: 'click', el: ui.book, step_text: 'click ' + S.bookLabel, expect: 'The booking is placed.'};
+  }
+  if (S.view === 'results') {
+    if (!searchOk()) return {type: 'click', el: ui.edit, step_text: 'click Edit search to change the search'};
+    return act(ui.pick[T.hotel], 'select ' + T.hotel, 'The booking summary for ' + T.hotel + ' is shown.');
+  }
+  var step = typeInto(ui.dest, T.city, 'the destination field');
+  if (step) return step;
+  if (S.inn !== T.inn || (S.out && S.out !== T.out)) return ui.cal.step(T.inn, 'check-in day ' + dfull(T.inn), 'Check-in is ' + dshort(T.inn) + '.');
+  if (!S.out) return ui.cal.step(T.out, 'check-out day ' + dfull(T.out), 'Check-out is ' + dshort(T.out) + '.');
+  step = ui.guests.step(T.guests, 'guests');
+  if (step) return step;
+  return act(ui.search, 'click ' + S.searchLabel, 'Matching hotels are listed.');
+};
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

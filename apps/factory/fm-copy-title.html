@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Docs - Document details</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "copy-paste", "keyboard-shortcut", "scroll"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; font-family: system-ui, sans-serif; color: #222; }
+  #area button { font-family: inherit; }
+  .top { padding: 14px 16px; color: #fff; font-weight: 600; font-size: 17px; display: flex; justify-content: space-between; }
+  .tabs { display: flex; border-bottom: 1px solid #ddd; font-size: 13px; color: #666; }
+  .tabs span { padding: 10px 14px; }
+  .tabs span.on { color: #111; border-bottom: 2px solid #345; font-weight: 600; }
+  .card { margin: 12px; padding: 12px; border: 1px solid #e2e2de; border-radius: 8px; }
+  .lbl { display: block; font-size: 12px; color: #666; margin: 8px 0 4px; }
+  .card input, .card textarea { width: 100%; box-sizing: border-box; padding: 9px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; font-family: inherit; }
+  .btns { margin: 12px; display: flex; gap: 8px; }
+  .btn { padding: 9px 16px; border: 0; border-radius: 6px; color: #fff; font-size: 14px; }
+  .btn.ghost { background: #fff; color: #333; border: 1px solid #bbb; }
+  .note { margin: 0 12px; font-size: 13px; color: #b3261e; }
+  .stat { margin: 10px 12px; font-size: 13px; color: #777; }
+</style>
+<script>
+// ---- shared helpers (copied into every app) ----
+var E = function(tag, attrs, kids) {            // build a DOM element
+  var e = document.createElement(tag);
+  for (var k in (attrs || {})) {
+    var v = attrs[k];
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.slice(0, 2) === 'on') e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  (kids || []).forEach(function(c) { if (c) e.appendChild(c); });
+  return e;
+}
+var wrapEl = function() { return document.getElementById('wrap'); }
+var mount = function(node) { var a = document.getElementById('area'); a.innerHTML = ''; a.appendChild(node); }
+
+// Put `text` into `el`: type it if empty, else clear first (click, Ctrl+A, Backspace). Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+// A scroll step when `el` is outside `box` (default: the page), else null.
+var scrollTo = function(el, stepText, box) {
+  box = box || wrapEl();
+  var b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > b.bottom - 2) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + stepText};
+  if (r.top < b.top + 2) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + stepText};
+  return null;
+}
+// Click `el`, scrolling to it first when needed.
+var clickEl = function(el, stepText, expect, box) {
+  return scrollTo(el, stepText, box) || {type: 'click', el: el, step_text: stepText, expect: expect};
+}
+var dragEl = function(el, target, stepText, expect) {
+  return scrollTo(el, stepText) || scrollTo(target, stepText) ||
+         {type: 'drag', el: el, target: target, step_text: stepText, expect: expect};
+}
+var pick = function(list) { return core.sample(list); }
+var pickN = function(list, n) { return core.shuffle(list.slice()).slice(0, n); }
+// ---- end shared helpers ----
+
+var TITLES = ['Q3 Budget Review', 'Onboarding Checklist 2025', 'Launch Plan - Atlas', 'Vendor Contract Draft',
+  'Team Offsite Agenda', 'Brand Guidelines v4', 'Hiring Pipeline Notes', 'Security Audit Summary', 'Customer Interview Log'];
+var FIELDS = [['Subject line', 'subject line'], ['Share message', 'share message'], ['Folder label', 'folder label'], ['Alt title', 'alt title']];
+var SAVE = ['Save', 'Apply', 'Update details'];
+
+var st = null, ui = null, target = null;
+
+var genProblem = function() {
+  var title = pick(TITLES);
+  var f = pick(FIELDS);
+  var sv = pick(SAVE);
+  st = {accent: pick(['#2563eb', '#0f766e', '#7c3aed', '#c2410c']), title: title, field: f, save: sv, clip: '', note: '', decoy: ''};
+  target = {title: title};
+  var s = sv.toLowerCase();
+  d3.select('#query').html(pick([
+    'Copy the document title and paste it into the ' + f[1] + ' field, then ' + s + '.',
+    'Make the ' + f[1] + ' the same as the document title (copy and paste it), then click ' + sv + '.',
+    'Use copy and paste to put the title of this document in ' + f[0] + ', and ' + s + '.',
+  ]));
+  render();
+}
+
+var render = function() {
+  ui = {};
+  var top = E('div', {class: 'top', style: 'background:' + st.accent}, [E('span', {text: 'Docs'}), E('span', {text: 'Share'})]);
+  var tabs = E('div', {class: 'tabs'}, [E('span', {class: 'on', text: 'Details'}), E('span', {text: 'Activity'}), E('span', {text: 'Access'})]);
+  ui.title = E('input', {type: 'text'}); ui.title.value = st.title;
+  ui.title.onkeydown = function(e) { if (e.key !== 'c' && !e.ctrlKey) e.preventDefault(); };   // keep the title unchanged
+  ui.title.oncopy = function() { var s = ui.title.value.substring(ui.title.selectionStart, ui.title.selectionEnd); st.clip = s; };
+  ui.title.oncut = function(e) { e.preventDefault(); };
+  ui.dest = E('input', {type: 'text', placeholder: 'Write something'});
+  ui.dest.value = st.dest || '';
+  ui.dest.oninput = function() { st.dest = ui.dest.value; };
+  ui.other = E('textarea', {rows: '2', placeholder: 'Optional notes'});
+  var card = E('div', {class: 'card'}, [
+    E('span', {class: 'lbl', text: 'Document title'}), ui.title,
+    E('span', {class: 'lbl', text: st.field[0]}), ui.dest,
+    E('span', {class: 'lbl', text: 'Notes'}), ui.other]);
+  ui.save = E('button', {class: 'btn', style: 'background:' + st.accent, text: st.save});
+  ui.save.onclick = function() {
+    if (ui.dest.value === target.title) core.endEpisode(1.0);
+    else { st.note = 'Nothing saved: ' + st.field[0] + ' does not match the title.'; render(); }
+  };
+  ui.cancel = E('button', {class: 'btn ghost', text: 'Discard'});
+  var kids = [top, tabs, card, E('div', {class: 'stat', text: 'Last edited by you, 2 days ago'})];
+  if (st.note) kids.push(E('div', {class: 'note', text: st.note}));
+  kids.push(E('div', {class: 'btns'}, [ui.save, ui.cancel]));
+  mount(E('div', {}, kids));
+}
+
+window.oracle = function() {
+  var t = target.title, d = ui.dest;
+  if (d.value === t) return clickEl(ui.save, 'click ' + st.save, 'The details are saved.');
+  if (d.value !== '') {   // wrong text in the destination: clear it
+    var s = typeInto(d, t, 'the ' + st.field[1] + ' field'); return s;
+  }
+  if (st.clip !== t) {
+    if (document.activeElement !== ui.title) return {type: 'click', el: ui.title, step_text: 'click the document title field'};
+    if (ui.title.selectionStart !== 0 || ui.title.selectionEnd !== t.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the whole title'};
+    return {type: 'press_key', text: 'Ctrl+C', step_text: 'copy the title', expect: 'The title is copied.'};
+  }
+  if (document.activeElement !== d) return {type: 'click', el: d, step_text: 'click the ' + st.field[1] + ' field'};
+  return {type: 'press_key', text: 'Ctrl+V', step_text: 'paste the title', expect: 'The field shows the title.'};
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

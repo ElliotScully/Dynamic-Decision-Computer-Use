@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Docs editor</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "desktop", "skills": ["click", "multi-page-nav"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  /* desktop size: 800x600 task area, query kept outside the screenshot */
+  #wrap, #sync-task-cover { width: 800px; height: 600px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 810px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 810px; }
+  #area { font-size: 14px; padding: 0; }
+  #area, #area button, #area input, #area select { font-family: system-ui, sans-serif; }
+  .page { color: #1f2328; min-height: 600px; background: #f6f7f9; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .sub { font-weight: 400; font-size: 12px; opacity: .85; }
+  .card { margin: 10px 12px; padding: 12px; background: #fff; border: 1px solid #dde1e6; border-radius: 8px; }
+  .card h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #5b6570; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; font-size: 14px; color: #fff; cursor: pointer; background: #2f6fed; }
+  .btn.ghost { background: #fff; color: #333; border: 1px solid #b9c0c8; }
+  .btn.danger { background: #b3261e; }
+  .btn.small { padding: 4px 9px; font-size: 12px; }
+  .hint { font-size: 12px; color: #77808a; margin: 3px 0; }
+  .toast { font-size: 12px; color: #1a7f4b; margin: 6px 12px; }
+  .field { display: block; margin: 8px 0; font-size: 13px; color: #44505c; }
+  .field input[type=text], .field input[type=password], .field input[type=number] { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #eef0f2; font-size: 14px; }
+  .row:last-child { border-bottom: 0; }
+  .tabs { display: flex; gap: 2px; padding: 0 10px; background: #fff; border-bottom: 1px solid #dde1e6; overflow: hidden; }
+  .tab { padding: 10px 10px; font-size: 13px; color: #5b6570; cursor: pointer; border: 0; background: none; border-bottom: 2px solid transparent; }
+  .tab.on { color: #1f2328; font-weight: 600; }
+  .dialog { position: fixed; left: 24px; top: 190px; width: 752px; padding: 16px; z-index: 20; background: #fff; border: 1px solid #7d8791; border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+  .dialog p { margin: 0 0 12px; font-size: 14px; }
+  .dialog .btn { margin-right: 8px; }
+  .switch { min-width: 44px; padding: 3px 8px; border-radius: 12px; border: 1px solid #b9c0c8; background: #e6e9ec; color: #555; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .switch.on { background: #1a7f4b; color: #fff; border-color: #1a7f4b; }
+  .combo { position: relative; }
+  .combo input { display: block; width: 100%; box-sizing: border-box; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+  .combo .list { border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; margin-top: 2px; max-height: 150px; overflow: hidden; }
+  .combo .opt { padding: 7px 9px; font-size: 13px; cursor: pointer; border-bottom: 1px solid #f0f1f3; }
+  .combo .opt:last-child { border-bottom: 0; }
+  .combo .opt.hi { background: #e3edff; }
+  .stepper { display: inline-flex; align-items: center; gap: 8px; }
+  .stepper .val { min-width: 34px; text-align: center; font-weight: 600; }
+  .stepper .btn { padding: 4px 11px; }
+  .chip { display: inline-block; margin: 0 4px 4px 0; padding: 3px 9px; border-radius: 11px; font-size: 12px; background: #e3edff; color: #1d4aa8; cursor: pointer; border: 0; }
+  .chip.on { background: #2f6fed; color: #fff; }
+  .star { background: none; border: 0; font-size: 26px; color: #c7ccd1; cursor: pointer; padding: 0 2px; }
+  .star.on { color: #e5a400; }
+  .tnode { padding: 5px 0; font-size: 14px; display: flex; align-items: center; }
+  .tnode .tog { width: 22px; text-align: center; color: #5b6570; cursor: pointer; font-size: 12px; }
+  .tnode .nm { cursor: pointer; padding: 2px 6px; border-radius: 4px; }
+  .tnode .nm.sel { background: #2f6fed; color: #fff; }
+  .acc-h { display: block; width: 100%; text-align: left; padding: 11px 12px; font-size: 14px; font-weight: 600; background: #fff; border: 1px solid #dde1e6; border-radius: 6px; margin-top: 6px; cursor: pointer; color: #1f2328; }
+  .acc-b { padding: 10px 12px; border: 1px solid #dde1e6; border-top: 0; background: #fff; border-radius: 0 0 6px 6px; }
+  table.tbl { border-collapse: collapse; width: 100%; font-size: 13px; background: #fff; }
+  .tbl th { text-align: left; padding: 7px 8px; background: #eef0f3; color: #5b6570; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .tbl td { padding: 7px 8px; border-bottom: 1px solid #eef0f2; }
+  .side { float: left; width: 170px; min-height: 600px; background: #20262d; box-sizing: border-box; padding-top: 6px; }
+  .side .nav { display: block; padding: 10px 14px; color: #c5ccd3; font-size: 14px; cursor: pointer; }
+  .side .nav.on { background: #2f3740; color: #fff; font-weight: 600; }
+  .main { margin-left: 170px; }
+
+
+  .ddbtn { display: block; width: 100%; box-sizing: border-box; text-align: left; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; color: #1f2328; cursor: pointer; }
+
+
+  .menubar { display: flex; background: #f1f3f5; border-bottom: 1px solid #dde1e6; padding: 0 8px; position: relative; }
+  .mb { padding: 8px 12px; font-size: 13px; cursor: pointer; border: 0; background: none; color: #1f2328; }
+  .mb.open { background: #dbe8ff; }
+  .menu { position: absolute; top: 34px; min-width: 190px; background: #fff; border: 1px solid #b9c0c8; box-shadow: 0 6px 18px rgba(0,0,0,.25); z-index: 15; }
+  .menu .mi { display: block; width: 100%; text-align: left; padding: 7px 14px; font-size: 13px; border: 0; background: none; cursor: pointer; color: #1f2328; }
+  .menu .mi.on { background: #dbe8ff; }
+  .menu.sub { top: 0; }
+  .docpage { margin: 14px 40px; padding: 20px; background: #fff; border: 1px solid #dde1e6; min-height: 280px; font-size: 14px; line-height: 1.6; }
+  .stat { padding: 6px 14px; font-size: 12px; color: #5b6570; }
+
+</style>
+<script>
+
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+};
+var wrapEl = function() { return document.getElementById('wrap'); };
+var say = function(templates) { document.getElementById('query').textContent = core.sample(templates); };
+var cap = function(s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+
+// A scroll step when `el` is not fully inside the visible task area; otherwise null.
+var reveal = function(el) {
+  var w = wrapEl().getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > w.bottom - 2) return {type: 'scroll', el: wrapEl(), text: 'down', step_text: 'scroll down'};
+  if (r.top < w.top + 2) return {type: 'scroll', el: wrapEl(), text: 'up', step_text: 'scroll up'};
+  return null;
+};
+// Click `el`, scrolling to it first when it is off screen.
+var clickStep = function(el, stepText, expect) {
+  return reveal(el) || {type: 'click', el: el, step_text: stepText, expect: expect};
+};
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var r = reveal(el);
+  if (r) return r;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+
+// A confirm dialog inside #area. buttons: [[label, className, handler]]. Returns {box, btns}.
+var openDialog = function(message, buttons) {
+  closeDialog();
+  var box = mk(document.getElementById('area'), 'div', 'dialog');
+  mk(box, 'p', '', message);
+  var btns = {};
+  buttons.forEach(function(b) {
+    var x = mk(box, 'button', 'btn ' + b[1], b[0]);
+    x.onclick = b[2];
+    btns[b[0]] = x;
+  });
+  dialogBtns = btns;
+  return btns;
+};
+var dialogBtns = null;
+var closeDialog = function() {
+  var d = document.querySelector('#area .dialog');
+  if (d) d.parentNode.removeChild(d);
+  dialogBtns = null;
+};
+
+
+
+var ACCENTS = ['#2f6fed', '#0f8a5f', '#8a3ffc', '#c2410c', '#0e7490', '#b4235a'];
+// Fresh page with a coloured top bar inside #area. Returns the page element.
+var startPage = function(title, sub, accent) {
+  var area = document.getElementById('area');
+  area.innerHTML = ''; wrapEl().scrollTop = 0; dialogBtns = null;
+  var page = mk(area, 'div', 'page');
+  var bar = mk(page, 'div', 'topbar'); bar.style.background = accent;
+  mk(bar, 'span', '', title);
+  if (sub) mk(bar, 'span', 'sub', sub);
+  return page;
+};
+// Oracle step that empties a text field; null once it is empty.
+var clearField = function(el, what) {
+  if (el.value === '') return null;
+  var r = reveal(el); if (r) return r;
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the text in ' + what};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the text in ' + what};
+};
+
+
+var TREE = [
+  {name: 'File', items: [{name: 'New'}, {name: 'Open'}, {name: 'Export as', items: [{name: 'PDF document', act: 'export-pdf'}, {name: 'Word (.docx)', act: 'export-docx'}, {name: 'Markdown', act: 'export-md'}, {name: 'Plain text', act: 'export-txt'}]}, {name: 'Share', items: [{name: 'Copy link', act: 'share-link'}, {name: 'Email a copy', act: 'share-mail'}]}]},
+  {name: 'Edit', items: [{name: 'Undo'}, {name: 'Redo'}, {name: 'Find and replace'}]},
+  {name: 'View', items: [{name: 'Zoom', items: [{name: '75%', act: 'zoom-75'}, {name: '100%', act: 'zoom-100'}, {name: '125%', act: 'zoom-125'}, {name: '150%', act: 'zoom-150'}]}, {name: 'Layout', items: [{name: 'Print layout', act: 'layout-print'}, {name: 'Web layout', act: 'layout-web'}]}, {name: 'Show ruler'}]},
+  {name: 'Insert', items: [{name: 'Table'}, {name: 'Image'}, {name: 'Comment'}]},
+];
+var goal = null, openTop = -1, openSub = -1, topEls = [], itemEls = {}, subEls = {}, done = '', accent = '', docName = '', statEl = null;
+
+var genProblem = function() {
+  accent = core.sample(ACCENTS); openTop = -1; openSub = -1;
+  var actions = [];
+  TREE.forEach(function(t, ti) { t.items.forEach(function(it, ii) { (it.items || []).forEach(function(s, si) { actions.push({top: ti, item: ii, sub: si, act: s.act, path: t.name + ' > ' + it.name + ' > ' + s.name, leaf: s.name, group: it.name}); }); }); });
+  goal = core.sample(actions);
+  docName = core.sample(['Q3 roadmap', 'Incident postmortem', 'Onboarding guide', 'API design notes']);
+  done = '';
+  draw();
+  say([
+    'In the menu bar go to ' + goal.path + '.',
+    'Use the ' + TREE[goal.top].name + ' menu to ' + goal.group.toLowerCase() + ' with ' + goal.leaf + '.',
+    'Choose ' + goal.leaf + ' under ' + goal.group + ' in the ' + TREE[goal.top].name + ' menu.',
+  ]);
+}
+
+var draw = function() {
+  var page = startPage(docName, 'Draft · saved', accent);
+  var mb = mk(page, 'div', 'menubar'); topEls = []; itemEls = {}; subEls = {};
+  TREE.forEach(function(t, ti) {
+    var b = mk(mb, 'button', 'mb' + (ti === openTop ? ' open' : ''), t.name);
+    b.onclick = function() { openTop = openTop === ti ? -1 : ti; openSub = -1; draw(); };
+    topEls.push(b);
+  });
+  if (openTop >= 0) {
+    var left = 8; for (var k = 0; k < openTop; k++) left += TREE[k].name.length * 8 + 28;
+    var menu = mk(mb, 'div', 'menu'); menu.style.left = left + 'px';
+    TREE[openTop].items.forEach(function(it, ii) {
+      var b = mk(menu, 'button', 'mi' + (ii === openSub ? ' on' : ''), it.items ? it.name + ' ▸' : it.name);
+      itemEls[ii] = b;
+      b.onclick = function() { if (it.items) { openSub = openSub === ii ? -1 : ii; draw(); } else { picked(it.act || it.name, it.name); } };
+      if (ii === openSub && it.items) {
+        var sub = mk(menu, 'div', 'menu sub'); sub.style.left = '192px'; sub.style.top = (ii * 31) + 'px';
+        it.items.forEach(function(s, si) { var sb = mk(sub, 'button', 'mi', s.name); sb.onclick = function() { picked(s.act, s.name); }; subEls[si] = sb; });
+      }
+    });
+  }
+  var doc = mk(page, 'div', 'docpage'); mk(doc, 'p', '', 'Overview'); mk(doc, 'p', '', 'This document tracks the work planned for the next quarter, owners and open questions.');
+  statEl = mk(page, 'div', 'stat', done ? 'Last action: ' + done : 'Ready');
+};
+var picked = function(act, name) {
+  openTop = -1; openSub = -1; done = name;
+  if (act === goal.act) core.endEpisode(1.0); else draw();
+};
+// helper on goal objects
+var _nm = function() {};
+
+window.oracle = function() {
+  if (openTop !== goal.top) return {type: 'click', el: topEls[goal.top], step_text: 'open the ' + TREE[goal.top].name + ' menu', expect: 'The ' + TREE[goal.top].name + ' menu is open.'};
+  if (openSub !== goal.item) return {type: 'click', el: itemEls[goal.item], step_text: 'open ' + goal.group, expect: 'The ' + goal.group + ' submenu is open.'};
+  return {type: 'click', el: subEls[goal.sub], step_text: 'click ' + goal.leaf, expect: goal.leaf + ' is applied.'};
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Paws and Claws vet booking</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "type", "radio", "checkbox", "date-picker", "multi-page-nav"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #f6f6f4; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+
+  #area { font-size: 14px; padding: 0; }
+  #area * { box-sizing: border-box; }
+  .page { font-family: system-ui, sans-serif; color: #222; min-height: 667px; background: #f6f6f4; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .nav { font-size: 13px; font-weight: 400; opacity: .9; margin-left: 12px; background: none; border: 0; color: #fff; cursor: pointer; padding: 2px 0; }
+  .card { margin: 10px 12px; padding: 12px; background: #fff; border-radius: 10px; border: 1px solid #e2e2de; }
+  .card .title { display: block; font-size: 15px; font-weight: 600; }
+  .card .meta { display: block; font-size: 12px; color: #777; margin: 2px 0 6px; }
+  .btn { padding: 9px 16px; border: 0; border-radius: 6px; color: #fff; font-size: 14px; cursor: pointer; }
+  .btn.ghost { background: #fff !important; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e !important; }
+  .btn[disabled] { opacity: .45; cursor: default; }
+  .sec { margin: 12px 12px 4px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #666; }
+  .field { display: block; margin: 8px 12px; font-size: 13px; color: #444; }
+  .field > span { display: block; margin-bottom: 3px; }
+  #area input[type=text] { display: block; width: 100%; padding: 8px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; }
+  .row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 14px; }
+  .choice { display: flex; align-items: center; padding: 6px 0; font-size: 14px; }
+  .choice input { margin-right: 8px; }
+  .msg { margin: 8px 12px; padding: 8px 10px; font-size: 13px; background: #eef3ff; border-radius: 6px; color: #234; }
+  .tabs { display: flex; margin: 0 12px; border-bottom: 1px solid #ccc; }
+  .tab { padding: 8px 12px; font-size: 14px; background: none; border: 0; border-bottom: 3px solid transparent; cursor: pointer; color: #555; }
+  .tab.on { border-bottom-color: var(--ac); color: #111; font-weight: 600; }
+  button.chip { display: inline-block; padding: 6px 10px; margin: 0 6px 6px 0; font-size: 13px; border: 1px solid #bbb; border-radius: 16px; background: #fff; cursor: pointer; color: #333; }
+  button.chip.on { background: var(--ac); color: #fff; border-color: var(--ac); }
+  button.chip.off { color: #aaa; text-decoration: line-through; cursor: default; background: #f0f0f0; }
+  .stepper { display: inline-flex; align-items: center; }
+  .st-btn { width: 30px; height: 30px; border: 1px solid #aaa; background: #fff; border-radius: 15px; font-size: 16px; cursor: pointer; line-height: 1; padding: 0; }
+  .st-val { min-width: 34px; text-align: center; font-size: 15px; font-weight: 600; }
+  .cal { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 8px; margin: 8px 12px; }
+  .cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .cal-head button { width: 30px; height: 28px; border: 0; background: #eee; border-radius: 6px; font-size: 16px; cursor: pointer; padding: 0; }
+  .cal-title { font-weight: 600; font-size: 14px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+  .cal-dow { font-size: 11px; color: #888; padding: 3px 0; }
+  .day { padding: 6px 0; border: 0; background: #fff; border-radius: 6px; font-size: 13px; cursor: pointer; color: #222; }
+  .day.today { font-weight: 700; text-decoration: underline; }
+  .day.off { color: #bbb; cursor: default; text-decoration: line-through; background: #fafafa; }
+  .day.sel { background: var(--ac); color: #fff; }
+  .day.mid { background: #dfe9f7; }
+  .dd { position: relative; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px 10px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; cursor: pointer; color: #222; }
+  .dd-btn::after { content: ' \25BE'; float: right; color: #777; }
+  .dd-list { border: 1px solid #bbb; border-radius: 6px; background: #fff; margin-top: 2px; max-height: 190px; overflow: hidden; }
+  .dd-opt { padding: 7px 10px; font-size: 14px; cursor: pointer; color: #222; border-bottom: 1px solid #f0f0f0; }
+  .dd-opt.on { background: #e8eefb; font-weight: 600; }
+  .dialog { position: fixed; left: 24px; top: 170px; width: 327px; padding: 16px; z-index: 21; background: #fff; border-radius: 10px; box-shadow: 0 0 0 2000px rgba(0,0,0,.45); }
+  .dialog h3 { margin: 0 0 6px; font-size: 16px; }
+  .dialog p { margin: 0 0 12px; font-size: 14px; color: #444; }
+  .dialog .btn { margin-right: 8px; }
+  .price { font-weight: 700; font-size: 15px; }
+  .tag { display: inline-block; padding: 1px 7px; font-size: 11px; border-radius: 8px; background: #e6eee9; color: #264; margin-left: 4px; }
+  .foot { text-align: center; font-size: 11px; color: #999; padding: 14px 0 20px; }
+
+  .box { margin: 4px 12px; }
+  .steps { display: flex; margin: 8px 12px; font-size: 12px; color: #888; }
+  .steps span { flex: 1; text-align: center; padding: 4px 0; border-bottom: 3px solid #ddd; }
+  .steps span.on { color: #111; font-weight: 700; border-bottom-color: var(--ac); }
+  .btns { display: flex; margin: 12px; }
+  .btns .btn { margin-right: 8px; }
+</style>
+<script>
+
+var h = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+};
+var wrapEl = null, areaEl = null;
+document.addEventListener('DOMContentLoaded', function() { wrapEl = document.getElementById('wrap'); areaEl = document.getElementById('area'); });
+var say = function(templates) { document.getElementById('query').textContent = core.sample(templates); };
+
+// Click `el`, or scroll first when it is out of view (the page scrolls inside #wrap).
+var act = function(el, stepText, expect, type) {
+  var r = el.getBoundingClientRect(), w = wrapEl.getBoundingClientRect();
+  if (r.bottom > w.bottom - 1) return {type: 'scroll', el: wrapEl, text: 'down', step_text: 'scroll down to ' + stepText};
+  if (r.top < w.top) return {type: 'scroll', el: wrapEl, text: 'up', step_text: 'scroll up to ' + stepText};
+  return {type: type || 'click', el: el, step_text: stepText, expect: expect};
+};
+
+// Put `text` into `el`: type it if empty, otherwise clear it first (click, Ctrl+A, Backspace),
+// because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var r = el.getBoundingClientRect(), w = wrapEl.getBoundingClientRect();
+  if (r.bottom > w.bottom - 1 || r.top < w.top) return act(el, what);
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var DOWS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+var pad2 = function(n) { return (n < 10 ? '0' : '') + n; };
+var dkey = function(y, m, d) { var t = new Date(Date.UTC(y, m, d)); return t.getUTCFullYear() + '-' + pad2(t.getUTCMonth() + 1) + '-' + pad2(t.getUTCDate()); };
+var dparse = function(k) { var p = k.split('-'); return {y: +p[0], m: +p[1] - 1, d: +p[2]}; };
+var dadd = function(k, n) { var p = dparse(k); return dkey(p.y, p.m, p.d + n); };
+var ddow = function(k) { var p = dparse(k); return new Date(Date.UTC(p.y, p.m, p.d)).getUTCDay(); };
+var ddiff = function(a, b) { var p = dparse(a), q = dparse(b); return Math.round((Date.UTC(q.y, q.m, q.d) - Date.UTC(p.y, p.m, p.d)) / 86400000); };
+var dshort = function(k) { var p = dparse(k); return DOWS[ddow(k)] + ' ' + p.d + ' ' + MONTHS[p.m].slice(0, 3); };
+var dfull = function(k) { var p = dparse(k); return MONTHS[p.m] + ' ' + p.d; };
+var dtitle = function(k) { var p = dparse(k); return MONTHS[p.m] + ' ' + p.d + ', ' + p.y; };
+// a seeded "today" so month boundaries show up in some seeds
+var pickToday = function() { return dkey(2026, 1, core.randi(14, 30)); };
+
+var msgEl = null;
+var flash = function(t) { msgEl.textContent = t; msgEl.style.display = 'block'; };
+// page with a colored top bar, nav links that only flash a notice, and a hidden notice line
+var shell = function(brand, accent, links) {
+  areaEl.innerHTML = '';
+  var page = h(areaEl, 'div', 'page');
+  page.style.setProperty('--ac', accent);
+  var top = h(page, 'div', 'topbar'); top.style.background = accent;
+  h(top, 'span', '', brand);
+  var nav = h(top, 'span');
+  (links || []).forEach(function(l) { h(nav, 'button', 'nav', l).onclick = function() { flash(l + ' is not available in this preview.'); }; });
+  msgEl = h(page, 'div', 'msg'); msgEl.style.display = 'none';
+  return page;
+};
+var chip = function(parent, text, cls, onclick) {
+  var c = h(parent, 'button', 'chip ' + (cls || ''), text);
+  if (onclick && cls !== 'off') c.onclick = onclick;
+  return c;
+};
+
+var PEOPLE = ['Ada Quill', 'Ben Hart', 'Chloe Reyes', 'Dev Patel', 'Ines Moreau', 'Kofi Mensah', 'Mira Stone', 'Jon Alder',
+              'Priya Nair', 'Tomas Weber', 'Lena Ortiz', 'Sam Okafor', 'Yuki Tanaka', 'Rosa Bianchi', 'Omar Haddad', 'Nora Lindgren'];
+var ACCENTS = ['#1d6f5f', '#9a3b2e', '#33415c', '#7a4b94', '#b45309', '#0e7490'];
+
+var PETS = [['Biscuit', 'Dog'], ['Maple', 'Cat'], ['Otis', 'Rabbit'], ['Juno', 'Dog'], ['Pickle', 'Cat'], ['Waffles', 'Dog']];
+var REASONS = ['Vaccination', 'Limping', 'Dental check', 'Skin rash', 'General check-up'];
+var TIMES = ['8:30 AM', '10:00 AM', '11:30 AM', '2:00 PM', '3:30 PM', '5:00 PM'];
+var PHONES = ['555-0142', '555-0187', '555-0119', '555-0163', '555-0125'];
+var BOOK = ['Book visit', 'Confirm visit', 'Schedule visit'];
+var S = null, T = null, ui = {};
+
+var dm = function(k) { var p = dparse(k); return p.d + ' ' + MONTHS[p.m].slice(0, 3); };
+
+var genProblem = function() {
+  var today = pickToday();
+  var pets = core.shuffle(PETS.slice()).slice(0, 3);
+  var pet = core.sample(pets);
+  T = {pet: pet[0], reason: core.sample(REASONS), date: dadd(today, core.randi(2, 25)), time: core.sample(TIMES), phone: core.sample(PHONES), sms: core.randf(0, 1) < 0.5};
+  S = {today: today, pets: pets, step: 0, pet: null, reason: null, date: '', time: null, phone: '', sms: false,
+       accent: core.sample(['#0f766e', '#b45309', '#4338ca', '#be185d']), book: core.sample(BOOK)};
+  render();
+  var sms = T.sms ? 'with an SMS reminder' : 'without an SMS reminder';
+  say([
+    'Book ' + T.pet + ' (the ' + pet[1].toLowerCase() + ') in for a ' + T.reason.toLowerCase() + ' on "' + dm(T.date) + '" at ' + T.time + ', phone "' + T.phone + '", ' + sms + '.',
+    'Make a vet visit for ' + T.pet + ': ' + T.reason.toLowerCase() + ', "' + dm(T.date) + '", ' + T.time + '. Contact number "' + T.phone + '", ' + sms + '.',
+    'Make sure ' + T.pet + ' is booked for a ' + T.reason.toLowerCase() + ' on "' + dm(T.date) + '" at ' + T.time + ' (call "' + T.phone + '", ' + sms + ').',
+  ]);
+};
+
+var render = function() {
+  var page = shell('Paws & Claws', S.accent, ['Services', 'Contact']);
+  var st = h(page, 'div', 'steps');
+  ['1 Pet', '2 When', '3 Contact'].forEach(function(n, i) { h(st, 'span', i === S.step ? 'on' : '', n); });
+  ui.next = null; ui.back = null;
+  if (S.step === 0) {
+    var pb = h(page, 'div', 'box'); ui.pet = {};
+    S.pets.forEach(function(p) {
+      var l = h(pb, 'label', 'choice'), i = h(l, 'input'); i.type = 'radio'; i.name = 'pet'; i.checked = S.pet === p[0];
+      i.onclick = function() { S.pet = p[0]; };
+      h(l, 'span', '', p[0] + ' (' + p[1] + ')'); ui.pet[p[0]] = i;
+    });
+    h(page, 'div', 'sec', 'Reason for visit');
+    var rc = h(page, 'div', 'box'); ui.reason = {};
+    REASONS.forEach(function(r) { ui.reason[r] = chip(rc, r, S.reason === r ? 'on' : '', function() { S.reason = r; render(); }); });
+  } else if (S.step === 1) {
+    var f = h(page, 'label', 'field'); h(f, 'span', '', 'Preferred day (e.g. 7 Mar)');
+    ui.date = h(f, 'input'); ui.date.type = 'text'; ui.date.placeholder = 'D Mon'; ui.date.value = S.date;
+    ui.date.oninput = function() { S.date = ui.date.value; };
+    h(page, 'div', 'sec', 'Time');
+    var tc = h(page, 'div', 'box'); ui.time = {};
+    TIMES.forEach(function(t) { ui.time[t] = chip(tc, t, S.time === t ? 'on' : '', function() { S.time = t; render(); }); });
+  } else {
+    var f2 = h(page, 'label', 'field'); h(f2, 'span', '', 'Phone number');
+    ui.phone = h(f2, 'input'); ui.phone.type = 'text'; ui.phone.placeholder = '555-0100'; ui.phone.value = S.phone;
+    ui.phone.oninput = function() { S.phone = ui.phone.value; };
+    var l = h(page, 'label', 'choice'); l.style.margin = '6px 12px';
+    ui.sms = h(l, 'input'); ui.sms.type = 'checkbox'; ui.sms.checked = S.sms;
+    ui.sms.onclick = function() { S.sms = ui.sms.checked; };
+    h(l, 'span', '', 'Text me a reminder the day before');
+    var c = h(page, 'div', 'card');
+    h(c, 'span', 'title', S.pet + ' · ' + S.reason);
+    h(c, 'span', 'meta', S.date + ' at ' + S.time);
+  }
+  var row = h(page, 'div', 'btns');
+  if (S.step > 0) { ui.back = h(row, 'button', 'btn ghost', 'Back'); ui.back.onclick = function() { S.step--; render(); }; }
+  if (S.step < 2) {
+    ui.next = h(row, 'button', 'btn', 'Next'); ui.next.style.background = S.accent;
+    ui.next.onclick = function() {
+      if (S.step === 0 && (!S.pet || !S.reason)) { flash('Choose your pet and the reason for the visit.'); return; }
+      if (S.step === 1 && (!S.date || !S.time)) { flash('Enter a day and choose a time.'); return; }
+      S.step++; render();
+    };
+  } else {
+    ui.go = h(row, 'button', 'btn', S.book); ui.go.style.background = S.accent;
+    ui.go.onclick = function() {
+      if (!S.phone) { flash('Enter a phone number.'); return; }
+      core.endEpisode(S.pet === T.pet && S.reason === T.reason && S.date === dm(T.date) && S.time === T.time && S.phone === T.phone && S.sms === T.sms ? 1.0 : -1.0);
+    };
+  }
+};
+
+window.oracle = function() {
+  if (S.step === 0) {
+    if (!ui.pet[T.pet].checked) return act(ui.pet[T.pet], 'choose ' + T.pet, T.pet + ' is selected.');
+    if (S.reason !== T.reason) return act(ui.reason[T.reason], 'pick ' + T.reason, T.reason + ' is selected.');
+    return act(ui.next, 'click Next', 'The day and time step is shown.');
+  }
+  if (S.pet !== T.pet || S.reason !== T.reason) return {type: 'click', el: ui.back, step_text: 'click Back to fix the pet or reason'};
+  if (S.step === 1) {
+    var step = typeInto(ui.date, dm(T.date), 'the preferred day field');
+    if (step) return step;
+    if (S.time !== T.time) return act(ui.time[T.time], 'pick ' + T.time, T.time + ' is selected.');
+    return act(ui.next, 'click Next', 'The contact step is shown.');
+  }
+  if (S.date !== dm(T.date) || S.time !== T.time) return {type: 'click', el: ui.back, step_text: 'click Back to fix the day or time'};
+  var s2 = typeInto(ui.phone, T.phone, 'the phone number field');
+  if (s2) return s2;
+  if (ui.sms.checked !== T.sms) return act(ui.sms, (T.sms ? 'tick' : 'untick') + ' the text reminder');
+  return act(ui.go, 'click ' + S.book, 'The visit is booked.');
+};
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Link shelf</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "copy-paste", "scroll"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+  * { box-sizing: border-box; }
+  #area { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #222; }
+  #area button { font-family: inherit; font-size: 14px; cursor: pointer; }
+  #area input[type=text] { font-family: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #bbb; border-radius: 6px; }
+  .dd { display: block; margin: 4px 0; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dd-list { border: 1px solid #ccc; border-radius: 6px; background: #fff; margin-top: 2px; }
+  .dd-opt { display: block; width: 100%; text-align: left; padding: 7px 10px; background: #fff; border: 0; border-bottom: 1px solid #eee; }
+  .dp { display: block; margin: 4px 0; }
+  .dp-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dp-pop { border: 1px solid #ccc; border-radius: 8px; background: #fff; margin-top: 2px; padding: 8px; }
+  .dp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .dp-head button { border: 1px solid #ccc; background: #fff; border-radius: 4px; padding: 2px 10px; }
+  .dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .dp-day { padding: 5px 0; text-align: center; background: #fff; border: 0; border-radius: 4px; font-size: 13px; }
+  .dp-day.sel { background: #2f6fed; color: #fff; }
+  .dp-wd { text-align: center; font-size: 11px; color: #888; }
+  .dlg-back { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,.35); z-index: 5; }
+  .dlg { position: absolute; z-index: 6; background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+  .dlg h3 { margin: 0 0 8px; font-size: 16px; }
+  .top { padding: 14px 16px; color: #fff; font-weight: 700; font-size: 16px; }
+  h2 { margin: 14px 16px 6px; font-size: 15px; }
+  .row { margin: 8px 12px; padding: 10px; border: 1px solid #e0e0e0; border-radius: 8px; background: #fafafa; }
+  .row .t { display: block; font-weight: 600; }
+  .row .u { display: block; width: 100%; margin-top: 6px; font-size: 12px !important; color: #335; background: #fff; }
+  .add { margin: 8px 16px; }
+  .add input { width: 100%; }
+  .btn { margin-top: 8px; padding: 9px 16px; border: 0; border-radius: 6px; color: #fff; }
+  .shelf { margin: 8px 16px; padding: 8px; background: #eef2f7; border-radius: 6px; font-size: 13px; }
+  .shelf-item { display: block; padding: 3px 0; font-size: 12px; }
+  .msg { margin: 4px 16px; font-size: 12px; color: #a3231a; min-height: 16px; }
+</style>
+<script>
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// create an element (with class and text) under parent
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+// click `el`, or scroll its container first (default #wrap) when `el` is outside the visible part
+var act = function(el, step, expect, box) {
+  box = box || document.getElementById('wrap');
+  var r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if (r.bottom > b.bottom) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + step};
+  if (r.top < b.top) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + step};
+  return {type: 'click', el: el, step_text: step, expect: expect};
+}
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+// Same as typeInto, but scrolls to the field first when it is out of view
+var typeVisible = function(el, text, what) {
+  var step = typeInto(el, text, what);
+  if (!step) return null;
+  var a = act(el, what);
+  return a.type === 'scroll' ? a : step;
+}
+
+// d3 v3 drag that tells where the pointer was released: onDrop(clientX, clientY)
+var makeDraggable = function(el, onDrop) {
+  d3.select(el).call(d3.behavior.drag().on('dragend', function() {
+    var e = d3.event.sourceEvent;
+    if (e) onDrop(e.clientX, e.clientY);
+  }));
+}
+
+// the element of `els` whose box contains the point, or null
+var hitTest = function(els, x, y) {
+  for (var i = 0; i < els.length; i++) {
+    var r = els[i].getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return els[i];
+  }
+  return null;
+}
+var SITES = [['Rust ownership guide', 'doc.rust-lang.example/ownership'], ['Sourdough starter basics', 'bakers.example/sourdough-101'],
+  ['Trail map: Mount Alder', 'hikes.example/alder-loop'], ['Budget spreadsheet template', 'sheets.example/budget-2025'],
+  ['Weekly meal prep ideas', 'recipes.example/meal-prep'], ['Keyboard shortcuts cheat sheet', 'tools.example/shortcuts'],
+  ['Standing desk review', 'gear.example/standing-desk'], ['Intro to watercolors', 'art.example/watercolor-intro']];
+var ACCENTS = ['#33415c', '#1d6f5f', '#7a4b94', '#9a3b2e'];
+var links = [], pick = null, accent = '', added = [], copied = null, ui = {};
+
+document.addEventListener('copy', function(e) {
+  var t = e.target;
+  if (t && typeof t.value === 'string') copied = t.value.substring(t.selectionStart, t.selectionEnd);
+}, true);
+
+var genProblem = function() {
+  accent = core.sample(ACCENTS);
+  links = core.shuffle(SITES.slice()).slice(0, 5 + core.randi(0, 2)).map(function(s) { return {title: s[0], url: 'https://' + s[1]}; });
+  pick = core.sample(links);
+  added = []; copied = null;
+  var area = document.getElementById('area');
+  area.innerHTML = '';
+  var top = mk(area, 'div', 'top', 'Link shelf'); top.style.background = accent;
+  mk(area, 'h2', '', 'Reading list');
+  var box = mk(area, 'div', 'shelf');
+  ui.list = mk(box, 'div', '');
+  mk(ui.list, 'span', 'shelf-item', 'Nothing here yet');
+  var add = mk(area, 'div', 'add');
+  ui.input = mk(add, 'input'); ui.input.type = 'text'; ui.input.placeholder = 'Paste a link to add';
+  ui.add = mk(add, 'button', 'btn', core.sample(['Add link', 'Save to list', 'Add']));
+  ui.add.style.background = accent;
+  ui.msg = mk(area, 'div', 'msg', '');
+  ui.add.onclick = function() {
+    var v = ui.input.value;
+    if (v === pick.url) { core.endEpisode(1.0); return; }
+    ui.msg.textContent = v === '' ? 'Paste a link first.' : 'That is not the link you wanted to save.';
+  };
+  mk(area, 'h2', '', 'Saved links');
+  ui.src = {};
+  links.forEach(function(l) {
+    var row = mk(area, 'div', 'row');
+    mk(row, 'span', 't', l.title);
+    var u = mk(row, 'input', 'u'); u.type = 'text'; u.value = l.url; u.readOnly = true;
+    ui.src[l.title] = u;
+  });
+  var label = ui.add.textContent;
+  d3.select('#query').html(core.sample([
+    'Copy the link of ' + pick.title + ' from Saved links, paste it into the reading list field and click ' + label + '.',
+    'Take the URL from the ' + pick.title + ' entry and paste it into the box under Reading list, then ' + label + '.',
+    'Add the ' + pick.title + ' link to your reading list: copy it, paste it, click ' + label + '.']));
+  document.getElementById('wrap').scrollTop = 0;
+}
+
+window.oracle = function() {
+  var src = ui.src[pick.title];
+  if (ui.input.value === pick.url) return act(ui.add, 'click ' + ui.add.textContent, 'The link is saved.');
+  if (ui.input.value !== '') {   // wrong text pasted or typed: clear it first
+    var a = act(ui.input, 'the link field');
+    if (a.type === 'scroll') return a;
+    if (document.activeElement !== ui.input) return {type: 'click', el: ui.input, step_text: 'click the link field to clear it'};
+    if (ui.input.selectionStart !== 0 || ui.input.selectionEnd !== ui.input.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+    return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+  }
+  if (copied !== pick.url) {
+    var s = act(src, 'the link of ' + pick.title);
+    if (s.type === 'scroll') return s;
+    if (document.activeElement !== src) return {type: 'click', el: src, step_text: 'click the link of ' + pick.title};
+    if (src.selectionStart !== 0 || src.selectionEnd !== src.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the whole link'};
+    return {type: 'press_key', text: 'Ctrl+C', step_text: 'copy the link', expect: 'The link is on the clipboard.'};
+  }
+  if (document.activeElement !== ui.input) {
+    var b = act(ui.input, 'the link field');
+    return b.type === 'scroll' ? b : {type: 'click', el: ui.input, step_text: 'click the reading list field'};
+  }
+  return {type: 'press_key', text: 'Ctrl+V', step_text: 'paste the link', expect: 'The field shows the link.'};
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

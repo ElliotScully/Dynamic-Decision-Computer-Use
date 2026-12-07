@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>CareLink appointments</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "date-picker", "checkbox", "radio", "modal-dialog", "multi-page-nav"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #f6f6f4; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+
+  #area { font-size: 14px; padding: 0; }
+  #area * { box-sizing: border-box; }
+  .page { font-family: system-ui, sans-serif; color: #222; min-height: 667px; background: #f6f6f4; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .nav { font-size: 13px; font-weight: 400; opacity: .9; margin-left: 12px; background: none; border: 0; color: #fff; cursor: pointer; padding: 2px 0; }
+  .card { margin: 10px 12px; padding: 12px; background: #fff; border-radius: 10px; border: 1px solid #e2e2de; }
+  .card .title { display: block; font-size: 15px; font-weight: 600; }
+  .card .meta { display: block; font-size: 12px; color: #777; margin: 2px 0 6px; }
+  .btn { padding: 9px 16px; border: 0; border-radius: 6px; color: #fff; font-size: 14px; cursor: pointer; }
+  .btn.ghost { background: #fff !important; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e !important; }
+  .btn[disabled] { opacity: .45; cursor: default; }
+  .sec { margin: 12px 12px 4px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #666; }
+  .field { display: block; margin: 8px 12px; font-size: 13px; color: #444; }
+  .field > span { display: block; margin-bottom: 3px; }
+  #area input[type=text] { display: block; width: 100%; padding: 8px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; }
+  .row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 14px; }
+  .choice { display: flex; align-items: center; padding: 6px 0; font-size: 14px; }
+  .choice input { margin-right: 8px; }
+  .msg { margin: 8px 12px; padding: 8px 10px; font-size: 13px; background: #eef3ff; border-radius: 6px; color: #234; }
+  .tabs { display: flex; margin: 0 12px; border-bottom: 1px solid #ccc; }
+  .tab { padding: 8px 12px; font-size: 14px; background: none; border: 0; border-bottom: 3px solid transparent; cursor: pointer; color: #555; }
+  .tab.on { border-bottom-color: var(--ac); color: #111; font-weight: 600; }
+  button.chip { display: inline-block; padding: 6px 10px; margin: 0 6px 6px 0; font-size: 13px; border: 1px solid #bbb; border-radius: 16px; background: #fff; cursor: pointer; color: #333; }
+  button.chip.on { background: var(--ac); color: #fff; border-color: var(--ac); }
+  button.chip.off { color: #aaa; text-decoration: line-through; cursor: default; background: #f0f0f0; }
+  .stepper { display: inline-flex; align-items: center; }
+  .st-btn { width: 30px; height: 30px; border: 1px solid #aaa; background: #fff; border-radius: 15px; font-size: 16px; cursor: pointer; line-height: 1; padding: 0; }
+  .st-val { min-width: 34px; text-align: center; font-size: 15px; font-weight: 600; }
+  .cal { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 8px; margin: 8px 12px; }
+  .cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .cal-head button { width: 30px; height: 28px; border: 0; background: #eee; border-radius: 6px; font-size: 16px; cursor: pointer; padding: 0; }
+  .cal-title { font-weight: 600; font-size: 14px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+  .cal-dow { font-size: 11px; color: #888; padding: 3px 0; }
+  .day { padding: 6px 0; border: 0; background: #fff; border-radius: 6px; font-size: 13px; cursor: pointer; color: #222; }
+  .day.today { font-weight: 700; text-decoration: underline; }
+  .day.off { color: #bbb; cursor: default; text-decoration: line-through; background: #fafafa; }
+  .day.sel { background: var(--ac); color: #fff; }
+  .day.mid { background: #dfe9f7; }
+  .dd { position: relative; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px 10px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; cursor: pointer; color: #222; }
+  .dd-btn::after { content: ' \25BE'; float: right; color: #777; }
+  .dd-list { border: 1px solid #bbb; border-radius: 6px; background: #fff; margin-top: 2px; max-height: 190px; overflow: hidden; }
+  .dd-opt { padding: 7px 10px; font-size: 14px; cursor: pointer; color: #222; border-bottom: 1px solid #f0f0f0; }
+  .dd-opt.on { background: #e8eefb; font-weight: 600; }
+  .dialog { position: fixed; left: 24px; top: 170px; width: 327px; padding: 16px; z-index: 21; background: #fff; border-radius: 10px; box-shadow: 0 0 0 2000px rgba(0,0,0,.45); }
+  .dialog h3 { margin: 0 0 6px; font-size: 16px; }
+  .dialog p { margin: 0 0 12px; font-size: 14px; color: #444; }
+  .dialog .btn { margin-right: 8px; }
+  .price { font-weight: 700; font-size: 15px; }
+  .tag { display: inline-block; padding: 1px 7px; font-size: 11px; border-radius: 8px; background: #e6eee9; color: #264; margin-left: 4px; }
+  .foot { text-align: center; font-size: 11px; color: #999; padding: 14px 0 20px; }
+
+  .row2 { display: flex; }
+  .row2 .btn { padding: 7px 12px; font-size: 13px; margin-right: 8px; }
+  .box { margin: 4px 12px; }
+</style>
+<script>
+
+var h = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+};
+var wrapEl = null, areaEl = null;
+document.addEventListener('DOMContentLoaded', function() { wrapEl = document.getElementById('wrap'); areaEl = document.getElementById('area'); });
+var say = function(templates) { document.getElementById('query').textContent = core.sample(templates); };
+
+// Click `el`, or scroll first when it is out of view (the page scrolls inside #wrap).
+var act = function(el, stepText, expect, type) {
+  var r = el.getBoundingClientRect(), w = wrapEl.getBoundingClientRect();
+  if (r.bottom > w.bottom - 1) return {type: 'scroll', el: wrapEl, text: 'down', step_text: 'scroll down to ' + stepText};
+  if (r.top < w.top) return {type: 'scroll', el: wrapEl, text: 'up', step_text: 'scroll up to ' + stepText};
+  return {type: type || 'click', el: el, step_text: stepText, expect: expect};
+};
+
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var DOWS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+var pad2 = function(n) { return (n < 10 ? '0' : '') + n; };
+var dkey = function(y, m, d) { var t = new Date(Date.UTC(y, m, d)); return t.getUTCFullYear() + '-' + pad2(t.getUTCMonth() + 1) + '-' + pad2(t.getUTCDate()); };
+var dparse = function(k) { var p = k.split('-'); return {y: +p[0], m: +p[1] - 1, d: +p[2]}; };
+var dadd = function(k, n) { var p = dparse(k); return dkey(p.y, p.m, p.d + n); };
+var ddow = function(k) { var p = dparse(k); return new Date(Date.UTC(p.y, p.m, p.d)).getUTCDay(); };
+var ddiff = function(a, b) { var p = dparse(a), q = dparse(b); return Math.round((Date.UTC(q.y, q.m, q.d) - Date.UTC(p.y, p.m, p.d)) / 86400000); };
+var dshort = function(k) { var p = dparse(k); return DOWS[ddow(k)] + ' ' + p.d + ' ' + MONTHS[p.m].slice(0, 3); };
+var dfull = function(k) { var p = dparse(k); return MONTHS[p.m] + ' ' + p.d; };
+var dtitle = function(k) { var p = dparse(k); return MONTHS[p.m] + ' ' + p.d + ', ' + p.y; };
+// a seeded "today" so month boundaries show up in some seeds
+var pickToday = function() { return dkey(2026, 1, core.randi(14, 30)); };
+
+// Month grid. o: {key (month shown), min, isOff(key), cls(key), today, onPick(key)}. Call cal.render() after state changes.
+var calendar = function(parent, o) {
+  var cal = {y: dparse(o.key).y, m: dparse(o.key).m, cells: {}, el: h(parent, 'div', 'cal')};
+  cal.render = function() {
+    cal.el.innerHTML = '';
+    cal.cells = {};
+    var head = h(cal.el, 'div', 'cal-head');
+    cal.prevEl = h(head, 'button', '', '\u2039');
+    cal.titleEl = h(head, 'span', 'cal-title', MONTHS[cal.m] + ' ' + cal.y);
+    cal.nextEl = h(head, 'button', '', '\u203A');
+    cal.prevEl.onclick = function() { cal.m--; if (cal.m < 0) { cal.m = 11; cal.y--; } cal.render(); };
+    cal.nextEl.onclick = function() { cal.m++; if (cal.m > 11) { cal.m = 0; cal.y++; } cal.render(); };
+    var grid = h(cal.el, 'div', 'cal-grid');
+    ['S', 'M', 'T', 'W', 'T', 'F', 'S'].forEach(function(d) { h(grid, 'span', 'cal-dow', d); });
+    var first = dkey(cal.y, cal.m, 1), n = 0;
+    for (var d = 1; ; d++) {
+      var k = dkey(cal.y, cal.m, d);
+      if (dparse(k).m !== cal.m) break;
+      var off = (o.min && k < o.min) || (o.isOff && o.isOff(k));
+      var b = h(grid, 'button', 'day' + (off ? ' off' : '') + (k === o.today ? ' today' : '') + (o.cls ? ' ' + (o.cls(k) || '') : ''), String(d));
+      if (d === 1) b.style.gridColumnStart = String(ddow(first) + 1);
+      cal.cells[k] = b;
+      if (!off) b.onclick = (function(key) { return function() { o.onPick(key); }; })(k);
+    }
+  };
+  cal.render();
+  // oracle helper: the click that brings `key` into view and picks it; null never (always an action)
+  cal.step = function(key, what, expect) {
+    var p = dparse(key);
+    if (cal.y * 12 + cal.m < p.y * 12 + p.m) return {type: 'click', el: cal.nextEl, step_text: 'go to the next month'};
+    if (cal.y * 12 + cal.m > p.y * 12 + p.m) return {type: 'click', el: cal.prevEl, step_text: 'go to the previous month'};
+    return act(cal.cells[key], what || ('pick ' + dfull(key)), expect);
+  };
+  return cal;
+};
+
+var msgEl = null;
+var flash = function(t) { msgEl.textContent = t; msgEl.style.display = 'block'; };
+// page with a colored top bar, nav links that only flash a notice, and a hidden notice line
+var shell = function(brand, accent, links) {
+  areaEl.innerHTML = '';
+  var page = h(areaEl, 'div', 'page');
+  page.style.setProperty('--ac', accent);
+  var top = h(page, 'div', 'topbar'); top.style.background = accent;
+  h(top, 'span', '', brand);
+  var nav = h(top, 'span');
+  (links || []).forEach(function(l) { h(nav, 'button', 'nav', l).onclick = function() { flash(l + ' is not available in this preview.'); }; });
+  msgEl = h(page, 'div', 'msg'); msgEl.style.display = 'none';
+  return page;
+};
+var chip = function(parent, text, cls, onclick) {
+  var c = h(parent, 'button', 'chip ' + (cls || ''), text);
+  if (onclick && cls !== 'off') c.onclick = onclick;
+  return c;
+};
+
+var modalEl = null;
+var closeModal = function() { if (modalEl) { modalEl.parentNode.removeChild(modalEl); modalEl = null; } };
+// buttons: [{label, cls, fn}]; returns {label: button element}
+var openModal = function(title, text, buttons) {
+  closeModal();
+  modalEl = h(wrapEl, 'div', 'dialog');
+  h(modalEl, 'h3', '', title);
+  h(modalEl, 'p', '', text);
+  var out = {};
+  buttons.forEach(function(b) { out[b.label] = h(modalEl, 'button', 'btn ' + (b.cls || ''), b.label); out[b.label].onclick = b.fn; });
+  return out;
+};
+
+var PEOPLE = ['Ada Quill', 'Ben Hart', 'Chloe Reyes', 'Dev Patel', 'Ines Moreau', 'Kofi Mensah', 'Mira Stone', 'Jon Alder',
+              'Priya Nair', 'Tomas Weber', 'Lena Ortiz', 'Sam Okafor', 'Yuki Tanaka', 'Rosa Bianchi', 'Omar Haddad', 'Nora Lindgren'];
+var ACCENTS = ['#1d6f5f', '#9a3b2e', '#33415c', '#7a4b94', '#b45309', '#0e7490'];
+
+var KINDS = [['Dr. Reyes', 'Dental check-up'], ['Dr. Patel', 'Physiotherapy'], ['Dr. Moreau', 'Eye exam'], ['Dr. Weber', 'Annual physical'], ['Dr. Okafor', 'Skin review']];
+var TIMES = ['8:30 AM', '9:15 AM', '10:00 AM', '11:30 AM', '1:00 PM', '2:45 PM', '3:30 PM', '4:15 PM'];
+var REASONS = ['Schedule conflict', 'Feeling better', 'Other'];
+var CONFIRM = ['Confirm new time', 'Move appointment', 'Save new time'];
+var S = null, T = null, ui = {};
+
+var slotsFor = function(key) { var d = dparse(key).d; return TIMES.filter(function(t, i) { return (i + d) % 3 !== 0; }); };
+var isClosed = function(k) { return ddow(k) === 0 || ddow(k) === 6 || dparse(k).d % 7 === 3; };
+
+var genProblem = function() {
+  closeModal();
+  var today = pickToday();
+  var kinds = core.shuffle(KINDS.slice()).slice(0, 3);
+  var appts = kinds.map(function(k, i) { return {doc: k[0], what: k[1], date: dadd(today, 3 + i * 4 + core.randi(0, 3))}; });
+  var pick = core.sample(appts);
+  var open = [];
+  for (var i = 1; i < 40; i++) { var k = dadd(today, i); if (!isClosed(k) && k !== pick.date) open.push(k); }
+  var date = core.sample(open.slice(2, 22));
+  var slots = slotsFor(date);
+  var mode = core.sample(['first', 'exact']);
+  T = {what: pick.what, date: date, time: mode === 'first' ? slots[0] : core.sample(slots), reason: core.sample(REASONS), remind: core.randf(0, 1) < 0.5};
+  S = {today: today, appts: appts, view: 'list', open: null, date: null, time: null, reason: null, remind: false,
+       accent: core.sample(['#0369a1', '#047857', '#7e22ce', '#b91c1c']), confirm: core.sample(CONFIRM)};
+  render();
+  var t = mode === 'first' ? 'the first available time' : T.time;
+  var rem = T.remind ? 'with an email reminder' : 'without a reminder';
+  say([
+    'Reschedule the ' + T.what.toLowerCase() + ' to ' + dshort(date) + ' at ' + t + ' (reason: ' + T.reason.toLowerCase() + '), ' + rem + '.',
+    'Move my ' + T.what.toLowerCase() + ' appointment to ' + dshort(date) + ', ' + t + ', ' + rem + ". The reason is '" + T.reason.toLowerCase() + "'.",
+    'Make sure the ' + T.what.toLowerCase() + ' is on ' + dshort(date) + ' at ' + t + ' ' + rem + ' (reason: ' + T.reason.toLowerCase() + ').',
+  ]);
+};
+
+var render = function() {
+  var page = shell('CareLink', S.accent, ['Messages', 'Profile']);
+  if (S.view === 'list') renderList(page); else renderMove(page);
+};
+
+var renderList = function(page) {
+  h(page, 'div', 'sec', 'Upcoming appointments');
+  ui.resched = {};
+  S.appts.forEach(function(a) {
+    var c = h(page, 'div', 'card');
+    h(c, 'span', 'title', a.what);
+    h(c, 'span', 'meta', a.doc + ' · ' + dshort(a.date) + (a.time ? ' · ' + a.time : ' · 9:00 AM'));
+    var r = h(c, 'div', 'row2');
+    ui.resched[a.what] = h(r, 'button', 'btn', 'Reschedule'); ui.resched[a.what].style.background = S.accent;
+    ui.resched[a.what].onclick = function() { S.open = a.what; S.view = 'move'; S.date = null; S.time = null; S.reason = null; S.remind = false; render(); };
+    h(r, 'button', 'btn ghost', 'Cancel').onclick = function() {
+      ui.dlg = openModal('Cancel ' + a.what + '?', 'To cancel, call the clinic. This preview cannot cancel visits.', [{label: 'OK', fn: closeModal}]);
+    };
+  });
+};
+
+var renderMove = function(page) {
+  var a = S.appts.filter(function(x) { return x.what === S.open; })[0];
+  ui.back = h(page, 'button', 'btn ghost', 'Back to appointments'); ui.back.style.margin = '10px 12px 0';
+  ui.back.onclick = function() { S.view = 'list'; render(); };
+  h(page, 'div', 'sec', 'New time for ' + a.what);
+  ui.cal = calendar(page, {key: S.today, min: dadd(S.today, 1), today: S.today, isOff: isClosed,
+    cls: function(k) { return k === S.date ? 'sel' : ''; }, onPick: function(k) { S.date = k; S.time = null; render(); }});
+  // keep the shown month when the page re-renders
+  ui.slot = {};
+  if (S.date) {
+    var box = h(page, 'div', 'box');
+    slotsFor(S.date).forEach(function(t) { ui.slot[t] = chip(box, t, S.time === t ? 'on' : '', function() { S.time = t; render(); }); });
+  }
+  h(page, 'div', 'sec', 'Reason');
+  var rb = h(page, 'div', 'box'); ui.reason = {};
+  REASONS.forEach(function(r) {
+    var l = h(rb, 'label', 'choice'), i = h(l, 'input'); i.type = 'radio'; i.name = 'reason'; i.checked = S.reason === r;
+    i.onclick = function() { S.reason = r; };
+    h(l, 'span', '', r); ui.reason[r] = i;
+  });
+  var lc = h(page, 'label', 'choice'); lc.style.margin = '6px 12px';
+  ui.remind = h(lc, 'input'); ui.remind.type = 'checkbox'; ui.remind.checked = S.remind;
+  ui.remind.onclick = function() { S.remind = ui.remind.checked; };
+  h(lc, 'span', '', 'Email me a reminder');
+  ui.go = h(page, 'button', 'btn', S.confirm); ui.go.style.cssText = 'margin:8px 12px 16px;background:' + S.accent;
+  ui.go.onclick = function() {
+    if (!S.date || !S.time || !S.reason) { flash('Choose a day, a time and a reason.'); return; }
+    core.endEpisode(S.open === T.what && S.date === T.date && S.time === T.time && S.reason === T.reason && S.remind === T.remind ? 1.0 : -1.0);
+  };
+};
+
+window.oracle = function() {
+  if (modalEl) return {type: 'click', el: ui.dlg['OK'], step_text: 'click OK to close the dialog'};
+  if (S.view === 'list') return act(ui.resched[T.what], 'click Reschedule on the ' + T.what, 'The calendar for a new time is shown.');
+  if (S.open !== T.what) return {type: 'click', el: ui.back, step_text: 'go back to the appointment list'};
+  if (S.date !== T.date) return ui.cal.step(T.date, 'pick ' + dfull(T.date), dfull(T.date) + ' is highlighted.');
+  if (S.time !== T.time) return act(ui.slot[T.time], 'pick ' + T.time, T.time + ' is selected.');
+  if (!ui.reason[T.reason].checked) return act(ui.reason[T.reason], 'choose ' + T.reason, T.reason + ' is selected.');
+  if (ui.remind.checked !== T.remind) return act(ui.remind, (T.remind ? 'tick' : 'untick') + ' Email me a reminder');
+  return act(ui.go, 'click ' + S.confirm, 'The appointment is moved.');
+};
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

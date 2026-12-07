@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Mail folders</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "select-dropdown", "multi-page-nav"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #f6f6f4; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+  .page { font-family: system-ui, sans-serif; color: #222; min-height: 100%; box-sizing: border-box; }
+  .page * { box-sizing: border-box; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .sub { font-weight: 400; font-size: 13px; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; color: #fff; font-size: 14px; cursor: pointer; background: #2f6fed; }
+  .btn.ghost { background: #fff !important; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e !important; color: #fff; }
+  .btn.small { padding: 4px 9px; font-size: 12px; }
+  .link { color: #2f6fed; font-size: 13px; cursor: pointer; background: none; border: 0; padding: 4px 6px; }
+  .card { margin: 8px 10px; padding: 10px 12px; background: #fff; border: 1px solid #e1e1de; border-radius: 8px; }
+  .title { display: block; font-size: 15px; font-weight: 600; }
+  .meta { display: block; font-size: 12px; color: #777; margin: 2px 0; }
+  .body { display: block; font-size: 13px; color: #444; line-height: 1.4; margin: 3px 0; }
+  .hint { font-size: 12px; color: #888; margin: 3px 0; }
+  .toast { font-size: 12px; color: #1d6f5f; margin: 6px 10px; }
+  .field { display: block; margin: 8px 10px; font-size: 13px; color: #555; }
+  #area .field input[type=text], #area .field textarea, #area input.txt, #area textarea.txt {
+    display: block; width: 100%; margin-top: 3px; padding: 8px; font-size: 14px; font-family: inherit;
+    border: 1px solid #bbb; border-radius: 6px; background: #fff; color: #222; }
+  #area textarea.txt, #area .field textarea { height: 80px; resize: none; }
+  .check { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; }
+  .tabs { display: flex; border-bottom: 1px solid #ddd; background: #fff; }
+  .tab { padding: 10px 14px; font-size: 14px; color: #666; cursor: pointer; border: 0; background: none; border-bottom: 2px solid transparent; }
+  .tab.on { color: #111; font-weight: 600; border-bottom-color: currentColor; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; background: #e8eefc; color: #234; margin-right: 4px; }
+  .chip { display: inline-block; padding: 2px 8px; margin: 0 4px 4px 0; border-radius: 10px; font-size: 12px; background: #e5e5e0; }
+  .avatar { display: inline-block; width: 30px; height: 30px; line-height: 30px; border-radius: 50%; text-align: center; font-size: 12px; font-weight: 600; color: #fff; flex: none; }
+  .dd { position: relative; display: block; margin: 3px 0; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; color: #222; cursor: pointer; }
+  .dd-list { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; background: #fff; border: 1px solid #aaa; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.2); max-height: 220px; overflow: hidden; }
+  .dd-opt { padding: 8px 10px; font-size: 14px; cursor: pointer; color: #222; }
+  .dd-opt.on { background: #eef2fb; font-weight: 600; }
+  .scrim { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,.35); z-index: 30; }
+  .modal { position: absolute; z-index: 31; background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+  .modal h3 { margin: 0 0 8px; font-size: 16px; }
+  .modal .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  input.switch { appearance: none; -webkit-appearance: none; width: 38px; height: 22px; border-radius: 11px; background: #bbb; position: relative; margin: 0; flex: none; cursor: pointer; }
+  input.switch::after { content: ''; position: absolute; left: 2px; top: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+  input.switch:checked { background: #2f6fed; }
+  input.switch:checked::after { left: 18px; }
+  .mrow { padding: 10px 14px; background: #fff; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; gap: 8px; }
+  .mrow .from { display: block; font-size: 14px; font-weight: 600; }
+  .mrow .subj { display: block; font-size: 13px; color: #333; }
+  .mrow .date { font-size: 12px; color: #888; flex: none; }
+  .menu { margin: 4px 10px; background: #fff; border: 1px solid #aaa; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.2); }
+  .menu .opt { padding: 10px 14px; font-size: 14px; border-bottom: 1px solid #eee; cursor: pointer; }
+  .banner { display: flex; justify-content: space-between; align-items: center; background: #323232; color: #fff; padding: 9px 12px; font-size: 13px; }
+  .banner .link { color: #8ab4f8; }
+</style>
+<script>
+// ---- shared helpers (same in every cm- app) ----
+var wrapEl = function() { return document.getElementById('wrap'); };
+
+// small d3 helper: append <tag class=cls>html</tag> to a selection
+var add = function(parent, tag, cls, html) {
+  var node = parent.append(tag);
+  if (cls) node.attr('class', cls);
+  if (html !== undefined && html !== null) node.html(html);
+  return node;
+};
+
+var setQuery = function(templates) { d3.select('#query').html(core.sample(templates)); };
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click the ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) {
+    return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  }
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+
+// Scroll `box` (default #wrap) first when `step.el` is outside its visible part, else return `step`.
+var reach = function(step, box) {
+  box = box || wrapEl();
+  var b = step.el.getBoundingClientRect(), v = box.getBoundingClientRect();
+  if (b.bottom > v.bottom - 2) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + (step.step_text || 'the control')};
+  if (b.top < v.top + 2) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + (step.step_text || 'the control')};
+  return step;
+};
+var go = function(el, stepText, expect) { return reach({type: 'click', el: el, step_text: stepText, expect: expect}); };
+
+// Custom dropdown (a <select> is not a candidate): button plus a list of option rows.
+// Returns {btn, opts: {value: el}, value, open}.
+var dropdown = function(parent, values, current, onChange) {
+  var dd = {value: current, open: false, opts: {}};
+  var root = add(parent, 'div', 'dd');
+  dd.btn = add(root, 'button', 'dd-btn', current).node();
+  var list = null;
+  var close = function() { if (list) { list.remove(); list = null; } dd.open = false; };
+  dd.btn.onclick = function() {
+    if (dd.open) { close(); return; }
+    dd.open = true;
+    list = add(root, 'div', 'dd-list');
+    values.forEach(function(v) {
+      var o = add(list, 'div', 'dd-opt' + (v === dd.value ? ' on' : ''), v);
+      o.on('click', function() {
+        dd.value = v; dd.btn.textContent = v; close();
+        if (onChange) onChange(v);
+      });
+      dd.opts[v] = o.node();
+    });
+  };
+  return dd;
+};
+// oracle step that makes `dd` hold `value` (null when it does): open it, then click the option
+var dropdownStep = function(dd, value, what) {
+  if (dd.value === value) return null;
+  if (!dd.open) return go(dd.btn, 'open the ' + what + ' menu', 'The ' + what + ' options are listed.');
+  return go(dd.opts[value], 'choose ' + value, what + ' is ' + value + '.');
+};
+
+// Modal over #wrap. Returns the modal box. Remove with closeModal().
+var openModal = function(width, top) {
+  closeModal();
+  add(d3.select('#wrap'), 'div', 'scrim');
+  return add(d3.select('#wrap'), 'div', 'modal').style('width', width + 'px')
+           .style('left', ((wrapEl().clientWidth - width) / 2) + 'px').style('top', (top || 120) + 'px');
+};
+var closeModal = function() { d3.select('#wrap').selectAll('.scrim, .modal').remove(); };
+
+var COLORS = ['#2f6fed', '#0f8a5f', '#8a3ffc', '#c2410c', '#0e7490', '#b4366b', '#556b2f'];
+var initials = function(name) { return name.split(' ').map(function(p) { return p[0]; }).join('').slice(0, 2); };
+var cap = function(s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+// ---- end shared helpers ----
+
+var PEOPLE = ['Sam Okafor', 'Priya Nair', 'Jon Alder', 'Lena Ortiz', 'Mira Stone'];
+var SUBJ = ['Weekend plans', 'Your order has shipped', 'Meeting minutes', 'Tax documents', 'Gym membership', 'Trip itinerary', 'Roommate update', 'Book club', 'School newsletter'];
+var FOLDERS = ['Personal', 'Projects', 'Finance', 'Travel', 'Archive', 'Receipts'];
+var DATES = ['Nov 3', 'Nov 9', 'Nov 14', 'Nov 21', 'Nov 27', 'Dec 1'];
+var state, target, ui, accent;
+
+var genProblem = function() {
+  accent = core.sample(['#2f6fed', '#0f8a5f', '#7a4b94', '#c2410c']);
+  var who = core.shuffle(PEOPLE.slice()), subs = core.shuffle(SUBJ.slice());
+  var star = who[0], ds = DATES.slice();
+  var mails = [], k = 0;
+  [star, star, star, who[1], who[2], who[3], who[4]].forEach(function(p, i) {
+    mails.push({id: i, from: p, subject: subs[i], d: i < 3 ? i * 2 + 1 : core.randi(0, 6), folder: 'Inbox'});
+  });
+  var mine = mails.slice(0, 3).sort(function(a, b) { return a.d - b.d; });
+  mails.forEach(function(m) { m.date = DATES[m.d]; });
+  mails.sort(function(a, b) { return b.d - a.d; });
+  var kind = core.sample(['oldest', 'newest']);
+  var t = kind === 'oldest' ? mine[0] : mine[2];
+  var folders = core.shuffle(FOLDERS.slice()).slice(0, 4);
+  target = {msg: t, folder: core.sample(folders)};
+  state = {mails: mails, folders: folders, view: 'list', open: null, menu: false, undo: null};
+  render();
+  setQuery([
+    'Move the ' + kind + ' message from ' + star + ' to the ' + target.folder + ' folder.',
+    'File the ' + kind + ' email from ' + star + ' under ' + target.folder + '.',
+    'Put ' + star + "'s " + kind + ' message into ' + target.folder + '.',
+  ]);
+};
+
+var render = function() {
+  var area = d3.select('#area'); area.html(''); ui = {rows: {}, folder: {}};
+  var page = add(area, 'div', 'page');
+  var top = add(page, 'div', 'topbar').style('background', accent);
+  if (state.view === 'list') {
+    add(top, 'span', null, 'Inbox'); add(top, 'span', 'sub', state.mails.filter(function(m) { return m.folder === 'Inbox'; }).length + ' messages');
+    if (state.undo) {
+      var b = add(page, 'div', 'banner'); add(b, 'span', null, 'Moved to ' + state.undo.m.folder);
+      ui.undo = add(b, 'button', 'link', 'Undo').node();
+      ui.undo.onclick = function() { state.undo.m.folder = 'Inbox'; state.undo = null; render(); };
+    }
+    state.mails.filter(function(m) { return m.folder === 'Inbox'; }).forEach(function(m) {
+      var r = add(page, 'div', 'mrow'); var c = add(r, 'div', null);
+      add(c, 'span', 'from', m.from); ui.rows[m.id] = add(c, 'span', 'subj', m.subject).node();
+      add(r, 'span', 'date', m.date);
+      r.on('click', function() { state.view = 'read'; state.open = m; state.menu = false; state.undo = null; render(); });
+    });
+    return;
+  }
+  var m = state.open;
+  ui.back = add(top, 'button', 'link', 'Back').style('color', '#fff').node();
+  ui.back.onclick = function() { state.view = 'list'; render(); };
+  add(top, 'span', 'sub', m.date);
+  var c = add(page, 'div', 'card');
+  add(c, 'span', 'title', m.subject); add(c, 'span', 'meta', 'From ' + m.from + ' · ' + m.date);
+  add(c, 'span', 'body', 'Hi there, a short note about this. Talk soon.');
+  var bar = add(page, 'div', 'toolbar').style('display', 'flex').style('gap', '8px').style('padding', '4px 10px');
+  ui.move = add(bar, 'button', 'btn small', 'Move to').style('background', accent).node();
+  ui.move.onclick = function() { state.menu = !state.menu; render(); };
+  add(bar, 'button', 'btn ghost small', 'Mark unread').on('click', function() { add(page, 'p', 'toast', 'Marked as unread'); });
+  if (state.menu) {
+    var menu = add(page, 'div', 'menu');
+    state.folders.forEach(function(f) {
+      ui.folder[f] = add(menu, 'div', 'opt', f).on('click', function() {
+        m.folder = f; state.view = 'list'; state.menu = false; state.undo = {m: m};
+        if (m === target.msg && f === target.folder) { core.endEpisode(1.0); return; }
+        render();
+      }).node();
+    });
+  }
+};
+
+window.oracle = function() {
+  if (state.view === 'list') {
+    if (state.undo) return go(ui.undo, 'click Undo', 'The message is back in the inbox.');
+    return go(ui.rows[target.msg.id], 'open the message "' + target.msg.subject + '" from ' + target.msg.from, 'The message opens.');
+  }
+  if (state.open !== target.msg) return {type: 'click', el: ui.back, step_text: 'go back to the inbox'};
+  if (!state.menu) return {type: 'click', el: ui.move, step_text: 'click Move to', expect: 'A list of folders appears.'};
+  return go(ui.folder[target.folder], 'choose the ' + target.folder + ' folder', 'The message is moved to ' + target.folder + '.');
+};
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

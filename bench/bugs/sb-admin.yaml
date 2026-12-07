@@ -1,0 +1,152 @@
+# Bugs for the SB Admin 2 template. Flow ids: bench/flows/sb-admin.yaml.
+- id: sb-tables-link-charts
+  app: sb-admin
+  family: wrong_navigation
+  description: "The Tables link in the sidebar opens Charts."
+  flows: [sbadmin-nav-tables, sbadmin-mobile-open-tables]
+  patch:
+    source:
+      - {file: index.html, find: "<a class=\"nav-link\" href=\"tables.html\">", replace: "<a class=\"nav-link\" href=\"charts.html\">"}
+
+- id: sb-login-goes-register
+  app: sb-admin
+  family: wrong_navigation
+  description: "The Login button opens the register page."
+  flows: [sbadmin-login]
+  patch:
+    source:
+      - {file: login.html, find: "<a href=\"index.html\" class=\"btn btn-primary btn-user btn-block\">", replace: "<a href=\"register.html\" class=\"btn btn-primary btn-user btn-block\">"}
+
+- id: sb-forgot-link-404
+  app: sb-admin
+  family: wrong_navigation
+  description: "The Forgot Password? link opens the 404 page."
+  flows: [sbadmin-forgot-password]
+  patch:
+    source:
+      - {file: login.html, find: "<a class=\"small\" href=\"forgot-password.html\">", replace: "<a class=\"small\" href=\"404.html\">"}
+
+- id: sb-charts-link-buttons
+  app: sb-admin
+  family: wrong_navigation
+  description: "The Charts link in the sidebar opens Buttons."
+  flows: [sbadmin-nav-charts]
+  patch:
+    js: "ddcuBug.redirect('#accordionSidebar a[href=\"charts.html\"]', 'buttons.html');"
+
+- id: sb-search-dead
+  app: sb-admin
+  family: dead_control
+  description: "Typing in the table search box does not filter the table."
+  flows: [sbadmin-table-search]
+  patch:
+    source:
+      - {file: js/demo/datatables-demo.js, find: "$('#dataTable').DataTable();", replace: "$('#dataTable').DataTable();\n  $('#dataTable_filter input').off();"}
+
+- id: sb-components-dead
+  app: sb-admin
+  family: dead_control
+  description: "The Components entry does not expand its submenu."
+  flows: [sbadmin-components-buttons]
+  patch:
+    js: "ddcuBug.swallow('#accordionSidebar a[data-toggle=collapse]');"
+
+- id: sb-cancel-dead
+  app: sb-admin
+  family: dead_control
+  description: "The Cancel button of the logout dialog does nothing."
+  flows: [sbadmin-logout-cancel]
+  patch:
+    js: "ddcuBug.swallow('#logoutModal button');"
+
+- id: sb-menu-button-dead
+  app: sb-admin
+  family: dead_control
+  description: "The top-left menu button does not hide the sidebar."
+  flows: [sbadmin-mobile-hide-sidebar]
+  patch:
+    js: "ddcuBug.swallow('#sidebarToggleTop');"
+
+- id: sb-register-button-dead
+  app: sb-admin
+  family: dead_control
+  description: "Register Account and Login buttons do nothing."
+  flows: [sbadmin-register, sbadmin-login]
+  patch:
+    js: "ddcuBug.swallow('a.btn-user');"
+
+- id: sb-sort-wrong-column
+  app: sb-admin
+  family: wrong_target
+  description: "Clicking the Age heading sorts by Office."
+  flows: [sbadmin-table-sort-age]
+  patch:
+    js: "ddcuBug.clickOther('#dataTable thead th:nth-child(4)', '#dataTable thead th:nth-child(3)');"
+
+- id: sb-table-info-stale
+  app: sb-admin
+  family: stale_display
+  description: "The 'Showing x to y of z entries' line is not updated after the first draw."
+  flows: [sbadmin-table-search, sbadmin-table-next-page]
+  patch:
+    js: "ddcuBug.stale('#dataTable_info', 1);"
+
+- id: sb-table-total-wrong
+  app: sb-admin
+  family: wrong_value
+  description: "The entries line reports 56 total entries instead of 57."
+  flows: [sbadmin-table-search, sbadmin-table-next-page]
+  patch:
+    js: "ddcuBug.rewrite('#dataTable_info', function (t) { return t.replace(/57/g, '56'); });"
+
+- id: sb-content-under-sidebar
+  app: sb-admin
+  family: layout
+  description: "The page content is shifted left so the sidebar covers its first 110 px."
+  flows: [sbadmin-nav-tables, sbadmin-nav-charts, sbadmin-components-buttons, sbadmin-logout-cancel]
+  visual_only: true
+  patch:
+    css: "#content-wrapper { position: relative; left: -110px; }"
+
+- id: sb-mobile-cards-overflow
+  app: sb-admin
+  family: layout
+  description: "Dashboard cards are 700 px wide, so a phone screen scrolls sideways."
+  flows: [sbadmin-mobile-open-tables, sbadmin-mobile-hide-sidebar]
+  visual_only: true
+  patch:
+    css: ".card { min-width: 700px; }"
+
+- id: sb-search-button-hidden
+  app: sb-admin
+  family: layout
+  description: "The search button in the top bar is invisible."
+  flows: [sbadmin-nav-tables, sbadmin-nav-charts]
+  visual_only: true
+  patch:
+    css: ".navbar-search .btn { visibility: hidden; }"
+
+- id: sb-userdropdown-throws
+  app: sb-admin
+  family: console_error
+  description: "Opening the user menu throws an uncaught TypeError."
+  flows: [sbadmin-logout-cancel]
+  patch:
+    js: "ddcuBug.throwAfter('#userDropdown');"
+
+- id: sb-missing-script
+  app: sb-admin
+  family: console_error
+  description: "The main template script 404s, so the sidebar toggle and other widgets stop working."
+  flows: [sbadmin-mobile-hide-sidebar, sbadmin-nav-tables]
+  patch:
+    source:
+      - {file: index.html, find: "<script src=\"js/sb-admin-2.min.js\"></script>", replace: "<script src=\"js/sb-admin-2.min.js.missing\"></script>"}
+
+- id: sb-table-script-500
+  app: sb-admin
+  family: console_error
+  description: "The script that sets up the data table answers 500, so the table has no search or paging."
+  flows: [sbadmin-table-search, sbadmin-table-next-page, sbadmin-table-sort-age]
+  patch:
+    faults: [{match: "GET /js/demo/datatables-demo.js", status: 500}]

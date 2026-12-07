@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Shop checkout</title>
+<!-- recoverable is false: placing a wrong order cannot be undone -->
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "type", "radio", "scroll", "multi-page-nav"], "recoverable": false}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  /* app size: 375x667 task area, query kept outside the screenshot */
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #f6f6f4; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+
+  .page { font-family: system-ui, sans-serif; color: #222; min-height: 667px; }
+  .topbar { display: flex; justify-content: space-between; padding: 14px 16px; color: #fff; font-weight: 600; }
+  .cart-count { font-weight: 400; font-size: 14px; }
+  .card { margin: 10px 12px; padding: 12px; background: #fff; border-radius: 10px; border: 1px solid #e2e2de; }
+  .card .title { display: block; font-size: 16px; font-weight: 600; }
+  .card .meta { display: block; font-size: 13px; color: #777; margin: 2px 0 8px; }
+  .btn { padding: 9px 16px; border: 0; border-radius: 6px; color: #fff; font-size: 14px; cursor: pointer; }
+  .btn.ghost { background: #fff !important; color: #333; border: 1px solid #bbb; }
+  .bar { margin: 14px 12px; }
+  .field { display: block; margin: 10px 12px; font-size: 14px; }
+  #area .field input[type=text] { display: block; width: 100%; box-sizing: border-box; margin-top: 4px;
+                                  padding: 9px; font-size: 15px; border: 1px solid #bbb; border-radius: 6px; }
+  .choice { display: block; padding: 8px 0; font-size: 15px; }
+  .choice input { margin-right: 8px; }
+  h2 { margin: 14px 12px 4px; font-size: 17px; }
+</style>
+<script>
+var PRODUCTS = [
+  ['Blue Mug', 12], ['Canvas Tote', 18], ['Desk Lamp', 34], ['Notebook Set', 9], ['Wool Socks', 14],
+  ['Phone Stand', 16], ['Tea Sampler', 21], ['Pen Case', 11], ['Water Bottle', 19],
+];
+var NAMES = ['Ada Quill', 'Ben Hart', 'Chloe Reyes', 'Dev Patel', 'Ines Moreau', 'Kofi Mensah'];
+var CART_LABELS = ['Add to cart', 'Add', 'Buy'];
+var CHECKOUT_LABELS = ['Checkout', 'Go to checkout', 'Proceed to checkout'];
+var PLACE_LABELS = ['Place order', 'Pay now', 'Confirm order'];
+var SHIPPING = ['Standard (5 days)', 'Express (2 days)', 'Pickup in store'];
+
+var state = null;   // {accent, items, cart, name, shipping, ...}
+var target = null;  // {titles: [...], name, shipping}
+var ui = {};        // elements the oracle needs
+
+var genProblem = function() {
+  var items = core.shuffle(PRODUCTS.slice()).slice(0, 5).map(function(p) {
+    return {title: p[0], price: p[1] + core.randi(0, 3)};
+  });
+  var wanted = core.shuffle(items.slice()).slice(0, core.randi(1, 3));
+  target = {
+    titles: wanted.map(function(p) { return p.title; }),
+    name: core.sample(NAMES),
+    shipping: core.sample(SHIPPING),
+  };
+  state = {
+    accent: core.sample(['#1d6f5f', '#9a3b2e', '#33415c', '#7a4b94']),
+    items: items,
+    cartLabel: core.sample(CART_LABELS),
+    checkoutLabel: core.sample(CHECKOUT_LABELS),
+    placeLabel: core.sample(PLACE_LABELS),
+    cart: [],
+    view: 'shop',
+  };
+  ui = {};
+  render(true);
+
+  var what = target.titles.join(' and the ');
+  var dest = ' as the name, then choose ' + target.shipping.split(' (')[0].toLowerCase() + ' shipping';
+  var templates = [
+    'Add the ' + what + ' to your cart, go to checkout, enter "' + target.name + '"' + dest +
+      ' and ' + state.placeLabel.toLowerCase() + '.',
+    'Order the ' + what + ': check out under the name "' + target.name + '" with ' +
+      target.shipping.split(' (')[0].toLowerCase() + ' shipping and ' + state.placeLabel.toLowerCase() + '.',
+    'Buy the ' + what + ', then at checkout type "' + target.name + '", pick ' +
+      target.shipping.split(' (')[0].toLowerCase() + ' shipping, and ' + state.placeLabel.toLowerCase() + '.',
+  ];
+  d3.select('#query').html(core.sample(templates));
+}
+
+var render = function(resetScroll) {
+  var wrapEl = document.getElementById('wrap');
+  var scroll = resetScroll ? 0 : wrapEl.scrollTop;
+  var area = d3.select('#area');
+  area.html('');
+  var page = area.append('div').attr('class', 'page');
+  var top = page.append('div').attr('class', 'topbar').style('background', state.accent);
+  top.append('span').html('Corner Shop');
+  top.append('span').attr('class', 'cart-count').html('Cart: ' + state.cart.length);
+  if (state.view === 'shop') renderShop(page); else renderCheckout(page);
+  wrapEl.scrollTop = scroll;
+}
+
+var renderShop = function(page) {
+  page.append('h2').html('Featured');
+  ui.add = {};
+  state.items.forEach(function(item) {
+    var card = page.append('div').attr('class', 'card');
+    card.append('span').attr('class', 'title').html(item.title);
+    card.append('span').attr('class', 'meta').html('$' + item.price + '.00');
+    var inCart = state.cart.indexOf(item.title) >= 0;
+    var btn = card.append('button').attr('class', inCart ? 'btn ghost' : 'btn').style('background', state.accent)
+                  .html(inCart ? 'Remove' : state.cartLabel);
+    btn.on('click', function() {
+      if (inCart) state.cart.splice(state.cart.indexOf(item.title), 1); else state.cart.push(item.title);
+      render();
+    });
+    ui.add[item.title] = btn.node();
+  });
+  var bar = page.append('div').attr('class', 'bar');
+  ui.checkout = bar.append('button').attr('class', 'btn').style('background', state.accent)
+                   .html(state.checkoutLabel).node();
+  ui.checkout.onclick = function() { state.view = 'checkout'; render(true); };
+}
+
+var renderCheckout = function(page) {
+  ui.back = page.append('button').attr('class', 'btn ghost').style('margin', '10px 12px 0')
+                .html('Continue shopping').node();
+  ui.back.onclick = function() { state.view = 'shop'; render(true); };
+  page.append('h2').html('Checkout');
+  var card = page.append('div').attr('class', 'card');
+  card.append('span').attr('class', 'meta').html(state.cart.length + ' item(s) in your order');
+  var label = page.append('label').attr('class', 'field');
+  label.append('span').html('Full name');
+  ui.name = label.append('input').attr('type', 'text').node();
+  var ship = page.append('div').attr('class', 'field');
+  ship.append('span').html('Shipping');
+  ui.ship = {};
+  SHIPPING.forEach(function(option) {
+    var row = ship.append('label').attr('class', 'choice');
+    ui.ship[option] = row.append('input').attr('type', 'radio').attr('name', 'ship').node();
+    row.append('span').html(option);
+  });
+  var bar = page.append('div').attr('class', 'bar');
+  ui.place = bar.append('button').attr('class', 'btn').style('background', state.accent)
+                .html(state.placeLabel).node();
+  ui.place.onclick = function() { core.endEpisode(orderMatches() ? 1.0 : -1.0); };
+}
+
+var orderMatches = function() {
+  return cartMatches() && ui.name.value === target.name && ui.ship[target.shipping].checked;
+}
+
+var cartMatches = function() {
+  return state.cart.slice().sort().join('|') === target.titles.slice().sort().join('|');
+}
+
+// click `el`, or scroll first if it is below the visible part of the page
+var clickOrScroll = function(el, stepText, expect) {
+  var wrapEl = document.getElementById('wrap');
+  if (el.getBoundingClientRect().bottom > wrapEl.getBoundingClientRect().bottom) {
+    return {type: 'scroll', el: wrapEl, text: 'down', step_text: 'scroll down to ' + stepText};
+  }
+  return {type: 'click', el: el, step_text: stepText, expect: expect};
+}
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click the ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) {
+    return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  }
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+// next action that makes progress, from the live page state (also after wrong actions, short of
+// placing the wrong order)
+window.oracle = function() {
+  if (state.view === 'shop') {
+    for (var i = 0; i < state.cart.length; i++) {   // remove anything that is not wanted
+      if (target.titles.indexOf(state.cart[i]) < 0) {
+        return clickOrScroll(ui.add[state.cart[i]], 'remove ' + state.cart[i] + ' from the cart',
+                             'The button of ' + state.cart[i] + ' shows ' + state.cartLabel + ' again.');
+      }
+    }
+    for (var i = 0; i < target.titles.length; i++) {
+      if (state.cart.indexOf(target.titles[i]) < 0) {
+        return clickOrScroll(ui.add[target.titles[i]], 'add ' + target.titles[i] + ' to the cart',
+                             'The cart count goes up by one.');
+      }
+    }
+    return clickOrScroll(ui.checkout, 'click ' + state.checkoutLabel, 'The checkout form is shown.');
+  }
+  if (!cartMatches()) return {type: 'click', el: ui.back, step_text: 'go back to the shop to fix the cart'};
+  var step = typeInto(ui.name, target.name, 'the name field');
+  if (step) return step;
+  if (!ui.ship[target.shipping].checked) {
+    return {type: 'click', el: ui.ship[target.shipping], step_text: 'choose ' + target.shipping,
+            expect: target.shipping + ' is selected.'};
+  }
+  return clickOrScroll(ui.place, 'click ' + state.placeLabel);
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

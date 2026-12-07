@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Files - Move to folder</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "desktop", "skills": ["click", "drag", "multi-page-nav"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<link rel="stylesheet" href="../core/jquery-ui/jquery-ui.min.css">
+<script src="../core/jquery-ui/external/jquery/jquery.js"></script>
+<script src="../core/jquery-ui/jquery-ui.min.js"></script>
+<script src="../core/jquery-ui-hacks.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 800px; height: 600px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 810px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 810px; }
+  #area { font-size: 14px; padding: 0; font-family: system-ui, sans-serif; color: #222; }
+  #area button { font-family: inherit; }
+  .top { display: flex; align-items: center; padding: 10px 16px; color: #fff; }
+  .top b { font-size: 17px; flex: 1; }
+  .top input { width: 200px; padding: 6px 8px; border: 0; border-radius: 4px; font-size: 13px; }
+  .body { display: flex; height: 546px; }
+  .side { width: 190px; background: #f3f4f6; padding: 10px 0; border-right: 1px solid #ddd; }
+  .side .cap { padding: 4px 16px; font-size: 11px; text-transform: uppercase; color: #777; }
+  .folder { padding: 9px 16px; font-size: 14px; cursor: pointer; }
+  .folder.cur { background: #dbe4f5; font-weight: 600; }
+  .folder.hot { outline: 2px dashed #345; }
+  .main { flex: 1; padding: 12px 16px; }
+  .crumb { font-size: 13px; color: #666; margin-bottom: 8px; }
+  .hdr, .frow { display: flex; padding: 9px 8px; font-size: 13px; border-bottom: 1px solid #eee; }
+  .hdr { color: #777; font-size: 12px; }
+  .hdr span:nth-child(1), .frow span:nth-child(1) { flex: 1; }
+  .hdr span:nth-child(2), .frow span:nth-child(2) { width: 80px; }
+  .hdr span:nth-child(3), .frow span:nth-child(3) { width: 110px; }
+  .frow { cursor: grab; background: #fff; }
+  .toast { margin-top: 12px; padding: 8px 10px; background: #eaf5ea; border-radius: 4px; font-size: 13px; }
+  .empty { padding: 30px 8px; color: #999; font-size: 13px; }
+  .actions { margin-top: 14px; }
+  .actions button { padding: 6px 12px; margin-right: 8px; font-size: 13px; }
+</style>
+<script>
+// ---- shared helpers (copied into every app) ----
+var E = function(tag, attrs, kids) {            // build a DOM element
+  var e = document.createElement(tag);
+  for (var k in (attrs || {})) {
+    var v = attrs[k];
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.slice(0, 2) === 'on') e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  (kids || []).forEach(function(c) { if (c) e.appendChild(c); });
+  return e;
+}
+var area = function() { return document.getElementById('area'); }
+var wrapEl = function() { return document.getElementById('wrap'); }
+var mount = function(node) { var a = area(); a.innerHTML = ''; a.appendChild(node); }
+
+// Put `text` into `el`: type it if empty, else clear first (click, Ctrl+A, Backspace). Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+// A scroll step when `el` is outside `box` (default: the page), else null.
+var scrollTo = function(el, stepText, box) {
+  box = box || wrapEl();
+  var b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > b.bottom - 2) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + stepText};
+  if (r.top < b.top + 2) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + stepText};
+  return null;
+}
+// Click `el`, scrolling to it first when needed.
+var clickEl = function(el, stepText, expect, box) {
+  return scrollTo(el, stepText, box) || {type: 'click', el: el, step_text: stepText, expect: expect};
+}
+var dragEl = function(el, target, stepText, expect) {
+  return scrollTo(el, stepText) || scrollTo(target, stepText) ||
+         {type: 'drag', el: el, target: target, step_text: stepText, expect: expect};
+}
+var pick = function(list) { return core.sample(list); }
+var pickN = function(list, n) { return core.shuffle(list.slice()).slice(0, n); }
+var cap = function(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+// ---- end shared helpers ----
+
+var FOLDERS = ['Documents', 'Downloads', 'Invoices', 'Archive', 'Projects', 'Receipts', 'Photos'];
+var FILES = ['budget-2024.xlsx', 'meeting-notes.docx', 'logo-final.png', 'tax-return.pdf', 'resume-v3.pdf',
+  'site-plan.pdf', 'contract-draft.docx', 'q3-report.pdf', 'travel-itinerary.pdf', 'invoice-0412.pdf',
+  'team-photo.jpg', 'roadmap.pptx', 'expenses.csv', 'lease-agreement.pdf'];
+var SIZES = ['12 KB', '48 KB', '1.2 MB', '230 KB', '3.4 MB', '86 KB', '540 KB'];
+var DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+
+var state = null, target = null, ui = null;
+
+var genProblem = function() {
+  var folders = pickN(FOLDERS, 5);
+  var names = pickN(FILES, 7);
+  var files = names.map(function(n, i) {
+    return {name: n, size: pick(SIZES), date: pick(DAYS) + ' ' + core.randi(1, 28) + ' Oct', folder: folders[i % 5]};
+  });
+  var file = pick(files);
+  var dest = pick(folders.filter(function(f) { return f !== file.folder; }));
+  var start = pick(folders.filter(function(f) { return f !== file.folder; }));
+  target = {file: file.name, dest: dest, from: file.folder};
+  state = {accent: pick(['#2b5fb4', '#2f7d5b', '#6b3fa0', '#b45309']), folders: folders, files: files,
+           cur: start, filter: '', toast: '', dlg: null};
+  var t = [
+    'Move ' + file.name + ' from ' + file.folder + ' into the ' + dest + ' folder.',
+    'Put ' + file.name + ' (it is in ' + file.folder + ') in ' + dest + '.',
+    'Make sure ' + file.name + ' ends up in the ' + dest + ' folder.',
+    'File ' + file.name + ' away into ' + dest + '.',
+  ];
+  d3.select('#query').html(pick(t));
+  render();
+}
+
+var filesIn = function(f) { return state.files.filter(function(x) { return x.folder === f; }); }
+
+var render = function() {
+  ui = {folders: {}, rows: {}};
+  var side = E('div', {class: 'side'}, [E('div', {class: 'cap', text: 'My files'})]);
+  state.folders.forEach(function(f) {
+    var d = E('div', {class: 'folder' + (f === state.cur ? ' cur' : '')}, [E('span', {text: f})]);
+    d.onclick = function() { state.cur = f; state.toast = ''; render(); };
+    ui.folders[f] = d;
+    side.appendChild(d);
+  });
+  var main = E('div', {class: 'main'}, [E('div', {class: 'crumb', text: 'Home / ' + state.cur})]);
+  main.appendChild(E('div', {class: 'hdr'}, [E('span', {text: 'Name'}), E('span', {text: 'Size'}), E('span', {text: 'Modified'})]));
+  var list = filesIn(state.cur);
+  if (!list.length) main.appendChild(E('div', {class: 'empty', text: 'This folder is empty'}));
+  list.forEach(function(f) {
+    var r = E('div', {class: 'frow'}, [E('span', {text: f.name}), E('span', {text: f.size}), E('span', {text: f.date})]);
+    ui.rows[f.name] = r;
+    main.appendChild(r);
+  });
+  if (state.toast) main.appendChild(E('div', {class: 'toast'}, [E('span', {text: state.toast})]));
+  if (state.dlg) {
+    ui.cancel = E('button', {text: 'Cancel'}); ui.cancel.onclick = function() { state.dlg = null; render(); };
+    ui.ok = E('button', {text: 'Move here'}); ui.ok.onclick = function() { var d = state.dlg; state.dlg = null; applyMove(d.file, d.folder); };
+    main.appendChild(E('div', {class: 'toast', style: 'background:#fff3cd'}, [E('span', {text: 'Move ' + state.dlg.file + ' to ' + state.dlg.folder + '?'}), E('div', {class: 'actions'}, [ui.cancel, ui.ok])]));
+  }
+  main.appendChild(E('div', {class: 'actions'}, [E('button', {text: 'New folder'}), E('button', {text: 'Upload'}), E('button', {text: 'Trash'})]));
+  var search = E('input', {type: 'text', placeholder: 'Search files'});
+  var top = E('div', {class: 'top', style: 'background:' + state.accent}, [E('b', {text: 'Drive'}), search]);
+  mount(E('div', {}, [top, E('div', {class: 'body'}, [side, main])]));
+
+  list.forEach(function(f) {
+    $(ui.rows[f.name]).draggable({helper: 'clone', appendTo: '#area', zIndex: 50, revert: false,
+      stop: function() { if (state.pending) { state.dlg = state.pending; state.pending = null; render(); } }});
+  });
+  state.folders.forEach(function(f) {
+    $(ui.folders[f]).droppable({tolerance: 'pointer', drop: function(e, u) {
+      var name = u.draggable.children().first().text();
+      state.pending = {file: name, folder: f};
+    }});
+  });
+}
+
+var applyMove = function(name, folder) {
+  state.files.forEach(function(x) { if (x.name === name) x.folder = folder; });
+  state.toast = 'Moved ' + name + ' to ' + folder;
+  render();
+  if (name === target.file && folder === target.dest) core.endEpisode(1.0);
+}
+
+window.oracle = function() {
+  var f = state.files.filter(function(x) { return x.name === target.file; })[0];
+  if (state.dlg) {
+    return state.dlg.file === target.file && state.dlg.folder === target.dest ? {type: 'click', el: ui.ok, step_text: 'click Move here', expect: 'The file moves.'} : {type: 'click', el: ui.cancel, step_text: 'click Cancel: wrong move'};
+  }
+  if (f.folder === target.dest) return {type: 'done'};
+  if (state.cur !== f.folder) {
+    return {type: 'click', el: ui.folders[f.folder], step_text: 'open the ' + f.folder + ' folder',
+            expect: 'The list shows the files in ' + f.folder + '.'};
+  }
+  return {type: 'drag', el: ui.rows[f.name], target: ui.folders[target.dest],
+          step_text: 'drag ' + f.name + ' onto ' + target.dest + ' in the sidebar',
+          expect: 'The file moves into ' + target.dest + '.'};
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

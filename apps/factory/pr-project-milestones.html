@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Milestones</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "desktop", "skills": ["click", "table", "checkbox", "select-dropdown", "search-filter"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 800px; height: 600px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 810px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 810px; }
+  #area { font-size: 14px; padding: 0; }
+  * { box-sizing: border-box; }
+  #area { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #222; }
+  #area button { font-family: inherit; font-size: 14px; cursor: pointer; }
+  #area input[type=text] { font-family: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #bbb; border-radius: 6px; }
+  .dd { display: block; margin: 4px 0; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dd-list { border: 1px solid #ccc; border-radius: 6px; background: #fff; margin-top: 2px; }
+  .dd-opt { display: block; width: 100%; text-align: left; padding: 7px 10px; background: #fff; border: 0; border-bottom: 1px solid #eee; }
+  .dp { display: block; margin: 4px 0; }
+  .dp-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dp-pop { border: 1px solid #ccc; border-radius: 8px; background: #fff; margin-top: 2px; padding: 8px; }
+  .dp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .dp-head button { border: 1px solid #ccc; background: #fff; border-radius: 4px; padding: 2px 10px; }
+  .dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .dp-day { padding: 5px 0; text-align: center; background: #fff; border: 0; border-radius: 4px; font-size: 13px; }
+  .dp-day.sel { background: #2f6fed; color: #fff; }
+  .dp-wd { text-align: center; font-size: 11px; color: #888; }
+  .dlg-back { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,.35); z-index: 5; }
+  .dlg { position: absolute; z-index: 6; background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+  .dlg h3 { margin: 0 0 8px; font-size: 16px; }
+  .top { display: flex; align-items: center; gap: 14px; padding: 10px 18px; color: #fff; }
+  .top span { opacity: .8; font-size: 13px; }
+  .bar { display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; }
+  .bar h2 { margin: 0; font-size: 17px; }
+  .bar .f { width: 200px; }
+  table { border-collapse: collapse; width: calc(100% - 36px); margin: 0 18px; font-size: 13px; }
+  th { text-align: left; background: #f3f4f7; padding: 8px; font-weight: 600; }
+  th button { border: 0; background: transparent; font-weight: 600; padding: 0; }
+  td { padding: 8px; border-bottom: 1px solid #eee; }
+  td.done { color: #999; text-decoration: line-through; }
+  .sum { padding: 12px 18px; font-size: 12px; color: #666; }
+</style>
+<script>
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// create an element (with class and text) under parent
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+// click `el`, or scroll its container first (default #wrap) when `el` is outside the visible part
+var act = function(el, step, expect, box) {
+  box = box || document.getElementById('wrap');
+  var r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if (r.bottom > b.bottom) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + step};
+  if (r.top < b.top) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + step};
+  return {type: 'click', el: el, step_text: step, expect: expect};
+}
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+// Same as typeInto, but scrolls to the field first when it is out of view
+var typeVisible = function(el, text, what) {
+  var step = typeInto(el, text, what);
+  if (!step) return null;
+  var a = act(el, what);
+  return a.type === 'scroll' ? a : step;
+}
+
+// d3 v3 drag that tells where the pointer was released: onDrop(clientX, clientY)
+var makeDraggable = function(el, onDrop) {
+  d3.select(el).call(d3.behavior.drag().on('dragend', function() {
+    var e = d3.event.sourceEvent;
+    if (e) onDrop(e.clientX, e.clientY);
+  }));
+}
+
+// the element of `els` whose box contains the point, or null
+var hitTest = function(els, x, y) {
+  for (var i = 0; i < els.length; i++) {
+    var r = els[i].getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return els[i];
+  }
+  return null;
+}
+// custom dropdown (a native <select> cannot be driven): button + in-flow option list
+var dropdown = function(parent, options, value, onChange) {
+  var d = {value: value, opts: {}, list: null};
+  var box = mk(parent, 'div', 'dd');
+  d.btn = mk(box, 'button', 'dd-btn', value);
+  var close = function() { if (d.list) { box.removeChild(d.list); d.list = null; } };
+  d.btn.onclick = function() {
+    if (d.list) { close(); return; }
+    d.list = mk(box, 'div', 'dd-list');
+    options.forEach(function(o) {
+      d.opts[o] = mk(d.list, 'button', 'dd-opt', o);
+      d.opts[o].onclick = function() { d.value = o; d.btn.textContent = o; close(); if (onChange) onChange(o); };
+    });
+  };
+  d.box = box;
+  d.set = function(o) { d.value = o; d.btn.textContent = o; close(); };
+  // next click needed to make the dropdown show `want`, or null when it already does
+  d.step = function(want, what) {
+    if (d.value === want) return null;
+    if (d.list) return {type: 'click', el: d.opts[want], step_text: 'choose ' + want, expect: what + ' shows ' + want + '.'};
+    return {type: 'click', el: d.btn, step_text: 'open the ' + what + ' dropdown'};
+  };
+  return d;
+}
+var MS = ['Design freeze', 'Beta signup page', 'Pricing sign-off', 'Security review', 'Launch email ready', 'Help docs published', 'Load testing', 'Press kit', 'Onboarding flow v2', 'Partner demo', 'Analytics dashboard', 'Legal approval'];
+var TEAMS = ['Design', 'Engineering', 'Marketing', 'Legal'];
+var rows = [], team = 'All teams', sortBy = 'Due', targets = [], goalTeam = '', open = [], ui = {}, accent = '';
+
+var dayLabel = function(n) { return 'Jun ' + n; }
+
+var genProblem = function() {
+  accent = core.sample(['#33415c', '#1d6f5f', '#7a4b94', '#9a3b2e']);
+  var days = core.shuffle(Array.apply(null, Array(28)).map(function(_, i) { return i + 1; }));
+  rows = core.shuffle(MS.slice()).slice(0, 9).map(function(n, i) { return {name: n, team: core.sample(TEAMS), due: days[i], done: core.randf() < 0.25, was: false}; });
+  rows.forEach(function(r) { r.was = r.done; });
+  var t = core.sample(TEAMS);
+  var open = rows.filter(function(r) { return r.team === t && !r.done; });
+  if (open.length < 2) { rows.slice(0, 3).forEach(function(r) { r.team = t; r.done = false; r.was = false; }); open = rows.filter(function(r) { return r.team === t && !r.done; }); }
+  open.sort(function(a, b) { return a.due - b.due; });
+  targets = open.slice(0, core.randi(1, 3)); team = 'All teams'; sortBy = 'Name'; var tt = t; goalTeam = t;
+  var area = document.getElementById('area'); area.innerHTML = '';
+  var top = mk(area, 'div', 'top'); top.style.background = accent; mk(top, 'b', '', 'Roadmap'); ['Overview', 'Milestones', 'Risks'].forEach(function(n) { mk(top, 'span', '', n); });
+  var bar = mk(area, 'div', 'bar'); mk(bar, 'h2', '', 'Milestones');
+  var fw = mk(bar, 'div', 'f');
+  ui = {};
+  ui.team = dropdown(fw, ['All teams'].concat(TEAMS), 'All teams', function(v) { team = v; refresh(); check(); });
+  ui.body = mk(area, 'div', '');
+  refresh();
+  document.getElementById('wrap').scrollTop = 0;
+  var k = targets.length > 1 ? 'the two ' : 'the ';
+  var s = targets.length > 1 ? 's' : '';
+  d3.select('#query').html(core.sample([
+    'Filter the table to ' + tt + ', sort it by Due, and tick ' + k + 'unfinished milestone' + s + ' due soonest.',
+    'Show only ' + tt + ' milestones sorted by due date, then complete ' + k + 'earliest open one' + s + '.',
+    'Set the team filter to ' + tt + ', click the Due column and mark ' + k + 'first unfinished milestone' + s + ' as done.']));
+}
+
+var check = function() {
+  if (team === goalTeam && sortBy === 'Due' && rows.every(function(x) { return x.done === (targets.indexOf(x) >= 0 ? true : x.was); })) core.endEpisode(1.0);
+}
+
+var refresh = function() {
+  ui.body.innerHTML = ''; ui.boxes = {};
+  var t = mk(ui.body, 'table'); var hr = mk(t, 'tr');
+  ui.sort = {};
+  ['Name', 'Team', 'Due'].forEach(function(h) {
+    var th = mk(hr, 'th'); ui.sort[h] = mk(th, 'button', '', h + (sortBy === h ? ' v' : ''));
+    ui.sort[h].onclick = function() { sortBy = h; refresh(); check(); };
+  });
+  mk(hr, 'th', '', 'Done');
+  var list = rows.filter(function(r) { return team === 'All teams' || r.team === team; });
+  list.sort(function(a, b) { return sortBy === 'Due' ? a.due - b.due : sortBy === 'Team' ? (a.team < b.team ? -1 : a.team > b.team ? 1 : a.due - b.due) : (a.name < b.name ? -1 : 1); });
+  list.forEach(function(r) {
+    var tr = mk(t, 'tr');
+    mk(tr, 'td', r.done ? 'done' : '', r.name); mk(tr, 'td', '', r.team); mk(tr, 'td', '', dayLabel(r.due));
+    var td = mk(tr, 'td'); var cb = mk(td, 'input'); cb.type = 'checkbox'; cb.checked = r.done;
+    cb.onchange = function() { r.done = cb.checked; refresh(); check(); };
+    ui.boxes[r.name] = cb;
+  });
+  mk(ui.body, 'div', 'sum', list.length + ' milestones shown');
+}
+
+window.oracle = function() {
+  var wrong = rows.filter(function(r) { return targets.indexOf(r) < 0 && r.done !== r.was; })[0];
+  if (wrong) {
+    if (ui.boxes[wrong.name]) return act(ui.boxes[wrong.name], 'undo ' + wrong.name, wrong.name + ' is back to its old state.');
+    return ui.team.step('All teams', 'team filter');
+  }
+  var s = ui.team.step(goalTeam, 'team filter');
+  if (s) return s;
+  if (sortBy !== 'Due') return {type: 'click', el: ui.sort.Due, step_text: 'sort by Due', expect: 'Rows are ordered by due date.'};
+  var t = targets.filter(function(r) { return !r.done; })[0];
+  if (t) return act(ui.boxes[t.name], 'tick ' + t.name, t.name + ' is complete.');
+  return act(ui.sort.Due, 'click Due');
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

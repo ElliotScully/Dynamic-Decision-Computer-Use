@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>API keys</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "type", "checkbox", "select-dropdown", "modal-dialog", "multi-page-nav", "scroll"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  /* app size: 375x667 task area, query kept outside the screenshot */
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+  #area, #area button, #area input, #area select { font-family: system-ui, sans-serif; }
+  .page { color: #1f2328; min-height: 667px; background: #f6f7f9; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .sub { font-weight: 400; font-size: 12px; opacity: .85; }
+  .card { margin: 10px 12px; padding: 12px; background: #fff; border: 1px solid #dde1e6; border-radius: 8px; }
+  .card h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #5b6570; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; font-size: 14px; color: #fff; cursor: pointer; background: #2f6fed; }
+  .btn.ghost { background: #fff; color: #333; border: 1px solid #b9c0c8; }
+  .btn.danger { background: #b3261e; }
+  .btn.small { padding: 4px 9px; font-size: 12px; }
+  .hint { font-size: 12px; color: #77808a; margin: 3px 0; }
+  .toast { font-size: 12px; color: #1a7f4b; margin: 6px 12px; }
+  .field { display: block; margin: 8px 0; font-size: 13px; color: #44505c; }
+  .field input[type=text], .field input[type=password], .field input[type=number] { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #eef0f2; font-size: 14px; }
+  .row:last-child { border-bottom: 0; }
+  .tabs { display: flex; gap: 2px; padding: 0 10px; background: #fff; border-bottom: 1px solid #dde1e6; overflow: hidden; }
+  .tab { padding: 10px 10px; font-size: 13px; color: #5b6570; cursor: pointer; border: 0; background: none; border-bottom: 2px solid transparent; }
+  .tab.on { color: #1f2328; font-weight: 600; }
+  .dialog { position: fixed; left: 24px; top: 190px; width: 327px; padding: 16px; z-index: 20; background: #fff; border: 1px solid #7d8791; border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+  .dialog p { margin: 0 0 12px; font-size: 14px; }
+  .dialog .btn { margin-right: 8px; }
+  .switch { min-width: 44px; padding: 3px 8px; border-radius: 12px; border: 1px solid #b9c0c8; background: #e6e9ec; color: #555; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .switch.on { background: #1a7f4b; color: #fff; border-color: #1a7f4b; }
+  .combo { position: relative; }
+  .combo input { display: block; width: 100%; box-sizing: border-box; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+  .combo .list { border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; margin-top: 2px; max-height: 150px; overflow: hidden; }
+  .combo .opt { padding: 7px 9px; font-size: 13px; cursor: pointer; border-bottom: 1px solid #f0f1f3; }
+  .combo .opt:last-child { border-bottom: 0; }
+  .combo .opt.hi { background: #e3edff; }
+  .stepper { display: inline-flex; align-items: center; gap: 8px; }
+  .stepper .val { min-width: 34px; text-align: center; font-weight: 600; }
+  .stepper .btn { padding: 4px 11px; }
+  .chip { display: inline-block; margin: 0 4px 4px 0; padding: 3px 9px; border-radius: 11px; font-size: 12px; background: #e3edff; color: #1d4aa8; cursor: pointer; border: 0; }
+  .chip.on { background: #2f6fed; color: #fff; }
+  .star { background: none; border: 0; font-size: 26px; color: #c7ccd1; cursor: pointer; padding: 0 2px; }
+  .star.on { color: #e5a400; }
+  .tnode { padding: 5px 0; font-size: 14px; display: flex; align-items: center; }
+  .tnode .tog { width: 22px; text-align: center; color: #5b6570; cursor: pointer; font-size: 12px; }
+  .tnode .nm { cursor: pointer; padding: 2px 6px; border-radius: 4px; }
+  .tnode .nm.sel { background: #2f6fed; color: #fff; }
+  .acc-h { display: block; width: 100%; text-align: left; padding: 11px 12px; font-size: 14px; font-weight: 600; background: #fff; border: 1px solid #dde1e6; border-radius: 6px; margin-top: 6px; cursor: pointer; color: #1f2328; }
+  .acc-b { padding: 10px 12px; border: 1px solid #dde1e6; border-top: 0; background: #fff; border-radius: 0 0 6px 6px; }
+  table.tbl { border-collapse: collapse; width: 100%; font-size: 13px; background: #fff; }
+  .tbl th { text-align: left; padding: 7px 8px; background: #eef0f3; color: #5b6570; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .tbl td { padding: 7px 8px; border-bottom: 1px solid #eef0f2; }
+  .side { float: left; width: 170px; min-height: 667px; background: #20262d; box-sizing: border-box; padding-top: 6px; }
+  .side .nav { display: block; padding: 10px 14px; color: #c5ccd3; font-size: 14px; cursor: pointer; }
+  .side .nav.on { background: #2f3740; color: #fff; font-weight: 600; }
+  .main { margin-left: 170px; }
+
+
+
+
+  .krow { padding: 9px 0; border-bottom: 1px solid #eef0f2; }
+  .krow .nm { font-weight: 600; font-size: 14px; }
+  .krow .meta { font-size: 12px; color: #77808a; margin: 2px 0 6px; }
+  .scope { display: block; padding: 5px 0; font-size: 14px; }
+  .scope input { margin-right: 8px; }
+  .secret { font-family: monospace; font-size: 13px; background: #f1f3f5; padding: 8px; border-radius: 6px; margin: 8px 0; }
+
+</style>
+<script>
+
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+};
+var wrapEl = function() { return document.getElementById('wrap'); };
+var say = function(templates) { document.getElementById('query').textContent = core.sample(templates); };
+var cap = function(s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+
+// A scroll step when `el` is not fully inside the visible task area; otherwise null.
+var reveal = function(el) {
+  var w = wrapEl().getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > w.bottom - 2) return {type: 'scroll', el: wrapEl(), text: 'down', step_text: 'scroll down'};
+  if (r.top < w.top + 2) return {type: 'scroll', el: wrapEl(), text: 'up', step_text: 'scroll up'};
+  return null;
+};
+// Click `el`, scrolling to it first when it is off screen.
+var clickStep = function(el, stepText, expect) {
+  return reveal(el) || {type: 'click', el: el, step_text: stepText, expect: expect};
+};
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var r = reveal(el);
+  if (r) return r;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+
+// A confirm dialog inside #area. buttons: [[label, className, handler]]. Returns {box, btns}.
+var openDialog = function(message, buttons) {
+  closeDialog();
+  var box = mk(document.getElementById('area'), 'div', 'dialog');
+  mk(box, 'p', '', message);
+  var btns = {};
+  buttons.forEach(function(b) {
+    var x = mk(box, 'button', 'btn ' + b[1], b[0]);
+    x.onclick = b[2];
+    btns[b[0]] = x;
+  });
+  dialogBtns = btns;
+  return btns;
+};
+var dialogBtns = null;
+var closeDialog = function() {
+  var d = document.querySelector('#area .dialog');
+  if (d) d.parentNode.removeChild(d);
+  dialogBtns = null;
+};
+
+
+
+var ACCENTS = ['#2f6fed', '#0f8a5f', '#8a3ffc', '#c2410c', '#0e7490', '#b4235a'];
+// Fresh page with a coloured top bar inside #area. Returns the page element.
+var startPage = function(title, sub, accent) {
+  var area = document.getElementById('area');
+  area.innerHTML = ''; wrapEl().scrollTop = 0; dialogBtns = null;
+  var page = mk(area, 'div', 'page');
+  var bar = mk(page, 'div', 'topbar'); bar.style.background = accent;
+  mk(bar, 'span', '', title);
+  if (sub) mk(bar, 'span', 'sub', sub);
+  return page;
+};
+// Oracle step that empties a text field; null once it is empty.
+var clearField = function(el, what) {
+  if (el.value === '') return null;
+  var r = reveal(el); if (r) return r;
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the text in ' + what};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the text in ' + what};
+};
+
+// Combobox: a text field with a filtered option list. combo.picked is the chosen label.
+var makeCombo = function(parent, options, placeholder, onPick) {
+  var c = {options: options, picked: null, input: null, list: null, open: false, hi: -1, shown: [], root: mk(parent, 'div', 'combo')};
+  c.input = mk(c.root, 'input');
+  c.input.type = 'text';
+  c.input.placeholder = placeholder;
+  var render = function() {
+    if (c.list) { c.root.removeChild(c.list); c.list = null; }
+    if (!c.open) return;
+    var q = c.input.value.toLowerCase();
+    c.shown = options.filter(function(o) { return o.toLowerCase().indexOf(q) >= 0; });
+    c.list = mk(c.root, 'div', 'list');
+    c.shown.forEach(function(o, i) {
+      var d = mk(c.list, 'div', 'opt' + (i === c.hi ? ' hi' : ''), o);
+      d.onclick = function() { c.pick(o); };
+    });
+    if (!c.shown.length) mk(c.list, 'div', 'opt', 'No matches');
+  };
+  c.pick = function(o) {
+    c.picked = o; c.input.value = o; c.open = false; c.hi = -1; render();
+    if (onPick) onPick(o);
+  };
+  c.render = render;
+  c.input.addEventListener('focus', function() { c.open = true; render(); });
+  c.input.addEventListener('click', function() { if (!c.open) { c.open = true; render(); } });
+  c.input.addEventListener('input', function() { c.picked = null; c.open = true; c.hi = -1; render(); if (onPick) onPick(null); });
+  c.input.addEventListener('keydown', function(e) {
+    if (!c.open) return;
+    if (e.key === 'ArrowDown') { c.hi = Math.min(c.hi + 1, c.shown.length - 1); render(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { c.hi = Math.max(c.hi - 1, 0); render(); e.preventDefault(); }
+    else if (e.key === 'Enter' && c.hi >= 0) { c.pick(c.shown[c.hi]); e.preventDefault(); }
+    else if (e.key === 'Escape') { c.open = false; render(); }
+  });
+  return c;
+};
+// Oracle step for a combobox that must end up holding `target` (null when it already does).
+var comboStep = function(c, target, what) {
+  if (c.picked === target) return null;
+  if (c.input.value === target) {
+    if (!c.open || !c.list) return clickStep(c.input, 'click ' + what + ' to show its options');
+    var opt = Array.prototype.filter.call(c.list.children, function(d) { return d.textContent === target; })[0];
+    if (opt) return clickStep(opt, 'pick ' + target, what + ' is set to ' + target + '.');
+  }
+  return typeInto(c.input, target, what);
+};
+
+
+var SCOPES = ['read:logs', 'write:logs', 'read:deploys', 'write:deploys', 'read:billing', 'admin:users'];
+var EXPIRY = ['30 days', '90 days', '1 year', 'No expiry'];
+var NAMES = ['ci-deploy', 'grafana-reader', 'billing-sync', 'terraform-prod', 'audit-export', 'staging-bot', 'mobile-app'];
+var keys = [], goal = null, view = 'list', accent = '', form = {}, createBtn = null, doneBtn = null, newBtn = null, revokeBtns = [], seq = 0;
+
+var summary = function(k) { return k.scopes.join(', ') + ' · expires ' + (k.expiry === 'No expiry' ? 'never' : 'in ' + k.expiry); };
+
+var genProblem = function() {
+  accent = core.sample(ACCENTS); view = 'list'; seq = 0;
+  var names = core.shuffle(NAMES.slice());
+  keys = [0, 1, 2].map(function(i) { return {name: names[i], scopes: [core.sample(SCOPES)], expiry: core.sample(EXPIRY), initial: true}; });
+  var sc = core.shuffle(SCOPES.slice()).slice(0, core.randi(1, 3)).sort(function(a, b) { return SCOPES.indexOf(a) - SCOPES.indexOf(b); });
+  goal = {name: names[3], scopes: sc, expiry: core.sample(EXPIRY)};
+  draw();
+  var sj = sc.join(' and ');
+  say([
+    'Create an API key called "' + goal.name + '" with the ' + sj + ' scope' + (sc.length > 1 ? 's' : '') + ' and the expiry "' + goal.expiry + '".',
+    'Add a new key named "' + goal.name + '". Give it ' + sj + ' access and set the expiry to "' + goal.expiry + '".',
+    'I need a key (' + sj + ') called "' + goal.name + '", expiry "' + goal.expiry + '". Create it.',
+  ]);
+}
+
+var matches = function(k) {
+  return k.name === goal.name && k.expiry === goal.expiry && k.scopes.length === goal.scopes.length &&
+         goal.scopes.every(function(s) { return k.scopes.indexOf(s) >= 0; });
+};
+
+var draw = function() {
+  closeDialog();
+  var page = startPage('API keys', 'Acme workspace', accent);
+  revokeBtns = [];
+  if (view === 'list') {
+    var card = mk(page, 'div', 'card');
+    mk(card, 'h3', '', 'Active keys');
+    keys.forEach(function(k, i) {
+      var r = mk(card, 'div', 'krow');
+      mk(r, 'div', 'nm', k.name);
+      mk(r, 'div', 'meta', summary(k));
+      var b = mk(r, 'button', 'btn ghost small', 'Revoke');
+      b.onclick = function() {
+        var d = openDialog('Revoke ' + k.name + '? Anything using it will stop working.', [['Cancel', 'ghost', closeDialog], ['Revoke', 'danger', function() { keys.splice(i, 1); draw(); finish(); }]]);
+      };
+      revokeBtns.push({key: k, el: b});
+    });
+    newBtn = mk(page, 'button', 'btn', 'Create key'); newBtn.style.margin = '6px 12px';
+    newBtn.onclick = function() { view = 'form'; draw(); };
+    mk(page, 'p', 'hint', 'Keys are shown once, at creation.').style.margin = '4px 14px 20px';
+  } else if (view === 'form') {
+    var c = mk(page, 'div', 'card');
+    mk(c, 'h3', '', 'New key');
+    var l = mk(c, 'label', 'field'); mk(l, 'span', '', 'Key name');
+    form.name = mk(l, 'input'); form.name.type = 'text'; form.name.placeholder = 'e.g. my-service';
+    var l2 = mk(c, 'div', 'field'); mk(l2, 'span', '', 'Expiry');
+    form.expiry = makeCombo(l2, EXPIRY, 'Choose expiry…', null);
+    mk(c, 'div', 'field', 'Scopes');
+    form.scopes = {};
+    SCOPES.forEach(function(s) {
+      var lab = mk(c, 'label', 'scope'); var cb = mk(lab, 'input'); cb.type = 'checkbox'; mk(lab, 'span', '', s);
+      form.scopes[s] = cb;
+    });
+    createBtn = mk(page, 'button', 'btn', 'Create key'); createBtn.style.margin = '6px 12px 24px';
+    createBtn.onclick = function() {
+      var k = {name: form.name.value, scopes: SCOPES.filter(function(s) { return form.scopes[s].checked; }), expiry: form.expiry.picked || 'No expiry', initial: false, id: ++seq};
+      keys.push(k); view = 'done'; draw(); finish();
+    };
+    var cancel = mk(page, 'button', 'btn ghost', 'Cancel'); cancel.style.margin = '0 12px 24px';
+    cancel.onclick = function() { view = 'list'; draw(); };
+  } else {
+    var d = mk(page, 'div', 'card');
+    mk(d, 'h3', '', 'Key created');
+    mk(d, 'div', 'secret', 'sk_live_' + keys[keys.length - 1].name.replace(/[^a-z]/g, '') + '_9f3a71c2');
+    mk(d, 'p', 'hint', 'Copy it now. You will not see it again.');
+    doneBtn = mk(d, 'button', 'btn', 'Done');
+    doneBtn.onclick = function() { view = 'list'; draw(); };
+  }
+};
+var finish = function() {
+  var mine = keys.filter(function(k) { return !k.initial; });
+  if (mine.length === 1 && matches(mine[0]) && view !== 'form') core.endEpisode(1.0);
+};
+
+window.oracle = function() {
+  if (document.querySelector('#area .dialog') && dialogBtns) {
+    var sure = dialogBtns['Revoke'];
+    // the open dialog is for a wrong key only if its text names a key that must go
+    var text = document.querySelector('#area .dialog p').textContent;
+    var bad = keys.filter(function(k) { return !k.initial && !matches(k) && text.indexOf('Revoke ' + k.name + '?') === 0; }).length > 0;
+    return bad ? {type: 'click', el: sure, step_text: 'click Revoke', expect: 'The wrong key is gone.'} : {type: 'click', el: dialogBtns['Cancel'], step_text: 'cancel this dialog'};
+  }
+  if (view === 'done') return {type: 'click', el: doneBtn, step_text: 'click Done', expect: 'The key list is shown.'};
+  var wrong = keys.filter(function(k) { return !k.initial && !matches(k); })[0];
+  if (view === 'list') {
+    if (wrong) {
+      var rb = revokeBtns.filter(function(r) { return r.key === wrong; })[0].el;
+      return clickStep(rb, 'revoke the wrong key ' + wrong.name);
+    }
+    return clickStep(newBtn, 'click Create key', 'The new key form is shown.');
+  }
+  var st = typeInto(form.name, goal.name, 'the key name field');
+  if (st) return st;
+  var ex = comboStep(form.expiry, goal.expiry, 'the expiry');
+  if (ex) return ex;
+  for (var i = 0; i < SCOPES.length; i++) {
+    var s = SCOPES[i], want = goal.scopes.indexOf(s) >= 0;
+    if (form.scopes[s].checked !== want) return clickStep(form.scopes[s], (want ? 'check ' : 'uncheck ') + s, s + (want ? ' is checked.' : ' is unchecked.'));
+  }
+  return clickStep(createBtn, 'click Create key', 'The key is created.');
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

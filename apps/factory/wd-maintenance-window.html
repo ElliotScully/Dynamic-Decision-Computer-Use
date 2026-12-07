@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Maintenance planner</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "date-picker", "select-dropdown", "multi-page-nav"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  /* app size: 375x667 task area, query kept outside the screenshot */
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+  #area, #area button, #area input, #area select { font-family: system-ui, sans-serif; }
+  .page { color: #1f2328; min-height: 667px; background: #f6f7f9; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .sub { font-weight: 400; font-size: 12px; opacity: .85; }
+  .card { margin: 10px 12px; padding: 12px; background: #fff; border: 1px solid #dde1e6; border-radius: 8px; }
+  .card h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #5b6570; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; font-size: 14px; color: #fff; cursor: pointer; background: #2f6fed; }
+  .btn.ghost { background: #fff; color: #333; border: 1px solid #b9c0c8; }
+  .btn.danger { background: #b3261e; }
+  .btn.small { padding: 4px 9px; font-size: 12px; }
+  .hint { font-size: 12px; color: #77808a; margin: 3px 0; }
+  .toast { font-size: 12px; color: #1a7f4b; margin: 6px 12px; }
+  .field { display: block; margin: 8px 0; font-size: 13px; color: #44505c; }
+  .field input[type=text], .field input[type=password], .field input[type=number] { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #eef0f2; font-size: 14px; }
+  .row:last-child { border-bottom: 0; }
+  .tabs { display: flex; gap: 2px; padding: 0 10px; background: #fff; border-bottom: 1px solid #dde1e6; overflow: hidden; }
+  .tab { padding: 10px 10px; font-size: 13px; color: #5b6570; cursor: pointer; border: 0; background: none; border-bottom: 2px solid transparent; }
+  .tab.on { color: #1f2328; font-weight: 600; }
+  .dialog { position: fixed; left: 24px; top: 190px; width: 327px; padding: 16px; z-index: 20; background: #fff; border: 1px solid #7d8791; border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+  .dialog p { margin: 0 0 12px; font-size: 14px; }
+  .dialog .btn { margin-right: 8px; }
+  .switch { min-width: 44px; padding: 3px 8px; border-radius: 12px; border: 1px solid #b9c0c8; background: #e6e9ec; color: #555; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .switch.on { background: #1a7f4b; color: #fff; border-color: #1a7f4b; }
+  .combo { position: relative; }
+  .combo input { display: block; width: 100%; box-sizing: border-box; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+  .combo .list { border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; margin-top: 2px; max-height: 150px; overflow: hidden; }
+  .combo .opt { padding: 7px 9px; font-size: 13px; cursor: pointer; border-bottom: 1px solid #f0f1f3; }
+  .combo .opt:last-child { border-bottom: 0; }
+  .combo .opt.hi { background: #e3edff; }
+  .stepper { display: inline-flex; align-items: center; gap: 8px; }
+  .stepper .val { min-width: 34px; text-align: center; font-weight: 600; }
+  .stepper .btn { padding: 4px 11px; }
+  .chip { display: inline-block; margin: 0 4px 4px 0; padding: 3px 9px; border-radius: 11px; font-size: 12px; background: #e3edff; color: #1d4aa8; cursor: pointer; border: 0; }
+  .chip.on { background: #2f6fed; color: #fff; }
+  .star { background: none; border: 0; font-size: 26px; color: #c7ccd1; cursor: pointer; padding: 0 2px; }
+  .star.on { color: #e5a400; }
+  .tnode { padding: 5px 0; font-size: 14px; display: flex; align-items: center; }
+  .tnode .tog { width: 22px; text-align: center; color: #5b6570; cursor: pointer; font-size: 12px; }
+  .tnode .nm { cursor: pointer; padding: 2px 6px; border-radius: 4px; }
+  .tnode .nm.sel { background: #2f6fed; color: #fff; }
+  .acc-h { display: block; width: 100%; text-align: left; padding: 11px 12px; font-size: 14px; font-weight: 600; background: #fff; border: 1px solid #dde1e6; border-radius: 6px; margin-top: 6px; cursor: pointer; color: #1f2328; }
+  .acc-b { padding: 10px 12px; border: 1px solid #dde1e6; border-top: 0; background: #fff; border-radius: 0 0 6px 6px; }
+  table.tbl { border-collapse: collapse; width: 100%; font-size: 13px; background: #fff; }
+  .tbl th { text-align: left; padding: 7px 8px; background: #eef0f3; color: #5b6570; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .tbl td { padding: 7px 8px; border-bottom: 1px solid #eef0f2; }
+  .side { float: left; width: 170px; min-height: 667px; background: #20262d; box-sizing: border-box; padding-top: 6px; }
+  .side .nav { display: block; padding: 10px 14px; color: #c5ccd3; font-size: 14px; cursor: pointer; }
+  .side .nav.on { background: #2f3740; color: #fff; font-weight: 600; }
+  .main { margin-left: 170px; }
+
+
+  .ddbtn { display: block; width: 100%; box-sizing: border-box; text-align: left; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; color: #1f2328; cursor: pointer; }
+
+
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin-top: 6px; }
+  .cal .wd { text-align: center; font-size: 11px; color: #77808a; }
+  .cal button { border: 0; background: #f1f3f5; padding: 8px 0; font-size: 13px; border-radius: 6px; cursor: pointer; color: #1f2328; }
+  .cal button.sel { background: #2f6fed; color: #fff; }
+  .calhead { display: flex; align-items: center; justify-content: space-between; }
+  .calhead .t { font-weight: 600; font-size: 14px; }
+
+</style>
+<script>
+
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+};
+var wrapEl = function() { return document.getElementById('wrap'); };
+var say = function(templates) { document.getElementById('query').textContent = core.sample(templates); };
+var cap = function(s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+
+// A scroll step when `el` is not fully inside the visible task area; otherwise null.
+var reveal = function(el) {
+  var w = wrapEl().getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > w.bottom - 2) return {type: 'scroll', el: wrapEl(), text: 'down', step_text: 'scroll down'};
+  if (r.top < w.top + 2) return {type: 'scroll', el: wrapEl(), text: 'up', step_text: 'scroll up'};
+  return null;
+};
+// Click `el`, scrolling to it first when it is off screen.
+var clickStep = function(el, stepText, expect) {
+  return reveal(el) || {type: 'click', el: el, step_text: stepText, expect: expect};
+};
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var r = reveal(el);
+  if (r) return r;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+
+// A confirm dialog inside #area. buttons: [[label, className, handler]]. Returns {box, btns}.
+var openDialog = function(message, buttons) {
+  closeDialog();
+  var box = mk(document.getElementById('area'), 'div', 'dialog');
+  mk(box, 'p', '', message);
+  var btns = {};
+  buttons.forEach(function(b) {
+    var x = mk(box, 'button', 'btn ' + b[1], b[0]);
+    x.onclick = b[2];
+    btns[b[0]] = x;
+  });
+  dialogBtns = btns;
+  return btns;
+};
+var dialogBtns = null;
+var closeDialog = function() {
+  var d = document.querySelector('#area .dialog');
+  if (d) d.parentNode.removeChild(d);
+  dialogBtns = null;
+};
+
+
+
+var ACCENTS = ['#2f6fed', '#0f8a5f', '#8a3ffc', '#c2410c', '#0e7490', '#b4235a'];
+// Fresh page with a coloured top bar inside #area. Returns the page element.
+var startPage = function(title, sub, accent) {
+  var area = document.getElementById('area');
+  area.innerHTML = ''; wrapEl().scrollTop = 0; dialogBtns = null;
+  var page = mk(area, 'div', 'page');
+  var bar = mk(page, 'div', 'topbar'); bar.style.background = accent;
+  mk(bar, 'span', '', title);
+  if (sub) mk(bar, 'span', 'sub', sub);
+  return page;
+};
+// Oracle step that empties a text field; null once it is empty.
+var clearField = function(el, what) {
+  if (el.value === '') return null;
+  var r = reveal(el); if (r) return r;
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the text in ' + what};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the text in ' + what};
+};
+
+var makeStepper = function(parent, min, max, value, step, unit) {
+  var s = {value: value, min: min, max: max, root: mk(parent, 'span', 'stepper')};
+  s.dec = mk(s.root, 'button', 'btn ghost', '−');
+  s.val = mk(s.root, 'span', 'val', '');
+  s.inc = mk(s.root, 'button', 'btn ghost', '+');
+  var draw = function() { s.val.textContent = s.value + (unit || ''); };
+  s.dec.onclick = function() { s.value = Math.max(s.min, s.value - step); draw(); };
+  s.inc.onclick = function() { s.value = Math.min(s.max, s.value + step); draw(); };
+  draw();
+  return s;
+};
+var stepperStep = function(s, target, what) {
+  if (s.value === target) return null;
+  var up = s.value < target;
+  return clickStep(up ? s.inc : s.dec, (up ? 'increase ' : 'decrease ') + what);
+};
+
+// Custom dropdown (a native <select> is not a candidate): a button plus a list of option rows.
+var makeDropdown = function(parent, options, value, onPick) {
+  var d = {value: value, open: false, root: mk(parent, 'div', 'combo'), btn: null, list: null, opts: {}};
+  d.btn = mk(d.root, 'button', 'ddbtn', '');
+  var render = function() {
+    d.btn.textContent = d.value + ' ▾';
+    if (d.list) { d.root.removeChild(d.list); d.list = null; }
+    d.opts = {};
+    if (!d.open) return;
+    d.list = mk(d.root, 'div', 'list');
+    options.forEach(function(o) {
+      var r = mk(d.list, 'div', 'opt' + (o === d.value ? ' hi' : ''), o);
+      r.onclick = function() { d.value = o; d.open = false; render(); if (onPick) onPick(o); };
+      d.opts[o] = r;
+    });
+  };
+  d.btn.onclick = function() { d.open = !d.open; render(); };
+  render();
+  return d;
+};
+// Oracle step: open the dropdown, then click the wanted option. Null when it already has the value.
+var dropdownStep = function(d, target, what) {
+  if (d.value === target) return null;
+  if (!d.open) return clickStep(d.btn, 'open the ' + what + ' dropdown', 'The ' + what + ' options are listed.');
+  return clickStep(d.opts[target], 'choose ' + target, what + ' is ' + target + '.');
+};
+
+
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var LENS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+var START = [3, 6, 6, 2, 4, 0, 2, 5, 1, 3, 6, 1];   // weekday (0=Mon) of the 1st, a fixed 2027 calendar
+var ZONES = ['UTC', 'US Pacific', 'Europe/Berlin', 'Asia/Tokyo'];
+var shownMonth = 0, sel = null, goal = null, ui = {}, accent = '', hour = 2, view = 'form', confirmBtn = null, nextBtnEl = null, prevBtnEl = null, dayEls = {}, zone = 'UTC', note = null, kind = '';
+
+var genProblem = function() {
+  accent = core.sample(ACCENTS); view = 'form'; sel = null; hour = 2; zone = 'UTC';
+  shownMonth = core.randi(0, 6);
+  var gm = shownMonth + core.randi(1, 4), gd = core.randi(2, LENS[gm] - 1);
+  goal = {month: gm, day: gd, hour: core.sample([0, 1, 3, 4]), zone: core.sample(ZONES.slice(1))};
+  kind = core.sample(['Database upgrade', 'Network switch replacement', 'Certificate rotation', 'Storage migration']);
+  draw();
+  say([
+    'Schedule the ' + kind.toLowerCase() + ' for ' + MONTHS[gm] + ' ' + gd + ' at 0' + goal.hour + ':00 in the ' + goal.zone + ' time zone, then confirm.',
+    'Book a maintenance window on ' + MONTHS[gm] + ' ' + gd + ', starting at 0' + goal.hour + ':00 (' + goal.zone + '). Click Schedule and confirm.',
+  ]);
+}
+
+var draw = function() {
+  var page = startPage('Maintenance', 'Planned work', accent);
+  dayEls = {}; ui = {};
+  if (view === 'done') { var d = mk(page, 'div', 'card'); mk(d, 'h3', '', 'Scheduled'); mk(d, 'p', '', kind + ' · ' + MONTHS[sel.month] + ' ' + sel.day + ' · 0' + hour + ':00 ' + zone); return; }
+  var c = mk(page, 'div', 'card'); mk(c, 'h3', '', kind);
+  var head = mk(c, 'div', 'calhead');
+  prevBtnEl = mk(head, 'button', 'btn ghost small', '‹ Prev');
+  mk(head, 'span', 't', MONTHS[shownMonth] + ' 2027');
+  nextBtnEl = mk(head, 'button', 'btn ghost small', 'Next ›');
+  prevBtnEl.onclick = function() { shownMonth = Math.max(0, shownMonth - 1); draw(); };
+  nextBtnEl.onclick = function() { shownMonth = Math.min(11, shownMonth + 1); draw(); };
+  var cal = mk(c, 'div', 'cal');
+  ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].forEach(function(w) { mk(cal, 'span', 'wd', w); });
+  for (var i = 1; i <= LENS[shownMonth]; i++) {
+    (function(day) {
+      var b = mk(cal, 'button', sel && sel.month === shownMonth && sel.day === day ? 'sel' : '', String(day));
+      if (day === 1) b.style.gridColumnStart = START[shownMonth] + 1;
+      b.onclick = function() { sel = {month: shownMonth, day: day}; draw(); };
+      dayEls[day] = b;
+    })(i);
+  }
+  var c2 = mk(page, 'div', 'card');
+  var r = mk(c2, 'div', 'row'); mk(r, 'span', '', 'Start hour');
+  ui.hour = makeStepper(r, 0, 23, hour, 1, ':00');
+  var sync = function() { hour = ui.hour.value; }; ui.hour.dec.addEventListener('click', sync); ui.hour.inc.addEventListener('click', sync);
+  var z = mk(c2, 'div', 'field'); mk(z, 'span', '', 'Time zone'); z.style.marginTop = '10px';
+  ui.zone = makeDropdown(z, ZONES, zone, function(v) { zone = v; });
+  confirmBtn = mk(page, 'button', 'btn', 'Schedule'); confirmBtn.style.margin = '4px 12px 24px';
+  note = mk(page, 'p', 'toast', '');
+  confirmBtn.onclick = function() {
+    if (!sel) { note.textContent = 'Pick a date first.'; return; }
+    if (sel.month === goal.month && sel.day === goal.day && hour === goal.hour && zone === goal.zone) core.endEpisode(1.0);
+    else { view = 'done'; draw(); }
+  };
+};
+var okNow = function() { return sel && sel.month === goal.month && sel.day === goal.day && hour === goal.hour && zone === goal.zone; };
+
+window.oracle = function() {
+  if (view === 'done') return null;
+  if (!sel || sel.month !== goal.month || sel.day !== goal.day) {
+    if (shownMonth !== goal.month) return clickStep(shownMonth < goal.month ? nextBtnEl : prevBtnEl, shownMonth < goal.month ? 'go to the next month' : 'go to the previous month', 'The calendar shows ' + MONTHS[shownMonth + (shownMonth < goal.month ? 1 : -1)] + '.');
+    return clickStep(dayEls[goal.day], 'pick day ' + goal.day, MONTHS[goal.month] + ' ' + goal.day + ' is highlighted.');
+  }
+  if (hour !== goal.hour) return stepperStep(ui.hour, goal.hour, 'the start hour');
+  var z = dropdownStep(ui.zone, goal.zone, 'time zone'); if (z) return z;
+  return clickStep(confirmBtn, 'click Schedule', 'The window is scheduled.');
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

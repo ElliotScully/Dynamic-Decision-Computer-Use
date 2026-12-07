@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Streamer - Library settings</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "radio", "select-dropdown", "checkbox", "multi-page-nav", "scroll"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; font-family: system-ui, sans-serif; color: #222; }
+  #area button { font-family: inherit; }
+  .top { padding: 14px 16px; color: #fff; font-weight: 600; font-size: 17px; display: flex; justify-content: space-between; align-items: center; }
+  .search { margin: 10px 12px; padding: 9px 12px; background: #f1f1ef; border-radius: 20px; color: #888; font-size: 13px; }
+  .sec { margin: 8px 16px 4px; font-size: 12px; color: #777; text-transform: uppercase; }
+  .row { display: flex; align-items: center; padding: 10px 16px; border-bottom: 1px solid #eee; font-size: 14px; }
+  .row .nm { flex: 1; }
+  .row .sz { width: 64px; font-size: 12px; color: #888; }
+  .btn { padding: 9px 16px; border: 0; border-radius: 6px; color: #fff; font-size: 14px; cursor: pointer; }
+  .btn.ghost { background: #fff !important; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e !important; }
+  .bar { margin: 12px 16px; display: flex; gap: 8px; }
+  .veil { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,.4); z-index: 4; }
+  .dlg { position: absolute; left: 24px; right: 24px; top: 190px; background: #fff; border-radius: 10px; padding: 16px; z-index: 6; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+  .dlg h3 { margin: 0 0 10px; font-size: 17px; }
+  .dlg input[type=text], .dlg select { width: 100%; box-sizing: border-box; padding: 9px; font-size: 15px; border: 1px solid #999; border-radius: 6px; }
+  .dlg .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .toast { margin: 10px 16px; padding: 9px 12px; background: #eaf5ea; border-radius: 6px; font-size: 13px; }
+  .note { margin: 8px 16px; font-size: 13px; color: #b3261e; }
+  .lbl { display: block; font-size: 12px; color: #666; margin: 10px 0 4px; }
+  .field { display: block; margin: 10px 16px; font-size: 14px; }
+  .field input[type=text], .field select, .field textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 9px; font-size: 15px; border: 1px solid #bbb; border-radius: 6px; font-family: inherit; background: #fff; }
+  .tabs { display: flex; border-bottom: 1px solid #ddd; font-size: 14px; color: #666; }
+  .tabs button { flex: 1; padding: 11px 6px; border: 0; background: none; font-size: 14px; color: #666; border-bottom: 2px solid transparent; }
+  .tabs button.on { color: #111; font-weight: 600; border-bottom-color: currentColor; }
+  .chk { display: flex; align-items: center; gap: 10px; padding: 9px 16px; font-size: 14px; }
+  h2 { margin: 12px 16px 4px; font-size: 17px; }
+  .dd { margin-top: 4px; }
+  .dd-btn { width: 100%; box-sizing: border-box; text-align: left; padding: 9px; font-size: 15px; border: 1px solid #999; border-radius: 6px; background: #fff; color: #222; }
+  .dd-list { border: 1px solid #bbb; border-radius: 6px; margin-top: 2px; background: #fff; }
+  .dd-opt { padding: 9px 10px; font-size: 14px; border-bottom: 1px solid #f0f0f0; }
+  .dd-opt.on { background: #eef2ff; font-weight: 600; }
+  .cal { border: 1px solid #ccc; border-radius: 8px; padding: 8px; margin: 6px 0; background: #fff; }
+  .cal-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 14px; font-weight: 600; }
+  .cal-nav { border: 1px solid #ccc; background: #f6f6f6; border-radius: 4px; padding: 3px 8px; font-size: 12px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+  .cal-h { font-size: 11px; color: #888; padding: 2px 0; }
+  .cal-d { border: 0; background: #f6f6f6; border-radius: 4px; padding: 6px 0; font-size: 13px; }
+  .cal-d.on { background: #2563eb; color: #fff; }
+  .cat { display: flex; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid #eee; font-size: 15px; width: 100%; background: #fff; border-left: 0; border-right: 0; border-top: 0; text-align: left; }
+  .opt { display: flex; align-items: center; gap: 10px; padding: 9px 16px; font-size: 14px; }
+  .sub { padding: 0 16px; }
+</style>
+<script>
+// ---- shared helpers (copied into every app) ----
+var E = function(tag, attrs, kids) {            // build a DOM element
+  var e = document.createElement(tag);
+  for (var k in (attrs || {})) {
+    var v = attrs[k];
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.slice(0, 2) === 'on') e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  (kids || []).forEach(function(c) { if (c) e.appendChild(c); });
+  return e;
+}
+var wrapEl = function() { return document.getElementById('wrap'); }
+var mount = function(node) { var a = document.getElementById('area'); a.innerHTML = ''; a.appendChild(node); }
+
+// Put `text` into `el`: type it if empty, else clear first (click, Ctrl+A, Backspace). Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+// A scroll step when `el` is outside `box` (default: the page), else null.
+var scrollTo = function(el, stepText, box) {
+  box = box || wrapEl();
+  var b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > b.bottom - 2) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + stepText};
+  if (r.top < b.top + 2) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + stepText};
+  return null;
+}
+// Click `el`, scrolling to it first when needed.
+var clickEl = function(el, stepText, expect, box) {
+  return scrollTo(el, stepText, box) || {type: 'click', el: el, step_text: stepText, expect: expect};
+}
+var dragEl = function(el, target, stepText, expect) {
+  return scrollTo(el, stepText) || scrollTo(target, stepText) ||
+         {type: 'drag', el: el, target: target, step_text: stepText, expect: expect};
+}
+var pick = function(list) { return core.sample(list); }
+var pickN = function(list, n) { return core.shuffle(list.slice()).slice(0, n); }
+// ---- end shared helpers ----
+// What the page last copied (Ctrl+C / Cut) so the oracle knows what Ctrl+V will paste.
+var clip = '';
+document.addEventListener('copy', function() {
+  var a = document.activeElement;
+  clip = (a && typeof a.selectionStart === 'number') ? a.value.substring(a.selectionStart, a.selectionEnd) : String(window.getSelection());
+});
+// A dropdown built from a button and a list of options (native <select> popups are not visible to the model).
+// o = {options, value, open, placeholder, onToggle(), onPick(value)}; returns {root, btn, opts: {value: element}}.
+var dropdown = function(o) {
+  var btn = E('button', {class: 'dd-btn', text: (o.value || o.placeholder || 'Select') + ' ▾'});
+  btn.onclick = o.onToggle;
+  var kids = [btn], opts = {};
+  if (o.open) {
+    var list = E('div', {class: 'dd-list'});
+    o.options.forEach(function(v) {
+      var d = E('div', {class: 'dd-opt' + (v === o.value ? ' on' : ''), text: v});
+      d.onclick = function() { o.onPick(v); };
+      opts[v] = d;
+      list.appendChild(d);
+    });
+    kids.push(list);
+  }
+  return {root: E('div', {class: 'dd'}, kids), btn: btn, opts: opts};
+}
+// Oracle step to make dropdown `dd` (built by `dropdown`) show `want`; null when it already does.
+var chooseIn = function(dd, o, want, what) {
+  if (o.value === want) return null;
+  if (!o.open) return {type: 'click', el: dd.btn, step_text: 'open the ' + what + ' list'};
+  return {type: 'click', el: dd.opts[want], step_text: 'choose ' + want, expect: what + ' shows ' + want + '.'};
+}
+// A month grid. o = {year, month (0-11), selected (day number or 0), onPick(day), onNav(delta)}.
+// Returns {root, days: {n: element}, prev, next, title}.
+var MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var calendar = function(o) {
+  var prev = E('button', {class: 'cal-nav', text: 'Prev'}), next = E('button', {class: 'cal-nav', text: 'Next'});
+  prev.onclick = function() { o.onNav(-1); };
+  next.onclick = function() { o.onNav(1); };
+  var title = E('span', {class: 'cal-title', text: MONTH_NAMES[o.month] + ' ' + o.year});
+  var grid = E('div', {class: 'cal-grid'}), days = {};
+  ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].forEach(function(d) { grid.appendChild(E('span', {class: 'cal-h', text: d})); });
+  var first = new Date(o.year, o.month, 1).getDay(), n = new Date(o.year, o.month + 1, 0).getDate();
+  for (var i = 0; i < first; i++) grid.appendChild(E('span', {class: 'cal-pad'}));
+  for (var d = 1; d <= n; d++) {
+    (function(d) {
+      var b = E('button', {class: 'cal-d' + (o.selected === d ? ' on' : ''), text: String(d)});
+      b.onclick = function() { o.onPick(d); };
+      days[d] = b; grid.appendChild(b);
+    })(d);
+  }
+  return {root: E('div', {class: 'cal'}, [E('div', {class: 'cal-bar'}, [prev, title, next]), grid]), days: days, prev: prev, next: next, title: title};
+}
+// Oracle step: page the calendar from (year, month) to the wanted month, else null.
+var calendarTo = function(cal, from, want) {
+  var diff = (want.y - from.y) * 12 + (want.m - from.m);
+  if (diff > 0) return {type: 'click', el: cal.next, step_text: 'go to the next month'};
+  if (diff < 0) return {type: 'click', el: cal.prev, step_text: 'go to the previous month'};
+  return null;
+}
+// Copy all of `src`'s text and paste it into `dest` (both inputs). Next oracle step, or null once dest holds it.
+var pasteFrom = function(src, dest, srcWhat, destWhat) {
+  var text = src.value, full = function(el) { return el.selectionStart === 0 && el.selectionEnd === el.value.length; };
+  if (dest.value === text) return null;
+  if (dest.value !== '') {   // wrong text in dest: clear it first
+    if (document.activeElement !== dest) return {type: 'click', el: dest, step_text: 'click ' + destWhat + ' to clear it'};
+    if (!full(dest)) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+    return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+  }
+  if (clip !== text) {
+    if (document.activeElement !== src) return {type: 'click', el: src, step_text: 'click ' + srcWhat};
+    if (!full(src)) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select all the text in ' + srcWhat};
+    return {type: 'press_key', text: 'Ctrl+C', step_text: 'copy it', expect: 'The text is copied.'};
+  }
+  if (document.activeElement !== dest) return {type: 'click', el: dest, step_text: 'click ' + destWhat};
+  return {type: 'press_key', text: 'Ctrl+V', step_text: 'paste it', expect: destWhat + ' shows the text.'};
+}
+
+var QUALITY = ['Auto', '480p', '720p', '1080p', '4K'];
+var LANGS = ['English', 'Spanish', 'French', 'German', 'Japanese', 'Off'];
+var SAVE = ['Save changes', 'Apply', 'Done'];
+
+var st = null, ui = null, target = null;
+
+var genProblem = function() {
+  target = {quality: pick(QUALITY), lang: pick(LANGS), next: pick([true, false]), data: pick([true, false])};
+  var cur = {quality: pick(QUALITY), lang: pick(LANGS), next: !target.next, data: !target.data};
+  if (cur.quality === target.quality) cur.quality = 'Auto' === target.quality ? '720p' : 'Auto';
+  if (cur.lang === target.lang) cur.lang = 'English' === target.lang ? 'French' : 'English';
+  st = {accent: pick(['#b91c1c', '#1d4ed8', '#047857', '#7e22ce']), v: cur, page: 'home', ddOpen: false, save: pick(SAVE), msg: ''};
+  var parts = ['set the default quality to ' + target.quality, 'choose ' + target.lang + ' for subtitles',
+    (target.next ? 'turn on' : 'turn off') + ' Autoplay next episode'];
+  d3.select('#query').html(pick([
+    'In Playback settings ' + parts.join(', ') + ', then ' + st.save.toLowerCase() + '.',
+    'Open Playback and ' + parts[0] + '; ' + parts[1] + '; ' + parts[2] + '. Finish with ' + st.save + '.',
+  ]) + ' Leave Mobile data saver ' + (target.data ? 'on' : 'off') + '.');
+  render();
+}
+
+var render = function() {
+  ui = {q: {}};
+  var kids = [E('div', {class: 'top', style: 'background:' + st.accent}, [E('span', {text: 'Settings'}), E('span', {text: st.page === 'home' ? 'Profile' : ''})])];
+  if (st.page === 'home') {
+    ['Account', 'Library', 'Playback', 'Notifications', 'Parental controls'].forEach(function(c) {
+      var b = E('button', {class: 'cat'}, [E('span', {text: c})]);
+      b.onclick = function() { if (c === 'Playback') { st.page = 'pb'; render(); } };
+      ui['cat_' + c] = b;
+      kids.push(b);
+    });
+    ui.saveHome = E('button', {class: 'btn', style: 'background:' + st.accent, text: st.save});
+    ui.saveHome.onclick = function() { finish(); };
+    kids.push(E('div', {class: 'bar'}, [ui.saveHome]));
+    if (st.msg) kids.push(E('div', {class: 'note', text: st.msg}));
+  } else {
+    ui.back = E('button', {class: 'btn ghost', style: 'margin:10px 16px 0', text: 'Back to settings'});
+    ui.back.onclick = function() { st.page = 'home'; st.ddOpen = false; render(); };
+    kids.push(ui.back, E('h2', {text: 'Playback'}), E('div', {class: 'sec', text: 'Default quality'}));
+    QUALITY.forEach(function(qq) {
+      var r = E('input', {type: 'radio', name: 'q'}); r.checked = st.v.quality === qq;
+      r.onchange = function() { st.v.quality = qq; render(); };
+      ui.q[qq] = r;
+      kids.push(E('label', {class: 'opt'}, [r, E('span', {text: qq})]));
+    });
+    ui.next = E('input', {type: 'checkbox'}); ui.next.checked = st.v.next;
+    ui.next.onchange = function() { st.v.next = ui.next.checked; render(); };
+    ui.data = E('input', {type: 'checkbox'}); ui.data.checked = st.v.data;
+    ui.data.onchange = function() { st.v.data = ui.data.checked; render(); };
+    kids.push(E('label', {class: 'opt'}, [ui.next, E('span', {text: 'Autoplay next episode'})]),
+              E('label', {class: 'opt'}, [ui.data, E('span', {text: 'Mobile data saver'})]));
+    st.dd = {options: LANGS, value: st.v.lang, open: st.ddOpen, onToggle: function() { st.ddOpen = !st.ddOpen; render(); },
+             onPick: function(v) { st.v.lang = v; st.ddOpen = false; render(); }};
+    ui.dd = dropdown(st.dd);
+    kids.push(E('div', {class: 'field'}, [E('span', {text: 'Subtitle language'}), ui.dd.root]));
+  }
+  mount(E('div', {}, kids));
+}
+
+var matches = function() { return st.v.quality === target.quality && st.v.lang === target.lang && st.v.next === target.next && st.v.data === target.data; }
+var finish = function() { if (matches()) core.endEpisode(1.0); else { st.msg = 'Saved with other values than requested.'; render(); } }
+
+window.oracle = function() {
+  if (matches()) {
+    if (st.page !== 'home') return {type: 'click', el: ui.back, step_text: 'go back to Settings'};
+    return {type: 'click', el: ui.saveHome, step_text: 'click ' + st.save, expect: 'The settings are saved.'};
+  }
+  if (st.page === 'home') return {type: 'click', el: ui.cat_Playback, step_text: 'open Playback', expect: 'The Playback settings open.'};
+  if (st.v.quality !== target.quality) return clickEl(ui.q[target.quality], 'choose ' + target.quality + ' quality');
+  if (st.v.next !== target.next) return clickEl(ui.next, (target.next ? 'tick' : 'untick') + ' Autoplay next episode');
+  if (st.v.data !== target.data) return clickEl(ui.data, (target.data ? 'tick' : 'untick') + ' Mobile data saver');
+  var sc = scrollTo(ui.dd.btn, 'Subtitle language'); if (sc) return sc;
+  var c = chooseIn(ui.dd, st.dd, target.lang, 'Subtitle language');
+  if (c) { if (c.el && c.el !== ui.dd.btn) { var s2 = scrollTo(c.el, 'the option'); if (s2) return s2; } return c; }
+  return {type: 'click', el: ui.back, step_text: 'go back'};
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

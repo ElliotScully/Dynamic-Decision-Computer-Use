@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Weekly pillbox</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "desktop", "skills": ["click", "drag"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 800px; height: 600px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 810px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 810px; }
+  #area { font-size: 14px; padding: 0; }
+  .dialog { left: 210px; top: 130px; width: 380px; }
+  .page { min-height: 600px; }
+  #area * { box-sizing: border-box; }
+  .page { font-family: system-ui, sans-serif; color: #222; background: #f5f6f7; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .nav { font-size: 13px; font-weight: 400; opacity: .9; margin-left: 12px; background: none; border: 0; color: #fff; cursor: pointer; padding: 2px 0; }
+  .card { margin: 8px 12px; padding: 10px 12px; background: #fff; border-radius: 10px; border: 1px solid #e0e2e4; }
+  .card .title { display: block; font-size: 15px; font-weight: 600; }
+  .card .meta { display: block; font-size: 12px; color: #777; margin: 2px 0 6px; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; color: #fff; font-size: 14px; cursor: pointer; background: var(--ac); }
+  .btn.small { padding: 5px 10px; font-size: 13px; }
+  .btn.ghost { background: #fff; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e; }
+  .btn[disabled] { opacity: .45; cursor: default; }
+  .sec { margin: 12px 12px 4px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #666; }
+  .field { display: block; margin: 8px 12px; font-size: 13px; color: #444; }
+  .field > span { display: block; margin-bottom: 3px; }
+  #area input[type=text], #area select { display: block; width: 100%; padding: 7px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; }
+  .msg { margin: 8px 12px; padding: 8px 10px; font-size: 13px; background: #eef3ff; border-radius: 6px; color: #234; }
+  .msg.err { background: #fdecea; color: #7a1c14; }
+  .msg.ok { background: #e7f5ec; color: #14532d; }
+  .tabs { display: flex; margin: 0 12px; border-bottom: 1px solid #ccc; }
+  .tab { padding: 8px 12px; font-size: 14px; background: none; border: 0; border-bottom: 3px solid transparent; cursor: pointer; color: #555; }
+  .tab.on { border-bottom-color: var(--ac); color: #111; font-weight: 600; }
+  .row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 14px; }
+  .choice { display: flex; align-items: center; padding: 5px 0; font-size: 14px; }
+  .choice input { margin-right: 8px; }
+  table.t { border-collapse: collapse; width: calc(100% - 24px); margin: 8px 12px; background: #fff; font-size: 13px; }
+  table.t th { text-align: left; padding: 7px 8px; background: #eceef0; font-size: 12px; color: #555; border-bottom: 1px solid #ccc; }
+  table.t td { padding: 7px 8px; border-bottom: 1px solid #eee; }
+  table.t tr.sel td { background: #e8f0fe; }
+  button.th { background: none; border: 0; font-size: 12px; font-weight: 700; color: #444; cursor: pointer; padding: 0; }
+  .badge { display: inline-block; padding: 1px 7px; font-size: 11px; border-radius: 8px; background: #e6eee9; color: #264; }
+  .badge.red { background: #fde2df; color: #8a1c14; }
+  .badge.amber { background: #fdf0d5; color: #7a4d00; }
+  .badge.grey { background: #e8e8e8; color: #555; }
+  .dialog { position: fixed; padding: 16px; z-index: 30; background: #fff; border-radius: 10px; box-shadow: 0 0 0 3000px rgba(0,0,0,.45); }
+  .dialog h3 { margin: 0 0 6px; font-size: 16px; }
+  .dialog p { margin: 0 0 12px; font-size: 14px; color: #444; }
+  .dialog .btn { margin-right: 8px; }
+  .layout { display: flex; min-height: 540px; }
+  .side { width: 160px; background: #fff; border-right: 1px solid #ddd; padding: 8px 0; }
+  .side button { display: block; width: 100%; text-align: left; padding: 9px 14px; font-size: 14px; background: none; border: 0; border-left: 3px solid transparent; cursor: pointer; color: #444; }
+  .side button.on { border-left-color: var(--ac); background: #f0f4f8; font-weight: 600; color: #111; }
+  .main { flex: 1; min-width: 0; }
+  .foot { padding: 10px 12px 20px; }
+
+  .board { display: grid; grid-template-columns: repeat(5, 1fr); grid-auto-flow: dense; gap: 8px; padding: 0 12px; min-height: 260px; align-content: start; } .zh { padding: 8px; text-align: center; font-weight: 700; font-size: 13px; background: #dfe6ee; border-radius: 6px; color: #333; } .pill { padding: 6px 8px; margin: 4px 0; background: #fff3d6; border: 1px solid #e3c26b; border-radius: 6px; cursor: move; font-size: 13px; } .pill span { display: block; } .tray { margin: 8px 12px; border: 2px dashed #bbb; border-radius: 8px; padding: 6px; background: #fafafa; display: flex; flex-wrap: wrap; gap: 8px; min-height: 80px; } .tray h4 { width: 100%; margin: 0; font-size: 13px; color: #555; } .tray .pill { width: 180px; }
+</style>
+<script>
+var h = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+};
+var wrapEl = null, areaEl = null, msgEl = null;
+var S = null, T = null, ui = {};
+document.addEventListener('DOMContentLoaded', function() { wrapEl = document.getElementById('wrap'); areaEl = document.getElementById('area'); });
+var say = function(templates) { document.getElementById('query').textContent = core.sample(templates); };
+var cap = function(s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+var joinAnd = function(list) { return list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1]; };
+// Click `el`, or scroll first when it is out of view (the page scrolls inside #wrap).
+var act = function(el, stepText, expect, type) {
+  var r = el.getBoundingClientRect(), w = wrapEl.getBoundingClientRect();
+  if (r.bottom > w.bottom - 1) return {type: 'scroll', el: wrapEl, text: 'down', step_text: 'scroll down to ' + stepText};
+  if (r.top < w.top) return {type: 'scroll', el: wrapEl, text: 'up', step_text: 'scroll up to ' + stepText};
+  return {type: type || 'click', el: el, step_text: stepText, expect: expect};
+};
+// Put `text` into `el`: type it if empty, otherwise clear it first (click, Ctrl+A, Backspace).
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var r = el.getBoundingClientRect(), w = wrapEl.getBoundingClientRect();
+  if (r.bottom > w.bottom - 1 || r.top < w.top) return act(el, what);
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+var redraw = function() { var st = wrapEl.scrollTop; render(); wrapEl.scrollTop = st; };
+var note = function(text, kind) { S.note = text ? {text: text, kind: kind || 'err'} : null; redraw(); };
+// page with a colored top bar and a notice line (S.note)
+var shell = function(brand, accent, links) {
+  areaEl.innerHTML = '';
+  var page = h(areaEl, 'div', 'page');
+  page.style.setProperty('--ac', accent);
+  var top = h(page, 'div', 'topbar'); top.style.background = accent;
+  h(top, 'span', '', brand);
+  var nav = h(top, 'span');
+  (links || []).forEach(function(l) { h(nav, 'button', 'nav', l).onclick = function() { note(l + ' is not available in this preview.', 'info'); }; });
+  msgEl = null;
+  if (S.note) msgEl = h(page, 'div', 'msg ' + S.note.kind, S.note.text);
+  return page;
+};
+var tabBar = function(parent, names, cur, onpick) {
+  var bar = h(parent, 'div', 'tabs'); ui.tab = {};
+  names.forEach(function(n) { var b = h(bar, 'button', 'tab' + (n === cur ? ' on' : ''), n); b.onclick = function() { onpick(n); }; ui.tab[n] = b; });
+  return bar;
+};
+var dialog = function(title, text) {
+  var box = h(areaEl, 'div', 'dialog'); ui.dlg = box;
+  h(box, 'h3', '', title); if (text) h(box, 'p', '', text);
+  return box;
+};
+var ACCENTS = ['#1d6f5f', '#9a3b2e', '#33415c', '#7a4b94', '#b45309', '#0e7490', '#2f6fed'];
+// d3 v3 drag that reports where the pointer was released: onDrop(clientX, clientY)
+var makeDraggable = function(el, onDrop) {
+  d3.select(el).call(d3.behavior.drag().on('dragend', function() {
+    var e = d3.event.sourceEvent;
+    if (e) onDrop(e.clientX, e.clientY);
+  }));
+};
+var hitTest = function(els, x, y) {
+  for (var i = 0; i < els.length; i++) {
+    var r = els[i].getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return els[i];
+  }
+  return null;
+};
+var clip = null;
+document.addEventListener('copy', function(e) {
+  var t = e.target;
+  clip = (t && typeof t.value === 'string') ? t.value.substring(t.selectionStart, t.selectionEnd) : String(window.getSelection());
+});
+var DOCS = ['Ruiz', 'Chen', 'Okafor', 'Lindqvist', 'Haddad', 'Moreau', 'Patel', 'Tanaka', 'Weber', 'Alder', 'Bianchi', 'Mensah'];
+var DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+var MEDS = [['Metformin', 'Take with breakfast', 'Morning'], ['Atorvastatin', 'Take at lunch time', 'Noon'], ['Ibuprofen', 'Take with dinner', 'Evening'],
+            ['Melatonin', 'Take just before sleep', 'Bedtime'], ['Lisinopril', 'Take after breakfast', 'Morning'], ['Vitamin D', 'Take with the midday meal', 'Noon'],
+            ['Amoxicillin', 'Take after the evening meal', 'Evening'], ['Zopiclone', 'Take when going to bed', 'Bedtime']];
+var colHit = function(heads, x, y) {
+  for (var i = 0; i < heads.length; i++) { var r = heads[i].getBoundingClientRect(); if (x >= r.left && x <= r.right && y >= r.top) return heads[i]; }
+  return null;
+};
+var SLOTS = ['Morning', 'Noon', 'Evening', 'Bedtime'];
+var SAVE = ['Save pillbox', 'Confirm schedule', 'Apply schedule'];
+var genProblem = function() {
+  var pick = core.shuffle(MEDS.slice()).slice(0, core.randi(3, 5));
+  var meds = pick.map(function(m) { return {name: m[0], line: m[1], slot: m[2], at: null, paused: false}; });
+  meds[meds.length - 1].paused = true; meds[meds.length - 1].line = 'On hold: do not take';
+  meds = core.shuffle(meds);
+  S = {meds: meds, note: null, accent: core.sample(ACCENTS), save: core.sample(SAVE)};
+  say(['Fill the pillbox: drag each medicine into the time of day its label says. Medicines that are on hold stay in the tray. Then click ' + S.save + '.',
+       'Sort the medicines into Morning, Noon, Evening and Bedtime as written on each label (leave the one on hold in the tray), then ' + S.save + '.']);
+  render();
+};
+var render = function() {
+  var page = shell('PillPlan', S.accent, []);
+  h(page, 'div', 'sec', 'Daily pillbox');
+  var bd = h(page, 'div', 'board'); ui.zone = {}; ui.pill = {};
+  var names = SLOTS.concat(['Tray']), heads = [];
+  names.forEach(function(s, i) { var z = h(bd, 'div', 'zh', s); z.style.gridColumn = String(i + 1); z.style.gridRow = '1'; ui.zone[s] = z; heads.push(z); });
+  S.meds.forEach(function(m) {
+    var e = h(bd, 'div', 'pill'); h(e, 'span', '', m.name); h(e, 'span', '', m.line); ui.pill[m.name] = e;
+    e.style.gridColumn = String((m.at ? SLOTS.indexOf(m.at) : 4) + 1);
+    makeDraggable(e, function(x, y) {
+      var hit = colHit(heads, x, y); if (!hit) return;
+      var i = heads.indexOf(hit); m.at = i < SLOTS.length ? SLOTS[i] : null; S.note = null; redraw();
+    });
+  });
+  var foot = h(page, 'div', 'foot');
+  ui.save = h(foot, 'button', 'btn', S.save);
+  ui.save.onclick = function() {
+    if (S.meds.every(function(m) { return m.at === (m.paused ? null : m.slot); })) core.endEpisode(1.0);
+    else note('The pillbox does not match the labels yet.');
+  };
+};
+window.oracle = function() {
+  var bad = S.meds.filter(function(m) { return m.at !== (m.paused ? null : m.slot); })[0];
+  if (bad) {
+    var dest = bad.paused ? 'Tray' : bad.slot;
+    return {type: 'drag', el: ui.pill[bad.name], target: ui.zone[dest], step_text: 'drag ' + bad.name + ' to ' + dest, expect: bad.name + ' is in ' + dest + '.'};
+  }
+  return {type: 'click', el: ui.save, step_text: 'click ' + S.save, expect: 'The pillbox is saved.'};
+};
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

@@ -1,0 +1,173 @@
+# Expense Tracker: description, amount and type fields, an Add button, a filter select, a
+# list of transactions with Delete buttons, and Balance / Income / Expenses totals.
+# The type select resets to Income after each Add. Descriptions avoid regex metacharacters
+# because some checks use them inside regexes; `*_re` vars are the escaped list text.
+- id: expenses-add-income
+  apps: &expenses [expenses]
+  vars: {desc: Salary, amount: "1500", total: "$1,500.00"}
+  variants:
+    - {desc: Freelance, amount: "320.75", total: "$320.75"}
+    - {desc: Bonus, amount: "2250", total: "$2,250.00"}
+    - {desc: Dividends, amount: "87.40", total: "$87.40"}
+  instruction: "Add an income: description '{{desc}}', amount '{{amount}}', type Income. The list should show {{desc}} and the Balance and Income totals should read {{total}}."
+  max_steps: 7
+  check:
+    js: >
+      return document.getElementById('balance').innerText === '{{total}}' && document.getElementById('income').innerText === '{{total}}'
+        && document.querySelectorAll('#transaction-list li').length === 1 && /{{desc}}/.test(document.getElementById('transaction-list').innerText);
+  oracle:
+    - {type: "#description", text: "{{desc}}"}
+    - {type: "#amount", text: "{{amount}}"}
+    - {type: "#type", text: "Income"}
+    - {click: "button", text: "Add"}
+
+- id: expenses-add-expense
+  apps: *expenses
+  vars: {desc: Coffee, amount: "4.50", total: "$4.50", balance: "-$4.50", row_re: 'Coffee: \$4\.50'}
+  variants:
+    - {desc: Groceries, amount: "62.30", total: "$62.30", balance: "-$62.30", row_re: 'Groceries: \$62\.30'}
+    - {desc: Taxi, amount: "18.75", total: "$18.75", balance: "-$18.75", row_re: 'Taxi: \$18\.75'}
+    - {desc: Gym membership, amount: "1200", total: "$1,200.00", balance: "-$1,200.00", row_re: 'Gym membership: \$1,200\.00'}
+  instruction: "Add an expense: description '{{desc}}', amount '{{amount}}', type Expense. The Expenses total should read {{total}} and the Balance {{balance}}."
+  max_steps: 7
+  check:
+    js: >
+      return document.getElementById('expense').innerText === '{{total}}' && document.getElementById('balance').innerText === '{{balance}}'
+        && /{{row_re}}/.test(document.getElementById('transaction-list').innerText);
+  oracle:
+    - {type: "#description", text: "{{desc}}"}
+    - {type: "#amount", text: "{{amount}}"}
+    - {type: "#type", text: "Expense"}
+    - {click: "button", text: "Add"}
+
+- id: expenses-income-and-expense
+  apps: *expenses
+  vars: {inc: Salary, inc_amt: "1500", exp: Rent, exp_amt: "800", balance: "$700.00", inc_total: "$1,500.00", exp_total: "$800.00"}
+  variants:
+    - {inc: Freelance, inc_amt: "950", exp: Groceries, exp_amt: "120.50", balance: "$829.50", inc_total: "$950.00", exp_total: "$120.50"}
+    - {inc: Salary, inc_amt: "3200", exp: Rent, exp_amt: "1450", balance: "$1,750.00", inc_total: "$3,200.00", exp_total: "$1,450.00"}
+    - {inc: Bonus, inc_amt: "400", exp: Laptop, exp_amt: "1150", balance: "-$750.00", inc_total: "$400.00", exp_total: "$1,150.00"}
+  instruction: "Add the income '{{inc}}' of '{{inc_amt}}' and then the expense '{{exp}}' of '{{exp_amt}}'. The Balance should read {{balance}} and the list should have two entries."
+  max_steps: 12
+  check:
+    js: >
+      return document.getElementById('balance').innerText === '{{balance}}' && document.querySelectorAll('#transaction-list li').length === 2
+        && document.getElementById('income').innerText === '{{inc_total}}' && document.getElementById('expense').innerText === '{{exp_total}}';
+  oracle:
+    - {type: "#description", text: "{{inc}}"}
+    - {type: "#amount", text: "{{inc_amt}}"}
+    - {click: "button", text: "Add"}
+    - {type: "#description", text: "{{exp}}"}
+    - {type: "#amount", text: "{{exp_amt}}"}
+    - {type: "#type", text: "Expense"}
+    - {click: "button", text: "Add"}
+
+- id: expenses-filter-expenses
+  apps: *expenses
+  vars: {inc: Salary, inc_amt: "1500", exp: Rent, exp_amt: "800", filter: Expenses only, filter_value: expense, shown: Rent}
+  variants:
+    - {inc: Freelance, inc_amt: "600", exp: Groceries, exp_amt: "85", filter: Income only, filter_value: income, shown: Freelance}
+    - {inc: Salary, inc_amt: "2400", exp: Electricity, exp_amt: "95.20", filter: Expenses only, filter_value: expense, shown: Electricity}
+    - {inc: Refund, inc_amt: "45", exp: Dinner, exp_amt: "60", filter: Income only, filter_value: income, shown: Refund}
+  instruction: "Add the income '{{inc}}' of '{{inc_amt}}' and the expense '{{exp}}' of '{{exp_amt}}', then set the filter to '{{filter}}'. Only {{shown}} should be listed."
+  max_steps: 14
+  check:
+    js: >
+      var li = document.querySelectorAll('#transaction-list li');
+      return li.length === 1 && /{{shown}}/.test(li[0].innerText) && document.getElementById('filter').value === '{{filter_value}}';
+  oracle:
+    - {type: "#description", text: "{{inc}}"}
+    - {type: "#amount", text: "{{inc_amt}}"}
+    - {click: "button", text: "Add"}
+    - {type: "#description", text: "{{exp}}"}
+    - {type: "#amount", text: "{{exp_amt}}"}
+    - {type: "#type", text: "Expense"}
+    - {click: "button", text: "Add"}
+    - {type: "#filter", text: "{{filter}}"}
+
+- id: expenses-delete-entry
+  apps: *expenses
+  vars: {desc: Coffee, amount: "4.50"}
+  variants:
+    - {desc: Parking, amount: "12"}
+    - {desc: Movie tickets, amount: "27.80"}
+    - {desc: Office chair, amount: "1349.99"}
+  instruction: "Add the expense '{{desc}}' of '{{amount}}', then delete it with its Delete button. The list should be empty and the Balance $0.00."
+  max_steps: 9
+  check:
+    js: "return document.querySelectorAll('#transaction-list li').length === 0 && document.getElementById('balance').innerText === '$0.00';"
+  oracle:
+    - {type: "#description", text: "{{desc}}"}
+    - {type: "#amount", text: "{{amount}}"}
+    - {type: "#type", text: "Expense"}
+    - {click: "button", text: "Add"}
+    - {click: "button.delete-btn"}
+
+# No variants: there is nothing to vary without changing the steps.
+- id: expenses-empty-submit
+  apps: *expenses
+  instruction: "Click Add without filling in the form. Nothing should be added: the list stays empty and the Balance stays $0.00."
+  max_steps: 4
+  check:
+    js: "return document.querySelectorAll('#transaction-list li').length === 0 && document.getElementById('balance').innerText === '$0.00';"
+  oracle:
+    - {click: "button", text: "Add"}
+
+- id: expenses-persist-reload
+  apps: *expenses
+  vars: {desc: Salary, amount: "1500", total: "$1,500.00"}
+  variants:
+    - {desc: Bonus, amount: "250", total: "$250.00"}
+    - {desc: Freelance, amount: "1234.56", total: "$1,234.56"}
+    - {desc: Consulting, amount: "980", total: "$980.00"}
+  instruction: "Add the income '{{desc}}' of '{{amount}}', then reload the page. The entry and the {{total}} Balance should still be there."
+  max_steps: 8
+  check:
+    js: "return document.getElementById('balance').innerText === '{{total}}' && document.querySelectorAll('#transaction-list li').length === 1;"
+  oracle:
+    - {type: "#description", text: "{{desc}}"}
+    - {type: "#amount", text: "{{amount}}"}
+    - {click: "button", text: "Add"}
+    - {key: F5}
+
+- id: expenses-mobile-add-expense
+  apps: *expenses
+  viewport: mobile
+  vars: {desc: Coffee, amount: "4.50", total: "$4.50"}
+  variants:
+    - {desc: Bus ticket, amount: "2.75", total: "$2.75"}
+    - {desc: Lunch, amount: "13.20", total: "$13.20"}
+    - {desc: Phone bill, amount: "59.99", total: "$59.99"}
+  instruction: "On a phone-sized screen, add the expense '{{desc}}' of '{{amount}}'. The Expenses total should read {{total}}."
+  max_steps: 9
+  check:
+    js: "return document.getElementById('expense').innerText === '{{total}}' && document.querySelectorAll('#transaction-list li').length === 1;"
+  oracle:
+    - {type: "#description", text: "{{desc}}"}
+    - {type: "#amount", text: "{{amount}}"}
+    - {type: "#type", text: "Expense"}
+    - {click: "button", text: "Add"}
+
+# Always deletes the first entry, so expenses-delete-first (which deletes the last) shows.
+- id: expenses-delete-one-of-two
+  apps: *expenses
+  vars: {inc: Salary, inc_amt: "1500", exp: Rent, exp_amt: "800", balance: "-$800.00"}
+  variants:
+    - {inc: Bonus, inc_amt: "300", exp: Groceries, exp_amt: "74.25", balance: "-$74.25"}
+    - {inc: Freelance, inc_amt: "1200", exp: Car repair, exp_amt: "1450", balance: "-$1,450.00"}
+    - {inc: Gift, inc_amt: "50", exp: Concert tickets, exp_amt: "120", balance: "-$120.00"}
+  instruction: "Add the income '{{inc}}' of '{{inc_amt}}' and the expense '{{exp}}' of '{{exp_amt}}', then delete {{inc}} with its Delete button. Only {{exp}} should remain, and the Balance should read {{balance}}."
+  max_steps: 12
+  check:
+    js: >
+      var li = document.querySelectorAll('#transaction-list li');
+      return li.length === 1 && /{{exp}}/.test(li[0].innerText) && document.getElementById('balance').innerText === '{{balance}}';
+  oracle:
+    - {type: "#description", text: "{{inc}}"}
+    - {type: "#amount", text: "{{inc_amt}}"}
+    - {click: "button", text: "Add"}
+    - {type: "#description", text: "{{exp}}"}
+    - {type: "#amount", text: "{{exp_amt}}"}
+    - {type: "#type", text: "Expense"}
+    - {click: "button", text: "Add"}
+    - {click: "#transaction-list li:nth-child(1) button.delete-btn"}

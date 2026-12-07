@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Clinic portal appointments</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "tabs", "modal-dialog"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+  .dialog { left: 24px; top: 170px; width: 327px; }
+  .page { min-height: 667px; }
+  #area * { box-sizing: border-box; }
+  .page { font-family: system-ui, sans-serif; color: #222; background: #f5f6f7; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .nav { font-size: 13px; font-weight: 400; opacity: .9; margin-left: 12px; background: none; border: 0; color: #fff; cursor: pointer; padding: 2px 0; }
+  .card { margin: 8px 12px; padding: 10px 12px; background: #fff; border-radius: 10px; border: 1px solid #e0e2e4; }
+  .card .title { display: block; font-size: 15px; font-weight: 600; }
+  .card .meta { display: block; font-size: 12px; color: #777; margin: 2px 0 6px; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; color: #fff; font-size: 14px; cursor: pointer; background: var(--ac); }
+  .btn.small { padding: 5px 10px; font-size: 13px; }
+  .btn.ghost { background: #fff; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e; }
+  .btn[disabled] { opacity: .45; cursor: default; }
+  .sec { margin: 12px 12px 4px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #666; }
+  .field { display: block; margin: 8px 12px; font-size: 13px; color: #444; }
+  .field > span { display: block; margin-bottom: 3px; }
+  #area input[type=text], #area select { display: block; width: 100%; padding: 7px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; }
+  .msg { margin: 8px 12px; padding: 8px 10px; font-size: 13px; background: #eef3ff; border-radius: 6px; color: #234; }
+  .msg.err { background: #fdecea; color: #7a1c14; }
+  .msg.ok { background: #e7f5ec; color: #14532d; }
+  .tabs { display: flex; margin: 0 12px; border-bottom: 1px solid #ccc; }
+  .tab { padding: 8px 12px; font-size: 14px; background: none; border: 0; border-bottom: 3px solid transparent; cursor: pointer; color: #555; }
+  .tab.on { border-bottom-color: var(--ac); color: #111; font-weight: 600; }
+  .row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 14px; }
+  .choice { display: flex; align-items: center; padding: 5px 0; font-size: 14px; }
+  .choice input { margin-right: 8px; }
+  table.t { border-collapse: collapse; width: calc(100% - 24px); margin: 8px 12px; background: #fff; font-size: 13px; }
+  table.t th { text-align: left; padding: 7px 8px; background: #eceef0; font-size: 12px; color: #555; border-bottom: 1px solid #ccc; }
+  table.t td { padding: 7px 8px; border-bottom: 1px solid #eee; }
+  table.t tr.sel td { background: #e8f0fe; }
+  button.th { background: none; border: 0; font-size: 12px; font-weight: 700; color: #444; cursor: pointer; padding: 0; }
+  .badge { display: inline-block; padding: 1px 7px; font-size: 11px; border-radius: 8px; background: #e6eee9; color: #264; }
+  .badge.red { background: #fde2df; color: #8a1c14; }
+  .badge.amber { background: #fdf0d5; color: #7a4d00; }
+  .badge.grey { background: #e8e8e8; color: #555; }
+  .dialog { position: fixed; padding: 16px; z-index: 30; background: #fff; border-radius: 10px; box-shadow: 0 0 0 3000px rgba(0,0,0,.45); }
+  .dialog h3 { margin: 0 0 6px; font-size: 16px; }
+  .dialog p { margin: 0 0 12px; font-size: 14px; color: #444; }
+  .dialog .btn { margin-right: 8px; }
+  .layout { display: flex; min-height: 540px; }
+  .side { width: 160px; background: #fff; border-right: 1px solid #ddd; padding: 8px 0; }
+  .side button { display: block; width: 100%; text-align: left; padding: 9px 14px; font-size: 14px; background: none; border: 0; border-left: 3px solid transparent; cursor: pointer; color: #444; }
+  .side button.on { border-left-color: var(--ac); background: #f0f4f8; font-weight: 600; color: #111; }
+  .main { flex: 1; min-width: 0; }
+  .foot { padding: 10px 12px 20px; }
+
+</style>
+<script>
+var h = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+};
+var wrapEl = null, areaEl = null, msgEl = null;
+var S = null, T = null, ui = {};
+document.addEventListener('DOMContentLoaded', function() { wrapEl = document.getElementById('wrap'); areaEl = document.getElementById('area'); });
+var say = function(templates) { document.getElementById('query').textContent = core.sample(templates); };
+var cap = function(s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+var joinAnd = function(list) { return list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1]; };
+// Click `el`, or scroll first when it is out of view (the page scrolls inside #wrap).
+var act = function(el, stepText, expect, type) {
+  var r = el.getBoundingClientRect(), w = wrapEl.getBoundingClientRect();
+  if (r.bottom > w.bottom - 1) return {type: 'scroll', el: wrapEl, text: 'down', step_text: 'scroll down to ' + stepText};
+  if (r.top < w.top) return {type: 'scroll', el: wrapEl, text: 'up', step_text: 'scroll up to ' + stepText};
+  return {type: type || 'click', el: el, step_text: stepText, expect: expect};
+};
+// Put `text` into `el`: type it if empty, otherwise clear it first (click, Ctrl+A, Backspace).
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var r = el.getBoundingClientRect(), w = wrapEl.getBoundingClientRect();
+  if (r.bottom > w.bottom - 1 || r.top < w.top) return act(el, what);
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+var redraw = function() { var st = wrapEl.scrollTop; render(); wrapEl.scrollTop = st; };
+var note = function(text, kind) { S.note = text ? {text: text, kind: kind || 'err'} : null; redraw(); };
+// page with a colored top bar and a notice line (S.note)
+var shell = function(brand, accent, links) {
+  areaEl.innerHTML = '';
+  var page = h(areaEl, 'div', 'page');
+  page.style.setProperty('--ac', accent);
+  var top = h(page, 'div', 'topbar'); top.style.background = accent;
+  h(top, 'span', '', brand);
+  var nav = h(top, 'span');
+  (links || []).forEach(function(l) { h(nav, 'button', 'nav', l).onclick = function() { note(l + ' is not available in this preview.', 'info'); }; });
+  msgEl = null;
+  if (S.note) msgEl = h(page, 'div', 'msg ' + S.note.kind, S.note.text);
+  return page;
+};
+var tabBar = function(parent, names, cur, onpick) {
+  var bar = h(parent, 'div', 'tabs'); ui.tab = {};
+  names.forEach(function(n) { var b = h(bar, 'button', 'tab' + (n === cur ? ' on' : ''), n); b.onclick = function() { onpick(n); }; ui.tab[n] = b; });
+  return bar;
+};
+var dialog = function(title, text) {
+  var box = h(areaEl, 'div', 'dialog'); ui.dlg = box;
+  h(box, 'h3', '', title); if (text) h(box, 'p', '', text);
+  return box;
+};
+var ACCENTS = ['#1d6f5f', '#9a3b2e', '#33415c', '#7a4b94', '#b45309', '#0e7490', '#2f6fed'];
+// d3 v3 drag that reports where the pointer was released: onDrop(clientX, clientY)
+var makeDraggable = function(el, onDrop) {
+  d3.select(el).call(d3.behavior.drag().on('dragend', function() {
+    var e = d3.event.sourceEvent;
+    if (e) onDrop(e.clientX, e.clientY);
+  }));
+};
+var hitTest = function(els, x, y) {
+  for (var i = 0; i < els.length; i++) {
+    var r = els[i].getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return els[i];
+  }
+  return null;
+};
+var clip = null;
+document.addEventListener('copy', function(e) {
+  var t = e.target;
+  clip = (t && typeof t.value === 'string') ? t.value.substring(t.selectionStart, t.selectionEnd) : String(window.getSelection());
+});
+var DOCS = ['Ruiz', 'Chen', 'Okafor', 'Lindqvist', 'Haddad', 'Moreau', 'Patel', 'Tanaka', 'Weber', 'Alder', 'Bianchi', 'Mensah'];
+var DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+var KINDS = ['Check-up', 'Follow-up', 'Blood draw', 'Physio session', 'Skin check', 'Eye test'];
+var DONE = ['Done', 'Confirm changes', 'Finish'];
+var genProblem = function() {
+  var docs = core.shuffle(DOCS.slice());
+  var appts = [];
+  for (var i = 0; i < 6; i++) {
+    var d = docs[i < 4 ? i : core.randi(0, 4)];
+    appts.push({id: i, doc: d, day: core.randi(3, 28), mon: core.randi(0, 12), time: core.sample(['8:30', '9:15', '10:00', '11:45', '14:20', '15:30']), kind: core.sample(KINDS), state: 'up'});
+  }
+  // make doctor+date unique
+  appts.forEach(function(a, i) { for (var j = 0; j < i; j++) if (appts[j].doc === a.doc && appts[j].day === a.day && appts[j].mon === a.mon) { a.day = (a.day % 28) + 1; j = -1; } });
+  var n = core.randi(2, 4);
+  var targets = core.shuffle(appts.slice()).slice(0, n).map(function(a) { return a.id; });
+  S = {appts: appts, tab: 'Upcoming', dlg: null, note: null, accent: core.sample(ACCENTS), done: core.sample(DONE), past: [
+    {doc: appts[0].doc, line: 'Last visit 12 Jan'}, {doc: appts[1].doc, line: 'Last visit 3 Nov'}]};
+  T = {ids: targets};
+  var when = function(a) { return 'Dr. ' + a.doc + ' on ' + a.day + ' ' + MONTHS[a.mon]; };
+  var list = joinAnd(targets.map(function(id) { return when(appts[id]); }));
+  say(['Cancel your upcoming appointments with ' + list + ', then click ' + S.done + '.',
+       'Remove these visits from Upcoming: ' + list + '. When all are cancelled press ' + S.done + '.',
+       'You need to drop ' + list + '. Cancel each one and finish with ' + S.done + '.']);
+  render();
+};
+var label = function(a) { return 'Dr. ' + a.doc + ' · ' + a.kind; };
+var render = function() {
+  var page = shell('Northgate Clinic', S.accent, []);
+  tabBar(page, ['Upcoming', 'Cancelled', 'Past'], S.tab, function(n) { S.tab = n; S.dlg = null; redraw(); });
+  ui.btn = {};
+  if (S.tab === 'Past') {
+    S.past.forEach(function(p) { var c = h(page, 'div', 'card'); h(c, 'span', 'title', 'Dr. ' + p.doc); h(c, 'span', 'meta', p.line); });
+  } else {
+    var st = S.tab === 'Upcoming' ? 'up' : 'cx';
+    var list = S.appts.filter(function(a) { return a.state === st; });
+    if (!list.length) h(page, 'div', 'msg', 'Nothing here.');
+    list.forEach(function(a) {
+      var c = h(page, 'div', 'card');
+      h(c, 'span', 'title', label(a));
+      h(c, 'span', 'meta', a.day + ' ' + MONTHS[a.mon] + ' at ' + a.time);
+      var b = h(c, 'button', 'btn small' + (st === 'up' ? ' danger' : ' ghost'), st === 'up' ? 'Cancel' : 'Restore');
+      b.onclick = function() { if (st === 'up') { S.dlg = a.id; redraw(); } else { a.state = 'up'; note(null); } };
+      ui.btn[a.id] = b;
+    });
+  }
+  var foot = h(page, 'div', 'foot');
+  ui.done = h(foot, 'button', 'btn', S.done);
+  ui.done.onclick = function() {
+    var cx = S.appts.filter(function(a) { return a.state === 'cx'; }).map(function(a) { return a.id; }).sort().join();
+    if (cx === T.ids.slice().sort().join()) core.endEpisode(1.0);
+    else note(cx.split(',').length > T.ids.length ? 'Some other appointment was cancelled too.' : 'Not finished: some requested appointments are still active.');
+  };
+  if (S.dlg !== null) {
+    var a = S.appts[S.dlg];
+    var box = dialog('Cancel this appointment?', 'Dr. ' + a.doc + ', ' + a.day + ' ' + MONTHS[a.mon] + ' at ' + a.time + '.');
+    ui.keep = h(box, 'button', 'btn ghost', 'Keep appointment');
+    ui.keep.onclick = function() { S.dlg = null; redraw(); };
+    ui.yes = h(box, 'button', 'btn danger', 'Yes, cancel it');
+    ui.yes.onclick = function() { a.state = 'cx'; S.dlg = null; S.note = null; redraw(); };
+  }
+};
+window.oracle = function() {
+  if (S.dlg !== null) {
+    if (T.ids.indexOf(S.dlg) >= 0) return {type: 'click', el: ui.yes, step_text: 'click Yes, cancel it', expect: 'The appointment is cancelled.'};
+    return {type: 'click', el: ui.keep, step_text: 'click Keep appointment', expect: 'The dialog closes.'};
+  }
+  var wrong = S.appts.filter(function(a) { return a.state === 'cx' && T.ids.indexOf(a.id) < 0; })[0];
+  if (wrong) {
+    if (S.tab !== 'Cancelled') return {type: 'click', el: ui.tab['Cancelled'], step_text: 'open the Cancelled tab'};
+    return {type: 'click', el: ui.btn[wrong.id], step_text: 'restore ' + label(wrong)};
+  }
+  var missing = S.appts.filter(function(a) { return a.state === 'up' && T.ids.indexOf(a.id) >= 0; })[0];
+  if (missing) {
+    if (S.tab !== 'Upcoming') return {type: 'click', el: ui.tab['Upcoming'], step_text: 'open the Upcoming tab'};
+    return act(ui.btn[missing.id], 'Cancel for ' + label(missing), 'A confirmation dialog opens.');
+  }
+  return act(ui.done, 'click ' + S.done, 'The changes are confirmed.');
+};
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

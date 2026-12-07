@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Drive - Clean up files</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "checkbox", "modal-dialog", "table"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; font-family: system-ui, sans-serif; color: #222; }
+  #area button { font-family: inherit; }
+  .top { padding: 14px 16px; color: #fff; font-weight: 600; font-size: 17px; display: flex; justify-content: space-between; align-items: center; }
+  .search { margin: 10px 12px; padding: 9px 12px; background: #f1f1ef; border-radius: 20px; color: #888; font-size: 13px; }
+  .sec { margin: 8px 16px 4px; font-size: 12px; color: #777; text-transform: uppercase; }
+  .row { display: flex; align-items: center; padding: 10px 16px; border-bottom: 1px solid #eee; font-size: 14px; }
+  .row .nm { flex: 1; }
+  .row .sz { width: 64px; font-size: 12px; color: #888; }
+  .btn { padding: 9px 16px; border: 0; border-radius: 6px; color: #fff; font-size: 14px; cursor: pointer; }
+  .btn.ghost { background: #fff !important; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e !important; }
+  .bar { margin: 12px 16px; display: flex; gap: 8px; }
+  .veil { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,.4); z-index: 4; }
+  .dlg { position: absolute; left: 24px; right: 24px; top: 190px; background: #fff; border-radius: 10px; padding: 16px; z-index: 6; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+  .dlg h3 { margin: 0 0 10px; font-size: 17px; }
+  .dlg input[type=text], .dlg select { width: 100%; box-sizing: border-box; padding: 9px; font-size: 15px; border: 1px solid #999; border-radius: 6px; }
+  .dlg .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .toast { margin: 10px 16px; padding: 9px 12px; background: #eaf5ea; border-radius: 6px; font-size: 13px; }
+  .note { margin: 8px 16px; font-size: 13px; color: #b3261e; }
+  .lbl { display: block; font-size: 12px; color: #666; margin: 10px 0 4px; }
+  .field { display: block; margin: 10px 16px; font-size: 14px; }
+  .field input[type=text], .field select, .field textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 9px; font-size: 15px; border: 1px solid #bbb; border-radius: 6px; font-family: inherit; background: #fff; }
+  .tabs { display: flex; border-bottom: 1px solid #ddd; font-size: 14px; color: #666; }
+  .tabs button { flex: 1; padding: 11px 6px; border: 0; background: none; font-size: 14px; color: #666; border-bottom: 2px solid transparent; }
+  .tabs button.on { color: #111; font-weight: 600; border-bottom-color: currentColor; }
+  .chk { display: flex; align-items: center; gap: 10px; padding: 9px 16px; font-size: 14px; }
+  h2 { margin: 12px 16px 4px; font-size: 17px; }
+  .row .cb { margin-right: 12px; }
+  .row .dt { width: 52px; font-size: 12px; color: #888; }
+  .tag { font-size: 11px; background: #fde68a; border-radius: 8px; padding: 1px 7px; margin-left: 6px; }
+</style>
+<script>
+// ---- shared helpers (copied into every app) ----
+var E = function(tag, attrs, kids) {            // build a DOM element
+  var e = document.createElement(tag);
+  for (var k in (attrs || {})) {
+    var v = attrs[k];
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.slice(0, 2) === 'on') e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  (kids || []).forEach(function(c) { if (c) e.appendChild(c); });
+  return e;
+}
+var wrapEl = function() { return document.getElementById('wrap'); }
+var mount = function(node) { var a = document.getElementById('area'); a.innerHTML = ''; a.appendChild(node); }
+
+// Put `text` into `el`: type it if empty, else clear first (click, Ctrl+A, Backspace). Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+// A scroll step when `el` is outside `box` (default: the page), else null.
+var scrollTo = function(el, stepText, box) {
+  box = box || wrapEl();
+  var b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > b.bottom - 2) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + stepText};
+  if (r.top < b.top + 2) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + stepText};
+  return null;
+}
+// Click `el`, scrolling to it first when needed.
+var clickEl = function(el, stepText, expect, box) {
+  return scrollTo(el, stepText, box) || {type: 'click', el: el, step_text: stepText, expect: expect};
+}
+var dragEl = function(el, target, stepText, expect) {
+  return scrollTo(el, stepText) || scrollTo(target, stepText) ||
+         {type: 'drag', el: el, target: target, step_text: stepText, expect: expect};
+}
+var pick = function(list) { return core.sample(list); }
+var pickN = function(list, n) { return core.shuffle(list.slice()).slice(0, n); }
+// ---- end shared helpers ----
+// What the page last copied (Ctrl+C / Cut) so the oracle knows what Ctrl+V will paste.
+var clip = '';
+document.addEventListener('copy', function() {
+  var a = document.activeElement;
+  clip = (a && typeof a.selectionStart === 'number') ? a.value.substring(a.selectionStart, a.selectionEnd) : String(window.getSelection());
+});
+
+var NAMES = ['holiday-photos.zip', 'old-backup.tar', 'screen-recording.mp4', 'thesis-draft.docx', 'podcast-ep12.mp3', 'design-assets.zip',
+  'scan-0042.pdf', 'installer-v9.dmg', 'sales-data.csv', 'wedding-video.mov', 'notes-archive.zip', 'template.pptx'];
+var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug'];
+var DEL = ['Delete', 'Move to trash', 'Remove'];
+
+var st = null, ui = null, target = null;
+
+var genProblem = function() {
+  var names = pickN(NAMES, 6);
+  var sizes = pickN([0.4, 1.2, 2.7, 3.5, 5.1, 7.8, 9.6, 12.3, 15.0, 22.4], 6);
+  var dates = pickN([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23], 6);
+  var files = names.map(function(n, i) { return {name: n, mb: sizes[i], when: dates[i], sel: false, tag: ''}; });
+  var mode = pick(['largest', 'smallest', 'oldest', 'tagged']);
+  var t = [], phrase;
+  if (mode === 'largest') { t = [files.slice().sort(function(a, b) { return b.mb - a.mb; })[0]]; phrase = 'the largest file'; }
+  if (mode === 'smallest') { t = [files.slice().sort(function(a, b) { return a.mb - b.mb; })[0]]; phrase = 'the smallest file'; }
+  if (mode === 'oldest') { t = [files.slice().sort(function(a, b) { return b.when - a.when; })[0]]; phrase = 'the file that was modified longest ago'; }
+  if (mode === 'tagged') {
+    t = pickN(files, 2); t.forEach(function(f) { f.tag = 'Duplicate'; }); phrase = 'both files marked Duplicate';
+  }
+  files.forEach(function(f) { f.date = MONTHS[Math.floor(f.when / 3)] + ' ' + (f.when % 3 * 9 + 3); });
+  target = t.map(function(f) { return f.name; });
+  st = {accent: pick(['#2563eb', '#0f766e', '#7c3aed', '#be123c']), files: files, dlg: false, del: pick(DEL), left: 0};
+  var d = st.del.toLowerCase();
+  d3.select('#query').html(pick([
+    'Select ' + phrase + ' in the list, then ' + d + ' it and confirm.',
+    cap(d) + ' ' + phrase + ' and confirm in the dialog.',
+    'Free up space: get rid of ' + phrase + ' (' + d + ' it).',
+  ]).replace('it.', mode === 'tagged' ? 'them.' : 'it.').replace(' it and', mode === 'tagged' ? ' them and' : ' it and').replace('it)', mode === 'tagged' ? 'them)' : 'it)'));
+  render();
+}
+var cap = function(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+var chosen = function() { return st.files.filter(function(f) { return f.sel; }).map(function(f) { return f.name; }); }
+var sameSet = function(a, b) { return a.slice().sort().join('|') === b.slice().sort().join('|'); }
+
+var render = function() {
+  ui = {cb: {}};
+  var kids = [E('div', {class: 'top', style: 'background:' + st.accent}, [E('span', {text: 'Storage'}), E('span', {text: st.files.length + ' items'})]),
+              E('div', {class: 'sec', text: 'Large and old files'})];
+  st.files.forEach(function(f) {
+    var cb = E('input', {type: 'checkbox', class: 'cb'});
+    cb.checked = f.sel;
+    cb.onchange = function() { f.sel = cb.checked; render(); };
+    ui.cb[f.name] = cb;
+    var nm = E('span', {class: 'nm', text: f.name});
+    var row = E('div', {class: 'row'}, [cb, nm, f.tag ? E('span', {class: 'tag', text: f.tag}) : null,
+      E('span', {class: 'sz', text: f.mb.toFixed(1) + ' MB'}), E('span', {class: 'dt', text: f.date})]);
+    kids.push(row);
+  });
+  ui.del = E('button', {class: 'btn danger', text: st.del});
+  ui.del.onclick = function() { if (chosen().length) { st.dlg = true; render(); } };
+  ui.keep = E('button', {class: 'btn ghost', text: 'Clear selection'});
+  ui.keep.onclick = function() { st.files.forEach(function(f) { f.sel = false; }); render(); };
+  kids.push(E('div', {class: 'bar'}, [ui.del, ui.keep]));
+  if (st.dlg) {
+    var names = chosen();
+    ui.cancel = E('button', {class: 'btn ghost', text: 'Cancel'});
+    ui.cancel.onclick = function() { st.dlg = false; render(); };
+    ui.ok = E('button', {class: 'btn danger', text: st.del + ' ' + names.length});
+    ui.ok.onclick = function() { core.endEpisode(sameSet(names, target) ? 1.0 : -1.0); };
+    kids.push(E('div', {class: 'veil'}), E('div', {class: 'dlg'}, [E('h3', {text: st.del + ' ' + names.length + ' item(s)?'}),
+      E('div', {text: names.join(', ')}), E('div', {class: 'acts'}, [ui.cancel, ui.ok])]));
+  }
+  mount(E('div', {}, kids));
+}
+
+window.oracle = function() {
+  var names = chosen();
+  if (st.dlg) {
+    if (!sameSet(names, target)) return {type: 'click', el: ui.cancel, step_text: 'cancel: the selection is wrong'};
+    return {type: 'click', el: ui.ok, step_text: 'confirm the deletion', expect: 'The files are deleted.'};
+  }
+  for (var i = 0; i < names.length; i++) {
+    if (target.indexOf(names[i]) < 0) return clickEl(ui.cb[names[i]], 'untick ' + names[i], names[i] + ' is unticked.');
+  }
+  for (var i = 0; i < target.length; i++) {
+    if (names.indexOf(target[i]) < 0) return clickEl(ui.cb[target[i]], 'tick ' + target[i], target[i] + ' is ticked.');
+  }
+  return clickEl(ui.del, 'click ' + st.del, 'A confirmation dialog opens.');
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

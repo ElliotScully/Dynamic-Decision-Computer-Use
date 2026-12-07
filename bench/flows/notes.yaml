@@ -1,0 +1,97 @@
+# Simple Note App: a draft box, Save / Clear buttons and a list of saved notes (kept in
+# localStorage and restored on load into #saved-notes).
+# Note texts are longer than 5 characters so the truncation bug shows on every variant.
+- id: notes-save-note
+  apps: &notes [notes]
+  vars: {note: Call the dentist}
+  variants:
+    - {note: Buy oat milk and eggs}
+    - {note: Renew passport by Friday}
+    - {note: Email Sam the slides}
+  instruction: "Type '{{note}}' into the note box and click Save. The note should appear under Saved notes."
+  max_steps: 5
+  check:
+    js: >
+      var li = document.querySelectorAll('#myNotes li');
+      return li.length === 1 && /{{note}}/.test(li[0].innerText) && document.getElementById('myInput').value === '';
+  oracle:
+    - {type: "#myInput", text: "{{note}}"}
+    - {click: ".save-button"}
+
+- id: notes-save-two
+  apps: *notes
+  vars: {first: Call the dentist, second: Pay rent}
+  variants:
+    - {first: Water the plants, second: Book train tickets}
+    - {first: Pick up dry cleaning, second: Call grandma}
+    - {first: Pay rent, second: Call the dentist}
+  instruction: "Save the notes '{{first}}' and then '{{second}}' (type each into the note box and click Save). Both should be listed under Saved notes, in that order."
+  max_steps: 8
+  check:
+    js: >
+      var li = document.querySelectorAll('#myNotes li');
+      return li.length === 2 && /{{first}}/.test(li[0].innerText) && /{{second}}/.test(li[1].innerText);
+  oracle:
+    - {type: "#myInput", text: "{{first}}"}
+    - {click: ".save-button"}
+    - {type: "#myInput", text: "{{second}}"}
+    - {click: ".save-button"}
+
+# No variants: there is no value to change (any typed text, even spaces, gets saved).
+- id: notes-empty-warning
+  apps: *notes
+  instruction: "Click Save without writing anything. The page should tell you 'Please write something' and no note should be saved."
+  max_steps: 4
+  check:
+    js: "return /Please write something/.test(document.getElementById('emptytext').innerText) && document.querySelectorAll('#myNotes li').length === 0;"
+  oracle:
+    - {click: ".save-button"}
+
+- id: notes-clear-draft
+  apps: *notes
+  vars: {note: Draft idea}
+  variants:
+    - {note: Half-written shopping list}
+    - {note: Ideas for the team offsite}
+    - {note: Remember to}
+  instruction: "Type '{{note}}' into the note box, then click Clear. The box should be empty and no note should be saved."
+  max_steps: 5
+  check:
+    js: "return document.getElementById('myInput').value === '' && document.querySelectorAll('#myNotes li').length === 0;"
+  oracle:
+    - {type: "#myInput", text: "{{note}}"}
+    - {click: ".delete-button"}
+
+- id: notes-delete-note
+  apps: *notes
+  vars: {note: Call the dentist}
+  variants:
+    - {note: Cancel gym membership}
+    - {note: Return library books}
+    - {note: Order printer ink}
+  instruction: "Save the note '{{note}}', then remove it with its x button. It should no longer be visible."
+  max_steps: 6
+  check:
+    js: >
+      var visible = [].filter.call(document.querySelectorAll('#myNotes li'), function (li) { return li.offsetParent !== null; });
+      return visible.length === 0 && document.querySelectorAll('#myNotes li').length === 1;
+  oracle:
+    - {type: "#myInput", text: "{{note}}"}
+    - {click: ".save-button"}
+    - {click: "#myNotes li .close"}
+
+- id: notes-persist-reload
+  apps: *notes
+  vars: {note: Call the dentist}
+  variants:
+    - {note: Dinner with Alex on Thursday}
+    - {note: Fix the leaking tap}
+    - {note: Send the invoice to Acme}
+  instruction: "Save the note '{{note}}', then reload the page. The note should still be listed under Saved notes."
+  max_steps: 6
+  check:
+    js: "return /{{note}}/.test(document.querySelector('.notespace').innerText);"
+  oracle:
+    - {type: "#myInput", text: "{{note}}"}
+    - {click: ".save-button"}
+    - {key: F5}

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Notifications</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "tabs", "scroll", "checkbox"], "recoverable": false}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+  .page { font-family: system-ui, sans-serif; color: #222; min-height: 100%; box-sizing: border-box; }
+  .page * { box-sizing: border-box; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .sub { font-weight: 400; font-size: 13px; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; color: #fff; font-size: 14px; cursor: pointer; background: #2f6fed; }
+  .btn.ghost { background: #fff !important; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e !important; color: #fff; }
+  .btn.small { padding: 4px 9px; font-size: 12px; }
+  .link { color: #2f6fed; font-size: 13px; cursor: pointer; background: none; border: 0; padding: 4px 6px; }
+  .card { margin: 8px 10px; padding: 10px 12px; background: #fff; border: 1px solid #e1e1de; border-radius: 8px; }
+  .title { display: block; font-size: 15px; font-weight: 600; }
+  .meta { display: block; font-size: 12px; color: #777; margin: 2px 0; }
+  .body { display: block; font-size: 13px; color: #444; line-height: 1.4; margin: 3px 0; }
+  .hint { font-size: 12px; color: #888; margin: 3px 0; }
+  .toast { font-size: 12px; color: #1d6f5f; margin: 6px 10px; }
+  .field { display: block; margin: 8px 10px; font-size: 13px; color: #555; }
+  #area .field input[type=text], #area .field textarea, #area input.txt, #area textarea.txt {
+    display: block; width: 100%; margin-top: 3px; padding: 8px; font-size: 14px; font-family: inherit;
+    border: 1px solid #bbb; border-radius: 6px; background: #fff; color: #222; }
+  #area textarea.txt, #area .field textarea { height: 80px; resize: none; }
+  .check { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; }
+  .tabs { display: flex; border-bottom: 1px solid #ddd; background: #fff; }
+  .tab { padding: 10px 14px; font-size: 14px; color: #666; cursor: pointer; border: 0; background: none; border-bottom: 2px solid transparent; }
+  .tab.on { color: #111; font-weight: 600; border-bottom-color: currentColor; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; background: #e8eefc; color: #234; margin-right: 4px; }
+  .chip { display: inline-block; padding: 2px 8px; margin: 0 4px 4px 0; border-radius: 10px; font-size: 12px; background: #e5e5e0; }
+  .avatar { display: inline-block; width: 30px; height: 30px; line-height: 30px; border-radius: 50%; text-align: center; font-size: 12px; font-weight: 600; color: #fff; flex: none; }
+  .dd { position: relative; display: block; margin: 3px 0; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; color: #222; cursor: pointer; }
+  .dd-list { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; background: #fff; border: 1px solid #aaa; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.2); max-height: 220px; overflow: hidden; }
+  .dd-opt { padding: 8px 10px; font-size: 14px; cursor: pointer; color: #222; }
+  .dd-opt.on { background: #eef2fb; font-weight: 600; }
+  .scrim { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,.35); z-index: 30; }
+  .modal { position: absolute; z-index: 31; background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+  .modal h3 { margin: 0 0 8px; font-size: 16px; }
+  .modal .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  input.switch { appearance: none; -webkit-appearance: none; width: 38px; height: 22px; border-radius: 11px; background: #bbb; position: relative; margin: 0; flex: none; cursor: pointer; }
+  input.switch::after { content: ''; position: absolute; left: 2px; top: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+  input.switch:checked { background: #2f6fed; }
+  input.switch:checked::after { left: 18px; }
+  .nrow { display: flex; gap: 10px; padding: 11px 14px; border-bottom: 1px solid #eee; align-items: flex-start; }
+  .nrow.unread { background: #eef4ff; }
+  .nrow .col { flex: 1; min-width: 0; }
+  .nrow .ntxt { display: block; font-size: 14px; }
+  .nrow .when { display: block; font-size: 11px; color: #888; margin-top: 2px; }
+  .nrow .dismiss { border: 0; background: none; color: #888; font-size: 12px; cursor: pointer; flex: none; padding: 2px 6px; }
+  .nrow .dot { width: 8px; height: 8px; border-radius: 50%; background: #2f6fed; margin-top: 6px; flex: none; }
+</style>
+<script>
+// ---- shared helpers (same in every cm- app) ----
+var wrapEl = function() { return document.getElementById('wrap'); };
+
+// small d3 helper: append <tag class=cls>html</tag> to a selection
+var add = function(parent, tag, cls, html) {
+  var node = parent.append(tag);
+  if (cls) node.attr('class', cls);
+  if (html !== undefined && html !== null) node.html(html);
+  return node;
+};
+
+var setQuery = function(templates) { d3.select('#query').html(core.sample(templates)); };
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click the ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) {
+    return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  }
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+
+// Scroll `box` (default #wrap) first when `step.el` is outside its visible part, else return `step`.
+var reach = function(step, box) {
+  box = box || wrapEl();
+  var b = step.el.getBoundingClientRect(), v = box.getBoundingClientRect();
+  if (b.bottom > v.bottom - 2) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + (step.step_text || 'the control')};
+  if (b.top < v.top + 2) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + (step.step_text || 'the control')};
+  return step;
+};
+var go = function(el, stepText, expect) { return reach({type: 'click', el: el, step_text: stepText, expect: expect}); };
+
+// Custom dropdown (a <select> is not a candidate): button plus a list of option rows.
+// Returns {btn, opts: {value: el}, value, open}.
+var dropdown = function(parent, values, current, onChange) {
+  var dd = {value: current, open: false, opts: {}};
+  var root = add(parent, 'div', 'dd');
+  dd.btn = add(root, 'button', 'dd-btn', current).node();
+  var list = null;
+  var close = function() { if (list) { list.remove(); list = null; } dd.open = false; };
+  dd.btn.onclick = function() {
+    if (dd.open) { close(); return; }
+    dd.open = true;
+    list = add(root, 'div', 'dd-list');
+    values.forEach(function(v) {
+      var o = add(list, 'div', 'dd-opt' + (v === dd.value ? ' on' : ''), v);
+      o.on('click', function() {
+        dd.value = v; dd.btn.textContent = v; close();
+        if (onChange) onChange(v);
+      });
+      dd.opts[v] = o.node();
+    });
+  };
+  return dd;
+};
+// oracle step that makes `dd` hold `value` (null when it does): open it, then click the option
+var dropdownStep = function(dd, value, what) {
+  if (dd.value === value) return null;
+  if (!dd.open) return go(dd.btn, 'open the ' + what + ' menu', 'The ' + what + ' options are listed.');
+  return go(dd.opts[value], 'choose ' + value, what + ' is ' + value + '.');
+};
+
+// Modal over #wrap. Returns the modal box. Remove with closeModal().
+var openModal = function(width, top) {
+  closeModal();
+  add(d3.select('#wrap'), 'div', 'scrim');
+  return add(d3.select('#wrap'), 'div', 'modal').style('width', width + 'px')
+           .style('left', ((wrapEl().clientWidth - width) / 2) + 'px').style('top', (top || 120) + 'px');
+};
+var closeModal = function() { d3.select('#wrap').selectAll('.scrim, .modal').remove(); };
+
+var COLORS = ['#2f6fed', '#0f8a5f', '#8a3ffc', '#c2410c', '#0e7490', '#b4366b', '#556b2f'];
+var initials = function(name) { return name.split(' ').map(function(p) { return p[0]; }).join('').slice(0, 2); };
+var cap = function(s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+// ---- end shared helpers ----
+
+var PEOPLE = ['Marta Silva', 'Ben Okoro', 'Ayesha Khan', 'Luca Romano', 'Tom Ahlberg', 'Zoe Whitfield', 'Imran Sheikh'];
+var KINDS = [['mention', ' mentioned you in a comment'], ['like', ' liked your photo'], ['follow', ' started following you'], ['invite', ' invited you to an event'], ['reply', ' replied to your post']];
+var state, target, ui, accent;
+
+var genProblem = function() {
+  accent = core.sample(['#1877f2', '#0f8a5f', '#8a3ffc', '#c2410c']);
+  var who = core.shuffle(PEOPLE.slice()), ns = [];
+  var kind = core.sample(['mention', 'like', 'follow']), nk = core.randi(3, 5);
+  var others = KINDS.filter(function(k) { return k[0] !== kind; });
+  var pos = core.shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  for (var i = 0; i < 12; i++) {
+    var isT = pos.indexOf(i) < nk, k = isT ? KINDS.filter(function(x) { return x[0] === kind; })[0] : core.sample(others);
+    ns.push({id: i, who: who[i % 7], kind: k[0], text: k[1], when: (i + 1) + 'h ago', unread: core.randf(0, 1) < 0.5, gone: false});
+  }
+  target = {kind: kind, mode: core.sample(['dismiss', 'read'])};
+  if (target.mode === 'read') ns.forEach(function(n) { if (n.kind === kind) n.unread = true; });
+  ns.forEach(function(n) { n.init = n.unread; });
+  state = {ns: ns, tab: 'All'};
+  render();
+  var what = {mention: 'mentioned you', like: 'liked your photo', follow: 'started following you'}[kind];
+  var q = target.mode === 'dismiss' ? ['Dismiss every notification where someone ' + what + '.', 'Clear out the notifications about people who ' + what + '.'] : ['Mark all notifications where someone ' + what + ' as read.', 'Open each notification where someone ' + what + ' so it is no longer unread.'];
+  setQuery(q);
+};
+
+var matches = function(n) { return n.kind === target.kind; };
+var done = function() {
+  return state.ns.every(function(n) {
+    if (!matches(n)) return !n.gone && n.unread === n.init;
+    return target.mode === 'dismiss' ? n.gone : (!n.unread && !n.gone);
+  });
+};
+
+var render = function() {
+  var keep = wrapEl().scrollTop;
+  var area = d3.select('#area'); area.html(''); ui = {row: {}, dis: {}, tab: {}};
+  var page = add(area, 'div', 'page');
+  var top = add(page, 'div', 'topbar').style('background', accent);
+  add(top, 'span', null, 'Notifications'); add(top, 'span', 'sub', state.ns.filter(function(n) { return n.unread && !n.gone; }).length + ' new');
+  var tabs = add(page, 'div', 'tabs');
+  ['All', 'Unread'].forEach(function(t) { ui.tab[t] = add(tabs, 'button', 'tab' + (t === state.tab ? ' on' : ''), t).on('click', function() { state.tab = t; render(); }).node(); });
+  state.ns.filter(function(n) { return !n.gone && (state.tab === 'All' || n.unread); }).forEach(function(n) {
+    var r = add(page, 'div', 'nrow' + (n.unread ? ' unread' : ''));
+    if (n.unread) add(r, 'span', 'dot'); else add(r, 'span', 'dot').style('background', 'transparent');
+    var c = add(r, 'div', 'col'); ui.row[n.id] = add(c, 'span', 'ntxt', n.who + n.text).node(); add(c, 'span', 'when', n.when);
+    c.on('click', function() { n.unread = false; render(); finishCheck(); });
+    ui.dis[n.id] = add(r, 'button', 'dismiss', 'Dismiss').on('click', function() { n.gone = true; render(); finishCheck(); }).node();
+  });
+  if (!state.ns.some(function(n) { return !n.gone && (state.tab === 'All' || n.unread); })) add(page, 'p', 'hint', 'You are all caught up.').style('margin', '20px 14px');
+  wrapEl().scrollTop = keep;
+};
+var finishCheck = function() { if (done()) core.endEpisode(1.0); };
+
+window.oracle = function() {
+  if (state.tab !== 'All') return {type: 'click', el: ui.tab.All, step_text: 'open the All tab', expect: 'All notifications are listed.'};
+  for (var i = 0; i < state.ns.length; i++) {
+    var n = state.ns[i];
+    if (n.gone) continue;
+    if (!matches(n)) { if (n.unread !== n.init) return {type: 'done', step_text: 'cannot restore unread state'}; continue; }
+    if (target.mode === 'dismiss') return go(ui.dis[n.id], 'dismiss the notification: ' + n.who + n.text, 'The notification disappears.');
+    if (n.unread) return go(ui.row[n.id], 'open the notification: ' + n.who + n.text, 'The notification is marked as read.');
+  }
+};
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

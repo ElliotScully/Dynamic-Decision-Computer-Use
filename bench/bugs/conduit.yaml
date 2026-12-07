@@ -1,0 +1,176 @@
+# Bugs for the Conduit (RealWorld) front end and its mock API. Flow ids: bench/flows/conduit.yaml.
+- id: conduit-publish-dead
+  app: conduit
+  family: dead_control
+  description: "The Publish Article button does nothing."
+  flows: [conduit-publish-article]
+  patch:
+    js: "ddcuBug.swallow('.editor-page button.btn-primary');"
+
+- id: conduit-signin-dead
+  app: conduit
+  family: dead_control
+  description: "The Sign in button does nothing."
+  flows: [conduit-login, conduit-login-wrong-password, conduit-login-reload]
+  patch:
+    js: "ddcuBug.swallow('form button.btn-primary');"
+
+- id: conduit-delete-dead
+  app: conduit
+  family: dead_control
+  description: "The Delete Article button does nothing."
+  flows: [conduit-delete-article]
+  patch:
+    js: "ddcuBug.swallow('.article-page button.btn-outline-danger');"
+
+- id: conduit-favorite-next-article
+  app: conduit
+  family: wrong_target
+  description: "The heart button of an article favorites the next article in the list."
+  flows: [conduit-favorite-article]
+  patch:
+    js: >
+      ddcuBug.on('[data-testid=article-preview] button', function (e, el) {
+        var all = document.querySelectorAll('[data-testid=article-preview] button');
+        var i = [].indexOf.call(all, el);
+        e.stopImmediatePropagation(); e.preventDefault();
+        ddcuBug.proxyClick(all[i + 1] || all[i - 1]);
+      });
+
+- id: conduit-follow-wrong-user
+  app: conduit
+  family: wrong_target
+  description: "Following bob sends the follow request for alice."
+  flows: [conduit-follow-author]
+  patch:
+    js: "ddcuBug.rewriteUrl('/profiles/bob/follow', '/profiles/alice/follow');"
+
+- id: conduit-tag-filter-wrong-tag
+  app: conduit
+  family: wrong_target
+  description: "Clicking a popular tag filters by the first tag in the list."
+  flows: [conduit-filter-tag]
+  patch:
+    js: "ddcuBug.clickOther('.sidebar a.tag-pill', '.sidebar a.tag-pill', 0);"
+
+- id: conduit-comments-hidden
+  app: conduit
+  family: stale_display
+  description: "Posted comments are saved but never shown under the article."
+  flows: [conduit-post-comment]
+  visual_only: true
+  patch:
+    css: ".card:not(.comment-form) { display: none; }"
+
+- id: conduit-favorite-count-stale
+  app: conduit
+  family: stale_display
+  description: "The heart counter keeps showing the old number after favoriting."
+  flows: [conduit-favorite-article]
+  patch:
+    js: "ddcuBug.mapResponse('/favorite', 'POST', function (d) { d.article.favoritesCount = 0; return d; });"
+
+- id: conduit-favorite-count-double
+  app: conduit
+  family: wrong_value
+  description: "Favoriting an article makes its counter jump to 2."
+  flows: [conduit-favorite-article]
+  patch:
+    js: "ddcuBug.mapResponse('/favorite', 'POST', function (d) { d.article.favoritesCount += 1; return d; });"
+
+- id: conduit-title-lowercased
+  app: conduit
+  family: wrong_value
+  description: "Published articles get their title lowercased."
+  flows: [conduit-publish-article]
+  patch:
+    js: "ddcuBug.mapRequest('/api/articles', 'POST', function (b) { b.article.title = b.article.title.toLowerCase(); return b; });"
+
+- id: conduit-comment-truncated
+  app: conduit
+  family: wrong_value
+  description: "Comments are saved cut off after 5 characters."
+  flows: [conduit-post-comment]
+  patch:
+    js: "ddcuBug.mapRequest('/comments', 'POST', function (b) { b.comment.body = b.comment.body.slice(0, 5); return b; });"
+
+- id: conduit-bio-ignored
+  app: conduit
+  family: wrong_value
+  description: "Saving settings keeps the old bio."
+  flows: [conduit-update-bio]
+  patch:
+    js: "ddcuBug.mapRequest('/api/user', 'PUT', function (b) { b.user.bio = 'Writes about testing.'; return b; });"
+
+- id: conduit-sidebar-overlap
+  app: conduit
+  family: layout
+  description: "The Popular Tags sidebar is drawn over the article list."
+  flows: [conduit-open-article, conduit-filter-tag]
+  visual_only: true
+  patch:
+    css: ".sidebar { position: absolute; left: 300px; top: 330px; background: #fff; z-index: 20; width: 500px; }"
+
+- id: conduit-nav-overflow-mobile
+  app: conduit
+  family: layout
+  description: "The page is wider than a phone screen, so the sign-in form needs sideways scrolling."
+  flows: [conduit-login]
+  visual_only: true
+  patch:
+    css: ".auth-page .container, form { min-width: 700px; }"
+
+- id: conduit-preview-opens-profile
+  app: conduit
+  family: wrong_navigation
+  description: "Clicking an article title opens its author's profile."
+  flows: [conduit-open-article]
+  patch:
+    js: "ddcuBug.on('a.preview-link', function (e, el) { e.stopImmediatePropagation(); e.preventDefault(); location.hash = '#/profile/bob'; });"
+
+- id: conduit-login-lands-on-settings
+  app: conduit
+  family: wrong_navigation
+  description: "After signing in the user lands on Settings instead of the home page."
+  flows: [conduit-login]
+  patch:
+    js: >
+      ['pushState', 'replaceState'].forEach(function (name) {
+        var real = history[name];
+        history[name] = function (state, title, url) {
+          if (/#\/login$/.test(location.href) && /#\/$/.test(String(url))) url = '#/settings';
+          return real.call(this, state, title, url);
+        };
+      });
+
+- id: conduit-publish-500
+  app: conduit
+  family: console_error
+  description: "Publishing an article fails with a 500 from the API."
+  flows: [conduit-publish-article]
+  patch:
+    faults: [{match: "POST /api/articles", status: 500}]
+
+- id: conduit-tags-500
+  app: conduit
+  family: console_error
+  description: "The tags endpoint answers 500, so Popular Tags never loads."
+  flows: [conduit-filter-tag]
+  patch:
+    faults: [{match: "GET /api/tags", status: 500}]
+
+- id: conduit-comment-throws
+  app: conduit
+  family: console_error
+  description: "Posting a comment throws an uncaught TypeError."
+  flows: [conduit-post-comment]
+  patch:
+    js: "ddcuBug.throwAfter('.comment-form button');"
+
+- id: conduit-login-not-persisted
+  app: conduit
+  family: state_lost
+  description: "The signed-in user is forgotten when the page is reloaded."
+  flows: [conduit-login-reload]
+  patch:
+    js: "window.addEventListener('beforeunload', function () { localStorage.removeItem('user'); });"

@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Autopay days</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "desktop", "skills": ["click", "drag"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+#wrap, #sync-task-cover { width: 800px; height: 600px; }
+#wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #f5f6f8; }
+#query { position: absolute; left: 810px; top: 0; width: 160px; height: auto; }
+#reward-display, #click-canvas { left: 810px; }
+#area { font-size: 14px; padding: 0; }
+#area, #area button, #area input, #area select, #area textarea { font-family: system-ui, sans-serif; }
+.page { color: #1f2328; min-height: 600px; background: #f5f6f8; }
+.topbar { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+.topbar .sub { font-weight: 400; font-size: 12px; opacity: .85; }
+.card { margin: 10px 12px; padding: 12px; background: #fff; border: 1px solid #dde1e6; border-radius: 8px; }
+.card h3, .h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #5b6570; }
+.btn { padding: 8px 14px; border: 0; border-radius: 6px; font-size: 14px; color: #fff; cursor: pointer; background: #2f6fed; }
+.btn.ghost { background: #fff; color: #333; border: 1px solid #b9c0c8; }
+.btn.danger { background: #b3261e; }
+.btn.small { padding: 4px 9px; font-size: 12px; }
+.hint { font-size: 12px; color: #77808a; margin: 3px 0; }
+.note { font-size: 13px; color: #b3261e; margin: 8px 12px; }
+.note.good { color: #1a7f4b; }
+.field { display: block; margin: 8px 0; font-size: 13px; color: #44505c; }
+#area input[type=text], #area input[type=number] { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+#area textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; height: 64px; }
+.row { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #eef0f2; font-size: 14px; }
+.row:last-child { border-bottom: 0; }
+.choice { display: block; padding: 7px 0; font-size: 14px; }
+.choice input { margin-right: 8px; }
+.tabs { display: flex; gap: 2px; padding: 0 10px; background: #fff; border-bottom: 1px solid #dde1e6; overflow: hidden; }
+.tab { padding: 10px 10px; font-size: 13px; color: #5b6570; cursor: pointer; border: 0; background: none; border-bottom: 2px solid transparent; }
+.tab.on { color: #1f2328; font-weight: 600; border-bottom-color: #2f6fed; }
+.dialog { position: fixed; z-index: 20; padding: 16px; background: #fff; border: 1px solid #7d8791; border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.35); box-sizing: border-box; }
+.dialog h3 { margin: 0 0 10px; font-size: 16px; }
+.dialog p { margin: 0 0 10px; font-size: 14px; }
+.dialog .acts { margin-top: 12px; }
+.dialog .btn { margin-right: 8px; }
+table.tbl { border-collapse: collapse; width: 100%; font-size: 13px; background: #fff; }
+.tbl th { text-align: left; padding: 7px 8px; background: #eef0f3; color: #5b6570; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.tbl td { padding: 6px 8px; border-bottom: 1px solid #eef0f2; }
+.tbl th.sort { cursor: pointer; }
+.side { float: left; width: 150px; min-height: 600px; background: #20262d; box-sizing: border-box; padding-top: 6px; }
+.side .nav { display: block; padding: 10px 14px; color: #c5ccd3; font-size: 14px; cursor: pointer; }
+.side .nav.on { background: #2f3740; color: #fff; font-weight: 600; }
+.main { margin-left: 150px; }
+.dd { margin: 4px 0 8px; }
+.dd-btn { display: block; width: 100%; box-sizing: border-box; text-align: left; padding: 8px; font-size: 14px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; color: #1f2328; cursor: pointer; }
+.dd-list { border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; margin-top: 2px; }
+.dd-opt { display: block; width: 100%; text-align: left; padding: 8px; font-size: 13px; border: 0; border-bottom: 1px solid #f0f1f3; background: #fff; cursor: pointer; }
+.dd-opt.on { background: #e3edff; }
+.pill { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; background: #e8ecf1; color: #44505c; }
+
+
+.main { padding: 10px 12px; }
+.main h2 { margin: 0 0 6px; font-size: 17px; }
+.cal { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.cell { min-height: 120px; background: #fff; border: 1px solid #dde1e6; border-radius: 6px; padding: 8px; }
+.dn { font-size: 12px; font-weight: 700; color: #5b6570; margin-bottom: 6px; text-transform: uppercase; }
+.chip { display: block; padding: 7px 8px; margin-bottom: 4px; border-radius: 5px; font-size: 13px; color: #fff; cursor: grab; user-select: none; }
+.bar { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+
+</style>
+<script>
+// ---- shared helpers ----
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+};
+var wrapEl = function() { return document.getElementById('wrap'); };
+var say = function(list) { document.getElementById('query').textContent = core.sample(list); };
+var pick = function(list) { return core.sample(list); };
+var pickN = function(list, n) { return core.shuffle(list.slice()).slice(0, n); };
+var cap = function(s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+var money = function(n) { var s = String(Math.round(n)); return '$' + s.replace(/\B(?=(\d{3})+(?!\d))/g, ','); };
+var money2 = function(n) { return '$' + (Math.round(n * 100) / 100).toFixed(2); };
+var ACCENTS = ['#2f6fed', '#0f8a5f', '#8a3ffc', '#c2410c', '#0e7490', '#b4235a'];
+
+// A scroll step when `el` is not fully inside the visible task area; otherwise null.
+var reveal = function(el) {
+  var w = wrapEl().getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > w.bottom - 2) return {type: 'scroll', el: wrapEl(), text: 'down', step_text: 'scroll down'};
+  if (r.top < w.top + 2) return {type: 'scroll', el: wrapEl(), text: 'up', step_text: 'scroll up'};
+  return null;
+};
+// Click `el`, scrolling to it first when it is off screen.
+var clickStep = function(el, stepText, expect) {
+  return reveal(el) || {type: 'click', el: el, step_text: stepText, expect: expect};
+};
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var r = reveal(el);
+  if (r) return r;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+// What the page last copied (Ctrl+C) so the oracle knows what Ctrl+V will paste.
+var clip = '';
+document.addEventListener('copy', function() {
+  var a = document.activeElement;
+  clip = (a && typeof a.selectionStart === 'number') ? a.value.substring(a.selectionStart, a.selectionEnd) : String(window.getSelection());
+});
+// Re-render without losing the page scroll position.
+var redraw = function(fn) { var w = wrapEl(), s = w.scrollTop; fn(); w.scrollTop = s; };
+// Fresh page with a coloured top bar inside #area. Returns the page element.
+var startPage = function(title, sub, accent) {
+  var area = document.getElementById('area');
+  area.innerHTML = '';
+  var page = mk(area, 'div', 'page');
+  var bar = mk(page, 'div', 'topbar'); bar.style.background = accent;
+  mk(bar, 'span', '', title);
+  if (sub) mk(bar, 'span', 'sub', sub);
+  return page;
+};
+// A dialog box (position: fixed over the task area). Returns the box; add children with mk(box, ...).
+var dialogBox = function(title, width, top) {
+  var w = wrapEl().getBoundingClientRect();
+  var box = mk(document.getElementById('area'), 'div', 'dialog');
+  box.style.width = width + 'px';
+  box.style.left = Math.round(w.left + (w.width - width) / 2) + 'px';
+  box.style.top = Math.round(w.top + (top || 110)) + 'px';
+  mk(box, 'h3', '', title);
+  return box;
+};
+// Dropdown made of a button and a list of option buttons (native <select> popups are not visible).
+// o = {options, value, open, placeholder, onToggle(), onPick(value)}; returns {btn, opts: {value: element}}.
+var dropdown = function(parent, o) {
+  var root = mk(parent, 'div', 'dd');
+  var btn = mk(root, 'button', 'dd-btn', (o.value || o.placeholder || 'Select') + ' ▾');
+  btn.onclick = o.onToggle;
+  var opts = {};
+  if (o.open) {
+    var list = mk(root, 'div', 'dd-list');
+    o.options.forEach(function(v) {
+      var b = mk(list, 'button', 'dd-opt' + (v === o.value ? ' on' : ''), v);
+      b.onclick = function() { o.onPick(v); };
+      opts[v] = b;
+    });
+  }
+  return {btn: btn, opts: opts};
+};
+// d3 drag that reports where the pointer was released: onDrop(element under the pointer).
+var makeDraggable = function(el, onDrop) {
+  var sx = 0, sy = 0;
+  d3.select(el).call(d3.behavior.drag()
+    .on('dragstart', function() { sx = d3.event.sourceEvent.clientX; sy = d3.event.sourceEvent.clientY; el.style.opacity = '.65'; })
+    .on('dragend', function() {
+      el.style.opacity = '';
+      var ev = d3.event.sourceEvent;
+      if (!ev || Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) < 6) return;
+      onDrop(document.elementFromPoint(ev.clientX, ev.clientY));
+    }));
+};
+// Marks a leaf element as a place something can be dragged to (the page offers drag targets from draggable elements).
+var dropTarget = function(el) { el.setAttribute('draggable', 'true'); el.ondragstart = function(e) { e.preventDefault(); }; return el; };
+// Oracle drag step that scrolls first when the source or the target is off screen.
+var dragStep = function(el, target, stepText, expect) {
+  return reveal(el) || reveal(target) || {type: 'drag', el: el, target: target, step_text: stepText, expect: expect};
+};
+// ---- end shared helpers ----
+
+
+var BILLS = [['Rent', 1450, '#2f6fed'], ['Electric', 96, '#c2410c'], ['Internet', 65, '#0e7490'], ['Car loan', 310, '#8a3ffc'], ['Phone', 48, '#b4235a'], ['Gym', 39, '#0f8a5f'], ['Insurance', 182, '#7a4b94']];
+var SAVE = ['Save schedule', 'Update autopay dates', 'Apply'];
+var SLOTS = [1, 5, 8, 10, 15, 20, 25, 28];
+var ORD = function(n) { var s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+var st = null, ui = null;
+
+var genProblem = function() {
+  var days = pickN(SLOTS, 4);
+  var bills = pickN(BILLS, 4).map(function(b, i) { return {name: b[0], amt: b[1], color: b[2], day: days[i], goal: days[i]}; });
+  var movers = pickN(bills, core.randi(1, 4));
+  movers.forEach(function(b) { var d; do { d = pick(SLOTS); } while (d === b.day || bills.some(function(o) { return o.goal === d; })); b.goal = d; });
+  var big = bills.slice().sort(function(a, b) { return b.amt - a.amt; })[0];
+  st = {accent: pick(ACCENTS), bills: bills, save: pick(SAVE), movers: movers};
+  wrapEl().scrollTop = 0;
+  render();
+  var useBig = movers.length === 1 && movers[0] === big && core.randf(0, 1) < 0.6;
+  var parts = movers.map(function(b) { return (useBig ? 'the largest autopay (' + b.name + ')' : b.name) + ' to the ' + ORD(b.goal); });
+  var joined = parts.slice(0, -1).join(', ') + (parts.length > 1 ? ' and ' : '') + parts[parts.length - 1];
+  say([
+    'Drag ' + joined + ' on the calendar, then click ' + st.save + '.',
+    'Reschedule the autopay dates: move ' + joined + '. Finish with ' + st.save + '.',
+    'On the autopay calendar, change ' + movers.map(function(b) { return b.name; }).join(' and ') + ' so ' + (movers.length > 1 ? 'they are' : 'it is') + ' paid on ' + movers.map(function(b) { return 'the ' + ORD(b.goal); }).join(' and ') + ' respectively, then ' + st.save + '.',
+  ]);
+}
+
+var render = function() {
+  var page = startPage('Northline Bank', 'Autopay · April', st.accent);
+  ui = {chip: {}, dn: {}};
+  var side = mk(page, 'div', 'side');
+  ['Accounts', 'Bill pay', 'Autopay', 'Cards'].forEach(function(n) { mk(side, 'a', 'nav' + (n === 'Autopay' ? ' on' : ''), n); });
+  var main = mk(page, 'div', 'main');
+  mk(main, 'h2', '', 'Autopay schedule');
+  var cal = mk(main, 'div', 'cal');
+  SLOTS.forEach(function(d) {
+    var cell = mk(cal, 'div', 'cell'); cell.setAttribute('data-day', d);
+    ui.dn[d] = dropTarget(mk(cell, 'div', 'dn', 'Day ' + d));
+    st.bills.filter(function(b) { return b.day === d; }).forEach(function(b) {
+      var c = mk(cell, 'span', 'chip', b.name + ' ' + money(b.amt)); c.style.background = b.color;
+      makeDraggable(c, function(over) {
+        var zone = over && over.closest ? over.closest('.cell') : null;
+        if (zone && Number(zone.getAttribute('data-day')) !== b.day) { b.day = Number(zone.getAttribute('data-day')); st.msg = ''; redraw(render); }
+      });
+      ui.chip[b.name] = c;
+    });
+  });
+  var bar = mk(main, 'div', 'bar');
+  ui.save = mk(bar, 'button', 'btn', st.save); ui.save.style.background = st.accent;
+  ui.note = mk(bar, 'span', 'hint', '');
+  ui.save.onclick = function() {
+    if (st.bills.every(function(b) { return b.day === b.goal; })) { core.endEpisode(1.0); return; }
+    ui.note.style.color = '#b3261e'; ui.note.textContent = 'The dates do not match the schedule you were asked for.';
+  };
+}
+
+window.oracle = function() {
+  for (var i = 0; i < st.bills.length; i++) {
+    var b = st.bills[i];
+    if (b.day !== b.goal) return dragStep(ui.chip[b.name], ui.dn[b.goal], 'drag ' + b.name + ' to day ' + b.goal, b.name + ' is on day ' + b.goal + '.');
+  }
+  return clickStep(ui.save, 'click ' + st.save);
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

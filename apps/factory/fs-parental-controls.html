@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Parental controls</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "desktop", "skills": ["click", "type", "select-dropdown", "checkbox", "radio", "tabs"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  /* desktop size: 800px x 600px task area, query kept outside the screenshot */
+  #wrap, #sync-task-cover { width: 800px; height: 600px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 810px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 810px; }
+  #area { font-size: 14px; padding: 0; }
+  .fsk { color: var(--fg); background: var(--bg); font-size: 14px; line-height: 1.35; display: flex; flex-direction: column; box-sizing: border-box; }
+  .fsk.phone { min-height: 667px; }
+  .fsk.desk { min-height: 600px; }
+  .fsk * { box-sizing: border-box; }
+  .fsk button { font-family: inherit; cursor: pointer; }
+  .hdr { position: sticky; top: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: var(--ac); color: var(--on); }
+  .brand { font-size: 17px; font-weight: 600; }
+  .hl { background: transparent; border: 0; color: var(--on); font-size: 13px; padding: 4px; text-decoration: underline; }
+  .body { flex: 1; display: flex; }
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .side { width: 190px; flex: none; padding: 14px 8px; border-right: 1px solid var(--line); background: var(--card); position: sticky; top: 46px; align-self: flex-start; display: flex; flex-direction: column; gap: 2px; min-height: 554px; }
+  .sitem { display: block; text-align: left; border: 0; background: transparent; color: var(--fg); font-size: 14px; padding: 9px 10px; border-radius: var(--r); }
+  .sitem.on { background: var(--ac); color: var(--on); }
+  .sitem.dim { color: var(--mut); }
+  .sitem.step { cursor: default; }
+  .tabs { display: flex; border-bottom: 1px solid var(--line); background: var(--card); }
+  .tab { flex: 1; padding: 11px 4px; border: 0; background: transparent; color: var(--mut); font-size: 13px; border-bottom: 3px solid transparent; }
+  .tab.on { color: var(--ac); border-bottom-color: var(--ac); font-weight: 600; }
+  .content { flex: 1; padding: 14px 16px 18px; }
+  .desk .content { padding: 18px 26px; }
+  .stephd { font-size: 12px; color: var(--mut); padding-bottom: 6px; margin-bottom: 10px; border-bottom: 4px solid var(--line); border-image-slice: 1; text-transform: uppercase; letter-spacing: .05em; }
+  .ptitle { margin: 4px 0 4px; font-size: 20px; }
+  .sect { margin: 16px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--mut); }
+  .sub { display: block; font-size: 12px; color: var(--mut); margin: 3px 0; }
+  p.sub { font-size: 13px; margin: 2px 0 10px; }
+  .fld { margin: 12px 0; }
+  .fld.bare { margin: 0; }
+  .lbl { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  .inp { display: block; width: 100%; padding: 9px 10px; font-size: 15px; font-family: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }
+  #area .fsk input.inp[type=text], #area .fsk textarea.inp { width: 100%; }
+  #area .fsk textarea.inp { height: 72px; resize: none; }
+  #area .fsk input.srch[type=text] { width: calc(100% - 32px); }
+  .inp[readonly] { background: var(--bg); color: var(--mut); }
+  .inp.bad, .ddbtn.bad { border-color: #c62828; }
+  .err { color: #c62828; font-size: 12px; margin-top: 3px; }
+  .srch { margin-bottom: 4px; width: auto; margin-left: 16px; margin-right: 16px; margin-top: 10px; }
+  .srow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }
+  .srow.cb { justify-content: flex-start; flex-direction: row-reverse; }
+  .srow.cb .tx { flex: 1; }
+  .tx { display: flex; flex-direction: column; }
+  .ttl { font-size: 14px; }
+  .price { font-size: 13px; font-weight: 600; color: var(--ac); }
+  .srow input[type=checkbox] { flex: none; margin: 0; }
+  .srow.sw input { appearance: none; -webkit-appearance: none; width: 42px; height: 24px; border-radius: 12px; background: #b9bec7; position: relative; cursor: pointer; }
+  .srow.sw input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 9px; background: #fff; }
+  .srow.sw input:checked { background: var(--ac); }
+  .srow.sw input:checked::after { left: 21px; }
+  .opts { display: flex; flex-direction: column; gap: 6px; }
+  .opts.chips { flex-direction: row; flex-wrap: wrap; }
+  .opt { display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }
+  .chips .opt { padding: 7px 10px; }
+  .cards .opt { align-items: flex-start; }
+  .cards .opt input { margin-top: 3px; }
+  .cards .tx { flex: 1; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+  .cards .sub { flex-basis: 100%; margin: 1px 0 0; }
+  .opt input { margin: 0; flex: none; }
+  .dd { position: relative; }
+  .ddbtn { display: block; width: 100%; text-align: left; padding: 9px 10px; font-size: 15px; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }
+  .ddbtn::after { content: ' ▾'; float: right; color: var(--mut); }
+  .ddbtn.ph { color: var(--mut); }
+  .ddlist, .clist { margin-top: 3px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+  .ddopt { display: block; width: 100%; text-align: left; padding: 9px 10px; font-size: 14px; border: 0; background: transparent; color: var(--fg); border-bottom: 1px solid var(--line); }
+  .ddopt.on { background: var(--bg); font-weight: 600; }
+  .clist { margin-bottom: 4px; }
+  .cal { margin-top: 3px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 8px; }
+  .calh { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .mon { font-weight: 600; font-size: 14px; }
+  .nav { width: 32px; height: 28px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); border-radius: var(--r); font-size: 16px; padding: 0; }
+  .dow { font-size: 11px; color: var(--mut); white-space: pre; text-align: center; margin: 4px 0; letter-spacing: .02em; }
+  .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .day { padding: 6px 0; border: 0; background: transparent; color: var(--fg); border-radius: var(--r); font-size: 13px; }
+  .day.on { background: var(--ac); color: var(--on); }
+  .stp { display: flex; align-items: center; gap: 14px; }
+  .val { min-width: 60px; text-align: center; font-weight: 600; font-size: 15px; }
+  .ord { display: flex; flex-direction: column; gap: 6px; }
+  .orow { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); cursor: grab; user-select: none; }
+  .grip { color: var(--mut); letter-spacing: -2px; }
+  .orow .sub { margin-left: auto; }
+  .rev { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); margin: 8px 0; gap: 8px; }
+  .tbl { border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
+  .trow { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  .thead { font-size: 12px; color: var(--mut); text-transform: uppercase; letter-spacing: .04em; }
+  .th, .td { flex: 1; min-width: 0; }
+  .tdw { flex: 1; min-width: 0; }
+  .toast { margin: 10px 16px 0; padding: 9px 12px; border-radius: var(--r); background: #e8f1ff; color: #123; font-size: 13px; border: 1px solid #b7d0f5; }
+  .banner { margin: 10px 16px 0; padding: 10px 12px; border-radius: var(--r); background: var(--card); border: 1px solid var(--line); }
+  .banner p { margin: 0 0 8px; font-size: 13px; }
+  .brow { display: flex; gap: 8px; }
+  .acch { display: block; width: 100%; text-align: left; padding: 12px; margin-top: 8px; font-size: 15px; font-weight: 600; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }
+  .accb { padding: 4px 4px 8px; }
+  .links { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 18px; }
+  .lnk { border: 0; background: transparent; color: var(--ac); font-size: 13px; padding: 2px 0; text-decoration: underline; }
+  .bar { position: sticky; bottom: 0; z-index: 4; display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px; background: var(--card); border-top: 1px solid var(--line); margin-top: auto; }
+  .btn { padding: 10px 16px; border-radius: var(--r); font-size: 15px; border: 1px solid var(--line); background: var(--card); color: var(--fg); }
+  .btn.pri { background: var(--ac); color: var(--on); border-color: var(--ac); font-weight: 600; }
+  .btn.sm { padding: 6px 10px; font-size: 13px; }
+  .scrim { position: fixed; left: 0; top: 0; width: 100%; height: 100%; z-index: 20; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; }
+  .dlg { width: 300px; max-width: 90%; padding: 18px; background: var(--card); color: var(--fg); border-radius: var(--r); box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+  .dlg h3 { margin: 0 0 8px; font-size: 17px; }
+  .dlg p { margin: 0 0 14px; font-size: 14px; }
+  .drow { display: flex; justify-content: flex-end; gap: 8px; }
+  .donebox { padding: 60px 24px; text-align: center; }
+
+</style>
+<script>
+// ---- form kit (inlined into each fs- app): declarative fields, pages, validation, generic oracle ----
+var K = {};
+K.clip = null;      // last text copied with Ctrl+C (set by the copy event)
+K.cur = null;       // the live form
+
+K.h = function (parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined && text !== null) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+};
+K.cap = function (s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+K.join = function (a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; };
+K.pad = function (n) { return (n < 10 ? '0' : '') + n; };
+K.MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+K.dim = function (y, m) { return new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); };
+K.dow1 = function (y, m) { return new Date(Date.UTC(y, m, 1)).getUTCDay(); };
+K.iso = function (y, m, d) { return y + '-' + K.pad(m + 1) + '-' + K.pad(d); };
+K.parts = function (iso) { var p = iso.split('-'); return {y: +p[0], m: +p[1] - 1, d: +p[2]}; };
+K.shortDate = function (iso) { var p = K.parts(iso); return K.MONTHS[p.m].slice(0, 3) + ' ' + p.d + ', ' + p.y; };
+K.longDate = function (iso) { var p = K.parts(iso); return K.MONTHS[p.m] + ' ' + p.d; };
+K.optLabel = function (o) { return typeof o === 'string' ? o : o.label; };
+K.ordered = function (fd) { return fd.type === 'order'; };
+
+// ---------- model ----------
+K.defaultValue = function (fd) {
+  if (fd.type === 'check' || fd.type === 'switch' || fd.type === 'revoke') return false;
+  if (fd.type === 'multi' || fd.type === 'order') return [];
+  if (fd.type === 'stepper') return fd.min || 0;
+  return '';
+};
+K.copy = function (v) { return Array.isArray(v) ? v.slice() : v; };
+
+K.make = function (cfg) {
+  var f = {cfg: cfg, values: {}, errors: {}, page: 0, modal: null, toast: '', open: null, cal: {}, sections: {0: true},
+           ui: {}, btn: {}, done: false, filter: '', byKey: {}, rowEls: {}};
+  cfg.labels = Object.assign({next: 'Continue', back: 'Back', save: 'Save changes', submit: 'Submit', cancel: 'Cancel',
+                              reset: 'Reset to defaults', draft: 'Save draft'}, cfg.labels || {});
+  cfg.fields.forEach(function (fd) {
+    f.byKey[fd.key] = fd;
+    f.values[fd.key] = fd.initial !== undefined ? K.copy(fd.initial) : K.defaultValue(fd);
+    if (fd.target === undefined) fd.target = K.copy(f.values[fd.key]);
+    fd.initialValue = K.copy(f.values[fd.key]);
+    // a prefilled text field the task leaves alone is locked: its value is not in the utterance, so it could not be retyped
+    if ((fd.type === 'text' || fd.type === 'password' || fd.type === 'area') && fd.initial && fd.target === fd.initial) fd.readonly = true;
+  });
+  f.initial = K.copy2(f.values);
+  K.cur = f;
+  K.clip = null;
+  K.selfCheck(f);
+  if (cfg.showErrors) K.validateAll(f);
+  return f;
+};
+K.copy2 = function (o) { var r = {}; Object.keys(o).forEach(function (k) { r[k] = K.copy(o[k]); }); return r; };
+
+K.visible = function (f, fd, values) {
+  var v = values || f.values;
+  if (fd.showIf && !fd.showIf(v)) return false;
+  return true;
+};
+K.pageFields = function (f, p) {
+  return f.cfg.pages[p].keys.map(function (k) { return f.byKey[k]; }).filter(function (fd) { return K.visible(f, fd); });
+};
+K.mismatch = function (f) {
+  for (var p = 0; p < f.cfg.pages.length; p++) {
+    var fs = K.pageFields(f, p);
+    for (var i = 0; i < fs.length; i++) {
+      if (!K.same(fs[i], f.values[fs[i].key], fs[i].target)) return {p: p, fd: fs[i]};
+    }
+  }
+  return null;
+};
+K.same = function (fd, a, b) {
+  if (Array.isArray(a)) {
+    if (a.length !== b.length) return false;
+    if (K.ordered(fd)) return a.join('|') === b.join('|');
+    return a.every(function (x) { return b.indexOf(x) >= 0; });
+  }
+  return a === b;
+};
+K.matches = function (f) { return K.mismatch(f) === null; };
+
+K.validateField = function (f, fd, values) {
+  var v = (values || f.values)[fd.key];
+  var empty = v === '' || v === false || (Array.isArray(v) && v.length === 0);
+  if (fd.required && empty) return fd.reqMsg || 'This field is required';
+  if (fd.validate && !(empty && !fd.required)) return fd.validate(v, values || f.values) || '';
+  return '';
+};
+K.validateAll = function (f, pages) {
+  f.errors = {};
+  (pages || f.cfg.pages.map(function (_, i) { return i; })).forEach(function (p) {
+    K.pageFields(f, p).forEach(function (fd) {
+      var m = K.validateField(f, fd);
+      if (m) f.errors[fd.key] = m;
+    });
+  });
+  return Object.keys(f.errors).length === 0;
+};
+// the final (target) state must be valid, or the oracle could never get past validation
+K.selfCheck = function (f) {
+  var tv = {};
+  f.cfg.fields.forEach(function (fd) { tv[fd.key] = fd.target; });
+  f.cfg.fields.forEach(function (fd) {
+    if (!K.visible(f, fd, tv)) return;
+    var m = K.validateField(f, fd, tv);
+    if (m) console.error('target of ' + fd.key + ' is invalid: ' + m);
+    if ((fd.type === 'select' || fd.type === 'radio') && fd.target === '' ) console.error('field ' + fd.key + ' cannot be set back to empty');
+    if ((fd.type === 'select' || fd.type === 'radio') && fd.target !== '' &&
+        f.cfg.fields.length && fd.options.map(K.optLabel).indexOf(fd.target) < 0) console.error('target of ' + fd.key + ' is not an option');
+  });
+};
+
+// ---------- phrasing ----------
+K.say = function (fd) {
+  var t = fd.target, L = fd.label, s = core.sample;
+  if (fd.say) return fd.say;
+  var on = t === true;
+  switch (fd.type) {
+    case 'text': case 'password': case 'area':
+      return [[s(['type "' + t + '" into ' + L, 'enter "' + t + '" as the ' + L, 'set ' + L + ' to "' + t + '"', 'fill in ' + L + ' with "' + t + '"'])],
+              [s([L + ' is "' + t + '"', L + ' reads "' + t + '"'])]];
+    case 'check': case 'switch':
+      return [[on ? s(['turn on ' + L, 'enable ' + L, 'switch on ' + L]) : s(['turn off ' + L, 'disable ' + L, 'switch off ' + L])],
+              [L + (on ? ' is on' : ' is off')]];
+    case 'radio':
+      return [[s(['choose ' + t + ' for ' + L, 'select ' + t + ' under ' + L, 'set ' + L + ' to ' + t])], [L + ' is set to ' + t]];
+    case 'select':
+      return [[s(['pick ' + t + ' in the ' + L + ' dropdown', 'set ' + L + ' to ' + t, 'choose ' + t + ' for ' + L])], [L + ' is ' + t]];
+    case 'date':
+      return [[s(['set ' + L + ' to ' + K.longDate(t), 'pick ' + K.longDate(t) + ' as the ' + L])], [L + ' is ' + K.longDate(t)]];
+    case 'stepper':
+      return [[s(['set ' + L + ' to ' + t, 'change ' + L + ' to ' + t])], [L + ' is ' + t]];
+    case 'combo':
+      return [[(fd.query ? 'search "' + fd.query + '" and ' : '') + s(['pick ', 'choose ']) + t + ' for ' + L],
+              [L + ' is ' + t + (fd.query ? ' (find it by searching "' + fd.query + '")' : '')]];
+    case 'multi':
+      var ins = fd.initialValue;
+      var adds = t.filter(function (x) { return ins.indexOf(x) < 0; }), rems = ins.filter(function (x) { return t.indexOf(x) < 0; });
+      var imp = [], st = [];
+      adds.forEach(function (x) { imp.push('tick ' + x); st.push(x + ' is ticked'); });
+      rems.forEach(function (x) { imp.push('untick ' + x); st.push(x + ' is unticked'); });
+      return [imp, st];
+    case 'order':
+      return [[s(['move ' + t[0] + ' to the top of ' + L, 'put ' + t[0] + ' first in ' + L])], [t[0] + ' is first in ' + L]];
+    case 'revoke':
+      return [['sign out ' + L], [L + ' is signed out']];
+  }
+  return [[], []];
+};
+K.asked = function (f) {
+  return f.cfg.fields.filter(function (fd) { return fd.ask && K.visible(f, fd, tvalues(f)); });
+  function tvalues(f2) { var tv = {}; f2.cfg.fields.forEach(function (x) { tv[x.key] = x.target; }); return tv; }
+};
+// utterance from the asked fields; `final` is the label of the button that finishes the task
+K.finalLabel = function (f) {
+  var L = f.cfg.labels;
+  return (f.cfg.nav === 'wizard' ? L.submit : L.save) + (f.cfg.confirm ? ' and confirm' : '');
+};
+K.utter = function (f, opts) {
+  opts = opts || {};
+  var final = K.finalLabel(f);
+  var imps = [], stats = [];
+  K.asked(f).forEach(function (fd) {
+    var p = K.say(fd);
+    p[0].forEach(function (x) { imps.push(x); });
+    p[1].forEach(function (x) { stats.push(x); });
+  });
+  var tail = core.sample(['then click ' + final, 'and finish with ' + final, 'then press ' + final]);
+  var tail2 = core.sample(['Then click ' + final + '.', 'Finish with ' + final + '.', 'Press ' + final + ' when done.']);
+  if (opts.enter) { tail = core.sample(['then press Enter', 'and submit with the Enter key']); tail2 = core.sample(['Then press Enter.', 'Submit with the Enter key.']); }
+  if (opts.noFinal) { tail = ''; tail2 = ''; }
+  var pre = opts.prefix ? opts.prefix + ' ' : '';
+  var tail3 = core.sample(['then click ' + final, 'then press ' + final]);
+  if (opts.enter) tail3 = 'then press Enter';
+  if (opts.noFinal) tail3 = '';
+  var lower = function (t) { return /,\s*$/.test(pre) && !/^I /.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t; };
+  var frames = [
+    function () { return pre + lower(K.cap(K.join(imps)) + (tail ? ', ' + tail : '') + '.'); },
+    function () { return pre + lower('Make sure ' + K.join(stats) + '.' + (tail2 ? ' ' + tail2 : '')); },
+    function () { return pre + lower('I need to ' + K.join(imps) + '.' + (tail2 ? ' ' + tail2 : '')); },
+    function () { return pre + lower(K.cap(imps.join('; ')) + (tail3 ? '; ' + tail3 : '') + '.'); },
+  ];
+  return core.sample(frames)();
+};
+
+// ---------- actions ----------
+K.toast = function (f, text) { f.toast = text; K.render(f); };
+K.hideLists = function (f) { f.open = null; Array.prototype.forEach.call(document.querySelectorAll('.ddlist,.cal'), function (e) { e.style.display = 'none'; }); };
+
+K.reset = function (f) {
+  f.values = K.copy2(f.initial);
+  f.errors = {}; f.page = 0; f.sections = {0: true}; f.open = null; f.modal = null; f.filter = '';
+  f.toast = '';
+};
+K.openModal = function (f, m) { f.modal = m; f.open = null; K.render(f); };
+K.closeModal = function (f) { f.modal = null; K.render(f); };
+
+K.next = function (f) {
+  K.validateAll(f, [f.page]);
+  if (Object.keys(f.errors).length) { f.toast = ''; K.render(f); return; }
+  f.page += 1; f.toast = ''; f.errors = {}; f.open = null; K.render(f); document.getElementById('wrap').scrollTop = 0;
+};
+K.back = function (f) { f.page -= 1; f.toast = ''; f.errors = {}; f.open = null; K.render(f); document.getElementById('wrap').scrollTop = 0; };
+K.lastPage = function (f) { return f.cfg.nav !== 'wizard' || f.page === f.cfg.pages.length - 1; };
+K.primary = function (f) {
+  if (f.modal || f.done) return;
+  if (!K.lastPage(f)) return K.next(f);
+  var ok = K.validateAll(f);
+  if (!ok) {   // jump to the first page with an error
+    for (var p = 0; p < f.cfg.pages.length; p++) {
+      if (K.pageFields(f, p).some(function (fd) { return f.errors[fd.key]; })) { f.page = p; f.sections[p] = true; break; }
+    }
+    f.toast = '';
+    K.render(f);
+    return;
+  }
+  if (f.cfg.confirm) {
+    var c = f.cfg.confirm;
+    return K.openModal(f, {title: c.title, body: c.body, ok: c.ok, cancel: c.cancel, wants: true, onOk: function () { K.commit(f); }});
+  }
+  K.commit(f);
+};
+K.commit = function (f) {
+  f.modal = null;
+  if (K.matches(f)) { f.done = true; K.render(f); core.endEpisode(1.0); return; }
+  f.toast = f.cfg.savedMsg || 'Changes saved';
+  K.render(f);
+};
+K.askModal = function (f, title, body, ok, cancel, onOk) {
+  K.openModal(f, {title: title, body: body, ok: ok, cancel: cancel, wants: false, onOk: onOk});
+};
+
+// ---------- rendering ----------
+K.btn = function (parent, label, cls, fn) {
+  var b = K.h(parent, 'button', cls, label);
+  b.onclick = fn;
+  return b;
+};
+
+K.field = function (f, fd, box, bare) {
+  var k = fd.key, v = f.values[k], ui = f.ui[k] = {};
+  var c = K.h(box, 'div', 'fld' + (bare ? ' bare' : ''));
+  var errHolder = function () {
+    if (f.errors[k]) ui.err = K.h(c, 'div', 'err', f.errors[k]);
+  };
+  var live = function () {   // inline error follows the text as it is edited
+    if (!f.errors[k]) return;
+    var m = K.validateField(f, fd);
+    if (m) { f.errors[k] = m; if (ui.err) ui.err.textContent = m; }
+    else { delete f.errors[k]; if (ui.err) { ui.err.remove(); ui.err = null; } if (ui.input) ui.input.classList.remove('bad'); }
+  };
+  var type = fd.type;
+  if (type === 'check' || type === 'switch') {
+    var row = K.h(c, 'label', 'srow ' + (type === 'switch' ? 'sw' : 'cb'));
+    var tx = K.h(row, 'span', 'tx');
+    K.h(tx, 'span', 'ttl', fd.label);
+    if (fd.hint) K.h(tx, 'span', 'sub', fd.hint);
+    var cbx = K.h(row, 'input'); cbx.type = 'checkbox'; cbx.checked = v;
+    cbx.onchange = function () { f.values[k] = cbx.checked; delete f.errors[k]; K.render(f); };
+    ui.input = cbx;
+    errHolder();
+    return c;
+  }
+  if (type === 'revoke') {
+    var rr = K.h(c, 'div', 'rev');
+    var rt = K.h(rr, 'span', 'tx');
+    K.h(rt, 'span', 'ttl', fd.label);
+    if (fd.hint) K.h(rt, 'span', 'sub', fd.hint);
+    if (v) K.h(rr, 'span', 'sub', 'Signed out');
+    else ui.input = K.btn(rr, fd.btn || 'Sign out', 'btn ghost sm', function () {
+      f.modal = {title: fd.confirmTitle || 'Sign out of this device?', body: fd.confirmBody || fd.label, ok: fd.okLabel || 'Sign out', cancel: 'Cancel',
+                 field: fd, onOk: function () {
+                   f.values[k] = true; f.modal = null;
+                   if (!fd.target) { f.done = true; K.render(f); core.endEpisode(-1.0); return; }
+                   if (K.matches(f)) { f.done = true; K.render(f); core.endEpisode(1.0); return; }
+                   K.render(f);
+                 }};
+      K.render(f);
+    });
+    return c;
+  }
+  if (!bare) K.h(c, 'div', 'lbl', fd.label);
+  if (type === 'text' || type === 'password') {
+    var inp = K.h(c, 'input', 'inp' + (f.errors[k] ? ' bad' : ''));
+    inp.type = type === 'password' ? 'password' : 'text';
+    inp.value = v; if (fd.placeholder) inp.placeholder = fd.placeholder;
+    if (fd.readonly) inp.readOnly = true;
+    inp.oninput = function () { f.values[k] = inp.value; live(); };
+    inp.onkeydown = function (e) { if (e.key === 'Enter' && f.cfg.enterSubmits) K.primary(f); };
+    ui.input = inp;
+  } else if (type === 'area') {
+    var ta = K.h(c, 'textarea', 'inp' + (f.errors[k] ? ' bad' : ''));
+    ta.value = v; if (fd.placeholder) ta.placeholder = fd.placeholder;
+    if (fd.readonly) ta.readOnly = true;
+    ta.oninput = function () { f.values[k] = ta.value; live(); };
+    ui.input = ta;
+  } else if (type === 'radio') {
+    var grp = K.h(c, 'div', 'opts ' + (fd.cards ? 'cards' : ''));
+    ui.radios = {};
+    fd.options.forEach(function (o) {
+      var lab = K.optLabel(o);
+      var r = K.h(grp, 'label', 'opt');
+      var ri = K.h(r, 'input'); ri.type = 'radio'; ri.name = 'r-' + k; ri.checked = v === lab;
+      ri.onchange = function () { f.values[k] = lab; delete f.errors[k]; K.render(f); };
+      var rx = K.h(r, 'span', 'tx');
+      K.h(rx, 'span', 'ttl', lab);
+      if (typeof o !== 'string') {
+        if (o.price) K.h(rx, 'span', 'price', o.price);
+        if (o.sub) K.h(rx, 'span', 'sub', o.sub);
+      }
+      ui.radios[lab] = ri;
+    });
+  } else if (type === 'select' || type === 'date') {
+    var dd = K.h(c, 'div', 'dd');
+    var shown = type === 'date' ? (v ? K.shortDate(v) : (fd.placeholder || 'Select a date')) : (v || fd.placeholder || 'Select…');
+    ui.trigger = K.btn(dd, shown, 'ddbtn' + (v ? '' : ' ph') + (f.errors[k] ? ' bad' : ''), function () {
+      if (f.open === k) { K.hideLists(f); return; }
+      f.open = k; K.render(f);
+    });
+    if (type === 'select') {
+      var list = K.h(dd, 'div', 'ddlist'); list.style.display = f.open === k ? 'block' : 'none';
+      ui.opts = {};
+      fd.options.forEach(function (o) {
+        var lab = K.optLabel(o);
+        var od = K.btn(list, lab, 'ddopt' + (lab === v ? ' on' : ''), function () { f.values[k] = lab; f.open = null; delete f.errors[k]; K.render(f); });
+        ui.opts[lab] = od;
+      });
+    } else {
+      var cal = K.h(dd, 'div', 'cal'); cal.style.display = f.open === k ? 'block' : 'none';
+      var view = f.cal[k] || (f.cal[k] = {y: f.cfg.today.y, m: f.cfg.today.m});
+      var ch = K.h(cal, 'div', 'calh');
+      ui.prev = K.btn(ch, '‹', 'nav', function () { view.m -= 1; if (view.m < 0) { view.m = 11; view.y -= 1; } K.render(f); });
+      ui.mon = K.h(ch, 'span', 'mon', K.MONTHS[view.m] + ' ' + view.y);
+      ui.next = K.btn(ch, '›', 'nav', function () { view.m += 1; if (view.m > 11) { view.m = 0; view.y += 1; } K.render(f); });
+      K.h(cal, 'div', 'dow', 'Su  Mo  Tu  We  Th  Fr  Sa');
+      var grid = K.h(cal, 'div', 'days');
+      ui.days = {};
+      for (var d = 1; d <= K.dim(view.y, view.m); d++) {
+        (function (day) {
+          var iso = K.iso(view.y, view.m, day);
+          var db = K.btn(grid, String(day), 'day' + (iso === v ? ' on' : ''), function () { f.values[k] = iso; f.open = null; delete f.errors[k]; K.render(f); });
+          if (day === 1) db.style.gridColumnStart = String(K.dow1(view.y, view.m) + 1);
+          ui.days[iso] = db;
+        })(d);
+      }
+      if (fd.clearable) ui.clear = K.btn(cal, 'Clear date', 'btn ghost sm', function () { f.values[k] = ''; f.open = null; K.render(f); });
+    }
+  } else if (type === 'stepper') {
+    var st = K.h(c, 'div', 'stp');
+    ui.dec = K.btn(st, '−', 'nav', function () { if (f.values[k] > (fd.min || 0)) { f.values[k] -= 1; K.render(f); } });
+    ui.val = K.h(st, 'span', 'val', String(v) + (fd.unit ? ' ' + fd.unit : ''));
+    ui.inc = K.btn(st, '+', 'nav', function () { if (f.values[k] < (fd.max === undefined ? 20 : fd.max)) { f.values[k] += 1; K.render(f); } });
+  } else if (type === 'multi') {
+    var mg = K.h(c, 'div', 'opts' + (fd.chips ? ' chips' : ''));
+    ui.boxes = {};
+    fd.options.forEach(function (lab) {
+      var r = K.h(mg, 'label', 'opt');
+      var mi = K.h(r, 'input'); mi.type = 'checkbox'; mi.checked = v.indexOf(lab) >= 0;
+      mi.onchange = function () {
+        var cur = f.values[k].slice(), i = cur.indexOf(lab);
+        if (i >= 0) cur.splice(i, 1); else cur.push(lab);
+        f.values[k] = cur; delete f.errors[k]; K.render(f);
+      };
+      K.h(r, 'span', 'ttl', lab);
+      ui.boxes[lab] = mi;
+    });
+  } else if (type === 'combo') {
+    var si = K.h(c, 'input', 'inp'); si.type = 'text'; si.placeholder = fd.placeholder || 'Search…'; si.value = f['q-' + k] || '';
+    si.oninput = function () {
+      f['q-' + k] = si.value;
+      var q = si.value.toLowerCase();
+      Object.keys(ui.opts).forEach(function (lab) { ui.opts[lab].style.display = lab.toLowerCase().indexOf(q) >= 0 ? '' : 'none'; });
+    };
+    ui.input = si;
+    var cl = K.h(c, 'div', 'clist');
+    ui.opts = {};
+    fd.options.forEach(function (lab) {
+      var q = (f['q-' + k] || '').toLowerCase();
+      var ob = K.btn(cl, lab, 'ddopt' + (lab === v ? ' on' : ''), function () { f.values[k] = lab; K.render(f); });
+      if (lab.toLowerCase().indexOf(q) < 0) ob.style.display = 'none';
+      ui.opts[lab] = ob;
+    });
+    K.h(c, 'div', 'sub', v ? 'Selected: ' + v : 'Nothing selected');
+  } else if (type === 'order') {
+    var ol = K.h(c, 'div', 'ord');
+    ui.rows = {};
+    var y0 = 0;
+    var drag = d3.behavior.drag()
+      .on('dragstart', function () { y0 = d3.mouse(ol)[1]; })
+      .on('dragend', function (d) {
+        var dy = d3.mouse(ol)[1] - y0, rows = ol.children;
+        var step = rows.length > 1 ? rows[1].offsetTop - rows[0].offsetTop : 52;
+        var from = f.values[k].indexOf(d), to = Math.max(0, Math.min(rows.length - 1, from + Math.round(dy / step)));
+        if (to !== from) {
+          var cur = f.values[k].slice(); cur.splice(from, 1); cur.splice(to, 0, d);
+          f.values[k] = cur; K.render(f);
+        }
+      });
+    v.forEach(function (lab, i) {
+      var rw = K.h(ol, 'div', 'orow');
+      K.h(rw, 'span', 'grip', '⋮⋮');
+      K.h(rw, 'span', 'ttl', lab);
+      if (fd.subs && fd.subs[lab]) K.h(rw, 'span', 'sub', fd.subs[lab]);
+      d3.select(rw).datum(lab).call(drag);
+      ui.rows[lab] = rw;
+    });
+  }
+  if (fd.hint && type !== 'combo') K.h(c, 'div', 'sub', fd.hint);
+  errHolder();
+  return c;
+};
+
+K.fieldsInto = function (f, box, pi) {
+  var page = f.cfg.pages[pi];
+  if (page.table) return K.table(f, box, pi);
+  K.pageFields(f, pi).forEach(function (fd) { f.rowEls[fd.key] = K.field(f, fd, box); });
+};
+// page.table = {head: [...], rows: [{cells: [text...], key}]} : one field per row, in the last column
+K.table = function (f, box, pi) {
+  var t = f.cfg.pages[pi].table;
+  var tb = K.h(box, 'div', 'tbl');
+  var hd = K.h(tb, 'div', 'trow thead');
+  t.head.forEach(function (h) { K.h(hd, 'span', 'th', h); });
+  t.rows.forEach(function (row) {
+    var fd = f.byKey[row.key];
+    if (!K.visible(f, fd)) return;
+    var tr = K.h(tb, 'div', 'trow');
+    row.cells.forEach(function (c) { K.h(tr, 'span', 'td', c); });
+    var cell = K.h(tr, 'div', 'tdw');
+    K.field(f, fd, cell, true);
+    f.rowEls[fd.key] = tr;
+  });
+};
+K.searchText = function (fd) { return (fd.search || fd.label).toLowerCase(); };
+K.applyFilter = function (f) {
+  var q = f.filter.toLowerCase();
+  Object.keys(f.rowEls).forEach(function (k) { f.rowEls[k].style.display = K.searchText(f.byKey[k]).indexOf(q) >= 0 ? '' : 'none'; });
+};
+
+K.render = function (f) {
+  var cfg = f.cfg, wrap = document.getElementById('wrap'), sc = wrap.scrollTop;
+  var area = document.getElementById('area');
+  area.innerHTML = ''; f.ui = {}; f.rowEls = {}; f.btn = {tabs: [], acc: []};
+  var th = cfg.theme;
+  var root = K.h(area, 'div', 'fsk ' + cfg.layout);
+  root.style.cssText = '--ac:' + th.ac + ';--bg:' + th.bg + ';--card:' + th.card + ';--fg:' + th.fg + ';--mut:' + th.mut + ';--line:' + th.line +
+    ';--r:' + th.r + 'px;font-family:' + th.font + ';--on:' + (th.onac || '#fff');
+  f.root = root;
+  var hdr = K.h(root, 'div', 'hdr');
+  K.h(hdr, 'span', 'brand', cfg.brand);
+  if (cfg.hdrLink) K.btn(hdr, cfg.hdrLink, 'hl', function () { K.toast(f, cfg.hdrLink + ' is not part of this preview'); });
+  var body = K.h(root, 'div', 'body');
+  var main = K.h(body, 'div', 'main');
+  var pages = cfg.pages;
+
+  if (f.done) {
+    var dn = K.h(main, 'div', 'donebox');
+    K.h(dn, 'h2', '', cfg.doneTitle || 'All set');
+    K.h(dn, 'p', 'sub', cfg.doneBody || 'Your changes were saved.');
+    wrap.scrollTop = 0;
+    return;
+  }
+
+  if (cfg.layout === 'desk') {
+    var side = K.h(body, 'div', 'side'); body.insertBefore(side, main);
+    if (cfg.nav === 'tabs') pages.forEach(function (p, i) {
+      f.btn.tabs[i] = K.btn(side, p.title, 'sitem' + (i === f.page ? ' on' : ''), function () { f.page = i; f.open = null; f.errors = {}; f.toast = ''; K.render(f); });
+    });
+    else if (cfg.nav === 'wizard') pages.forEach(function (p, i) {
+      K.h(side, 'span', 'sitem step' + (i === f.page ? ' on' : ''), (i < f.page ? '✓ ' : (i + 1) + '. ') + p.title);
+    });
+    else pages.forEach(function (p) { K.h(side, 'span', 'sitem step', p.title); });
+    (cfg.sideLinks || []).forEach(function (l) { K.btn(side, l, 'sitem dim', function () { K.toast(f, l + ' is not part of this preview'); }); });
+  } else if (cfg.nav === 'tabs') {
+    var strip = K.h(main, 'div', 'tabs');
+    pages.forEach(function (p, i) {
+      f.btn.tabs[i] = K.btn(strip, p.title, 'tab' + (i === f.page ? ' on' : ''), function () { f.page = i; f.open = null; f.errors = {}; f.toast = ''; K.render(f); });
+    });
+  }
+
+  if (f.toast) K.h(main, 'div', 'toast', f.toast);
+  if (cfg.banner) {
+    var bn = K.h(main, 'div', 'banner');
+    K.h(bn, 'p', '', cfg.banner.text);
+    var bb = K.h(bn, 'div', 'brow');
+    cfg.banner.buttons.forEach(function (b) { K.btn(bb, b.label, 'btn ghost sm', function () { b.run(f); K.render(f); }); });
+  }
+  if (cfg.filter) {
+    var fi = K.h(main, 'input', 'inp srch'); fi.type = 'text'; fi.placeholder = cfg.filter; fi.value = f.filter;
+    fi.oninput = function () { f.filter = fi.value; K.applyFilter(f); };
+    f.filterInput = fi;
+  }
+
+  var content = K.h(main, 'div', 'content');
+  if (cfg.nav === 'wizard') {
+    var pct = Math.round(100 * (f.page + 1) / pages.length);
+    var sh = K.h(content, 'div', 'stephd', 'Step ' + (f.page + 1) + ' of ' + pages.length);
+    sh.style.borderImage = 'linear-gradient(to right, var(--ac) ' + pct + '%, var(--line) ' + pct + '%) 1';
+  }
+  if (cfg.nav === 'wizard' || cfg.nav === 'tabs') {
+    K.h(content, 'h2', 'ptitle', pages[f.page].title);
+    if (pages[f.page].blurb) K.h(content, 'p', 'sub', pages[f.page].blurb);
+    K.fieldsInto(f, content, f.page);
+  } else if (cfg.nav === 'single') {
+    pages.forEach(function (p, i) {
+      K.h(content, 'h3', 'sect', p.title);
+      K.fieldsInto(f, content, i);
+    });
+  } else {   // accordion
+    pages.forEach(function (p, i) {
+      f.btn.acc[i] = K.btn(content, p.title + (f.sections[i] ? '  ▴' : '  ▾'), 'acch', function () { f.sections[i] = !f.sections[i]; f.open = null; K.render(f); });
+      if (f.sections[i]) { var ab = K.h(content, 'div', 'accb'); K.fieldsInto(f, ab, i); }
+    });
+  }
+  if (cfg.links && cfg.links.length) {
+    var lr = K.h(content, 'div', 'links');
+    cfg.links.forEach(function (l) { K.btn(lr, l, 'lnk', function () { K.toast(f, l + ' is not part of this preview'); }); });
+  }
+
+  var bar = K.h(main, 'div', 'bar');
+  var L = cfg.labels;
+  if (cfg.nav === 'wizard' && f.page > 0) f.btn.back = K.btn(bar, L.back, 'btn ghost', function () { K.back(f); });
+  if (cfg.draft && cfg.nav === 'wizard') K.btn(bar, L.draft, 'btn ghost', function () { K.toast(f, 'Draft saved'); });
+  if (cfg.nav !== 'wizard' && cfg.reset) K.btn(bar, L.reset, 'btn ghost', function () {
+    K.askModal(f, 'Reset all settings?', 'Every setting on this page goes back to the value it had when you opened it.', 'Reset', 'Keep my settings', function () { K.reset(f); K.render(f); });
+  });
+  if (cfg.cancel) K.btn(bar, L.cancel, 'btn ghost', function () {
+    K.askModal(f, 'Discard your changes?', 'Anything you entered will be lost.', 'Discard', 'Keep editing', function () { K.reset(f); K.render(f); });
+  });
+  var plabel = cfg.nav === 'wizard' ? (K.lastPage(f) ? L.submit : L.next) : L.save;
+  f.btn.primary = K.btn(bar, plabel, 'btn pri', function () { K.primary(f); });
+  f.primaryLabel = plabel;
+
+  K.applyFilter(f);
+  if (f.modal) {
+    var m = f.modal;
+    var scrim = K.h(root, 'div', 'scrim');
+    var dlg = K.h(scrim, 'div', 'dlg');
+    K.h(dlg, 'h3', '', m.title);
+    K.h(dlg, 'p', '', m.body);
+    var dr = K.h(dlg, 'div', 'drow');
+    f.btn.mcancel = K.btn(dr, m.cancel, 'btn ghost', function () { K.closeModal(f); });
+    f.btn.mok = K.btn(dr, m.ok, 'btn pri', function () { m.onOk(); });
+    f.btn.mcancel.focus();
+  } else if (f.open && f.ui[f.open] && f.ui[f.open].trigger) f.ui[f.open].trigger.focus();
+  wrap.scrollTop = sc;
+};
+
+document.addEventListener('click', function (e) {
+  if (K.cur && K.cur.open && !e.target.closest('.dd')) K.hideLists(K.cur);
+});
+document.addEventListener('keydown', function (e) {
+  var f = K.cur;
+  if (!f || e.key !== 'Escape') return;
+  if (f.modal) K.closeModal(f); else if (f.open) K.hideLists(f);
+});
+document.addEventListener('copy', function () {
+  var s = window.getSelection().toString(), a = document.activeElement;
+  K.clip = a && a.value !== undefined && a.selectionStart !== undefined && a.selectionEnd > a.selectionStart ? a.value.substring(a.selectionStart, a.selectionEnd) : s;
+});
+
+// ---------- oracle ----------
+K.vis = function (f, el) {
+  var w = document.getElementById('wrap').getBoundingClientRect();
+  var hd = f.root.querySelector('.hdr').getBoundingClientRect();
+  var bar = f.root.querySelector('.bar');
+  if (el.closest('.hdr') || el.closest('.side') || (bar && bar.contains(el)) || el.closest('.scrim')) return null;
+  var r = el.getBoundingClientRect();
+  var bh = bar ? bar.getBoundingClientRect().height : 0;
+  if (r.bottom > w.bottom - bh) return 'down';
+  if (r.top < w.top + hd.height) return 'up';
+  return null;
+};
+K.act = function (f, el, a) {
+  var dir = K.vis(f, el);
+  if (dir) return {type: 'scroll', el: document.getElementById('wrap'), text: dir, step_text: 'scroll ' + dir + ' to ' + (a.step_text || 'the next control')};
+  a.el = el;
+  return a;
+};
+K.click = function (f, el, step, expect) { return K.act(f, el, {type: 'click', step_text: step, expect: expect}); };
+K.typeInto = function (f, el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return K.act(f, el, {type: 'type', text: text, step_text: 'type ' + text + ' into ' + what});
+  if (document.activeElement !== el) return K.act(f, el, {type: 'click', step_text: 'click ' + what + ' to clear it'});
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+K.monthIndex = function (iso) { var p = K.parts(iso); return p.y * 12 + p.m; };
+
+K.fix = function (f, fd) {
+  var k = fd.key, ui = f.ui[k], t = fd.target, v = f.values[k], L = fd.label;
+  switch (fd.type) {
+    case 'text': case 'password': case 'area':
+      if (fd.copyFrom) return K.copyStep(f, fd);
+      return K.typeInto(f, ui.input, t, 'the ' + L + ' field');
+    case 'check': case 'switch':
+      return K.click(f, ui.input, 'toggle ' + L, L + ' is ' + (t ? 'on.' : 'off.'));
+    case 'radio':
+      return K.click(f, ui.radios[t], 'choose ' + t + ' for ' + L, t + ' is selected.');
+    case 'select':
+      if (f.open !== k) return K.click(f, ui.trigger, 'open the ' + L + ' dropdown', 'The ' + L + ' options are listed.');
+      return K.click(f, ui.opts[t], 'choose ' + t, L + ' shows ' + t + '.');
+    case 'date':
+      if (t === '') return f.open !== k ? K.click(f, ui.trigger, 'open the ' + L + ' calendar') : K.click(f, ui.clear, 'clear the date');
+      if (f.open !== k) return K.click(f, ui.trigger, 'open the ' + L + ' calendar', 'A calendar opens.');
+      var diff = K.monthIndex(t) - (f.cal[k].y * 12 + f.cal[k].m);
+      if (diff > 0) return K.click(f, ui.next, 'go to the next month', 'The calendar shows the next month.');
+      if (diff < 0) return K.click(f, ui.prev, 'go to the previous month', 'The calendar shows the previous month.');
+      return K.click(f, ui.days[t], 'pick ' + K.longDate(t), L + ' shows ' + K.shortDate(t) + '.');
+    case 'stepper':
+      return v < t ? K.click(f, ui.inc, 'increase ' + L, L + ' goes up by one.') : K.click(f, ui.dec, 'decrease ' + L, L + ' goes down by one.');
+    case 'multi':
+      for (var i = 0; i < fd.options.length; i++) {
+        var o = fd.options[i];
+        if ((v.indexOf(o) >= 0) !== (t.indexOf(o) >= 0)) return K.click(f, ui.boxes[o], 'toggle ' + o, o + ' is ' + (t.indexOf(o) >= 0 ? 'ticked.' : 'unticked.'));
+      }
+      return null;
+    case 'combo':
+      var q = fd.query || '';
+      if (ui.input.value !== q) return K.typeInto(f, ui.input, q, 'the ' + L + ' search box');
+      return K.click(f, ui.opts[t], 'choose ' + t, 'Selected: ' + t);
+    case 'order':
+      for (var j = 0; j < t.length; j++) {
+        if (v[j] !== t[j]) return K.act(f, ui.rows[t[j]], {type: 'drag', target: ui.rows[v[j]], step_text: 'drag ' + t[j] + ' up to ' + (j === 0 ? 'the top' : 'position ' + (j + 1))});
+      }
+      return null;
+    case 'revoke':
+      return K.click(f, ui.input, 'click Sign out for ' + L, 'A confirmation dialog opens.');
+  }
+  return null;
+};
+// copy the text of `fd.copyFrom` into fd: Ctrl+A, Ctrl+C in the source, then paste over the destination
+K.copyStep = function (f, fd) {
+  var src = f.ui[fd.copyFrom].input, dst = f.ui[fd.key].input, val = f.values[fd.copyFrom];
+  var full = function (e) { return e.selectionStart === 0 && e.selectionEnd === e.value.length; };
+  if (K.clip !== val) {
+    if (document.activeElement !== src) return K.click(f, src, 'click the ' + f.byKey[fd.copyFrom].label + ' field');
+    if (!full(src)) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the ' + f.byKey[fd.copyFrom].label};
+    return {type: 'press_key', text: 'Ctrl+C', step_text: 'copy the ' + f.byKey[fd.copyFrom].label, expect: 'The text is on the clipboard.'};
+  }
+  if (document.activeElement !== dst) return K.click(f, dst, 'click the ' + fd.label + ' field');
+  if (dst.value !== '' && !full(dst)) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the old text'};
+  return {type: 'press_key', text: 'Ctrl+V', step_text: 'paste into ' + fd.label, expect: fd.label + ' holds the pasted text.'};
+};
+
+K.oracle = function (f) {
+  if (f.done) return {type: 'done'};
+  var cfg = f.cfg;
+  if (cfg.beforeOracle) { var pre = cfg.beforeOracle(f); if (pre) return pre; }
+  if (f.modal) {
+    var m = f.modal;
+    var good = m.field ? m.field.target === true : (m.wants && K.matches(f));
+    if (good) return K.click(f, f.btn.mok, 'confirm: ' + m.ok);
+    if (cfg.escape && document.activeElement && document.activeElement.tagName === 'BUTTON') return {type: 'press_key', text: 'Escape', step_text: 'press Escape to close the dialog', expect: 'The dialog closes.'};
+    return K.click(f, f.btn.mcancel, 'click ' + m.cancel + ' to close the dialog', 'The dialog closes.');
+  }
+  var bad = K.mismatch(f);
+  if (bad) {
+    if (cfg.nav === 'wizard' && bad.p !== f.page) {
+      if (bad.p < f.page) return K.click(f, f.btn.back, 'go back to fix the earlier step');
+      return K.click(f, f.btn.primary, 'click ' + f.primaryLabel, 'The next step is shown.');
+    }
+    if (cfg.nav === 'tabs' && bad.p !== f.page) return K.click(f, f.btn.tabs[bad.p], 'open the ' + cfg.pages[bad.p].title + ' tab', 'The ' + cfg.pages[bad.p].title + ' tab is shown.');
+    if (cfg.nav === 'accordion' && !f.sections[bad.p]) return K.click(f, f.btn.acc[bad.p], 'expand ' + cfg.pages[bad.p].title, 'The section opens.');
+    if (cfg.filter) {   // search box: type the wanted query, or clear it when it would hide the field
+      var want = cfg.filterQuery && K.searchText(bad.fd).indexOf(cfg.filterQuery.toLowerCase()) >= 0 ? cfg.filterQuery : '';
+      if (f.filter !== want) return K.typeInto(f, f.filterInput, want, 'the search box');
+    }
+    var step = K.fix(f, bad.fd);
+    if (step) return step;
+  }
+  if (cfg.enterSubmits && document.activeElement && document.activeElement.tagName === 'INPUT' && (document.activeElement.type === 'text' || document.activeElement.type === 'password') && f.root.contains(document.activeElement) && !document.activeElement.classList.contains('srch')) {
+    return {type: 'press_key', text: 'Enter', step_text: 'press Enter to submit the form'};
+  }
+  var lbl = f.primaryLabel;
+  return K.click(f, f.btn.primary, 'click ' + lbl, K.lastPage(f) ? 'The form is submitted.' : 'The next step is shown.');
+};
+
+// ---------- seeded look ----------
+K.theme = function (dark) {
+  var accents = ['#2457d6', '#0f7a5a', '#7a3fd1', '#c2410c', '#0e7490', '#b4234b', '#3b4a8f'];
+  var fonts = ['system-ui, sans-serif', 'Georgia, serif', 'Verdana, sans-serif', '"Trebuchet MS", sans-serif', 'Tahoma, sans-serif'];
+  var t = dark ? {bg: '#12161c', card: '#1c222b', fg: '#e8edf3', mut: '#97a2b0', line: '#2e3947', ac: core.sample(['#3b6fd8', '#1d8a68', '#8a52e0', '#c8571f']), onac: '#fff'}
+               : core.sample([{bg: '#f5f7fb', card: '#ffffff', fg: '#1b2430', mut: '#68727f', line: '#d9dfe8'},
+                              {bg: '#faf7f2', card: '#ffffff', fg: '#2a2520', mut: '#7a7064', line: '#e4ddd2'},
+                              {bg: '#ffffff', card: '#f6f7f9', fg: '#161a20', mut: '#6b7480', line: '#dde1e7'}]);
+  if (!dark) t.ac = core.sample(accents);
+  t.font = core.sample(fonts);
+  t.r = core.sample([3, 6, 10, 14]);
+  return t;
+};
+K.today = function () { return {y: 2027, m: core.randi(0, 12)}; };
+// an ISO date `months` months after the calendar's first month (day 1-28)
+K.dateAhead = function (today, months) {
+  var idx = today.y * 12 + today.m + months;
+  return K.iso(Math.floor(idx / 12), idx % 12, core.randi(2, 28));
+};
+
+var RATINGS = ['All ages', '7+', '12+', '16+'];
+var CATS = ['Violence', 'Gambling', 'Social media', 'Online shopping', 'Mature videos'];
+function build() {
+  var rating = core.sample(RATINGS.slice(0, 3)), blocked = core.shuffle(CATS.slice()).slice(0, core.randi(1, 3));
+  var limit = core.randi(1, 5), pin = String(core.randi(1000, 10000)), usePin = core.randi(0, 2) === 0;
+  var cfg = {
+    brand: core.sample(['Family Hub', 'KidSafe', 'Home Guard']), layout: 'desk', nav: 'tabs', theme: K.theme(core.randi(0, 6) === 0), hdrLink: 'Help',
+    labels: {save: core.sample(['Save controls', 'Apply'])}, savedMsg: 'Controls saved', sideLinks: ['Activity report', 'Devices'], reset: core.randi(0, 2) === 0,
+    pages: [
+      {title: 'Content', blurb: 'What this profile can open.', keys: ['rating', 'cats']},
+      {title: 'Screen time', blurb: 'Daily limits.', keys: ['limit', 'bedtime']},
+      {title: 'PIN', blurb: 'Protect these settings.', keys: ['pin']},
+    ],
+    fields: [
+      {key: 'rating', label: 'Maximum age rating', type: 'radio', options: RATINGS, initial: '16+', target: rating, ask: true},
+      {key: 'cats', label: 'Blocked categories', type: 'multi', chips: true, options: CATS, initial: [], target: blocked, ask: true},
+      {key: 'limit', label: 'Daily limit', type: 'stepper', min: 1, max: 6, unit: 'hours', initial: 3, target: limit, ask: limit !== 3},
+      {key: 'bedtime', label: 'Lock devices at bedtime', hint: 'From 9 pm to 7 am', type: 'switch', initial: false, target: false},
+      {key: 'pin', label: 'Settings PIN', type: 'password', placeholder: '4 digits', target: usePin ? pin : '', ask: usePin, validate: function (v) { return /^\d{4}$/.test(v) ? '' : 'Use exactly 4 digits'; }},
+    ],
+  };
+  return {cfg: cfg, utter: {}};
+}
+
+var f = null;       // the live form (see the kit above)
+var genProblem = function() {               // runs on every reset: rebuild ALL state from core.* randomness
+  d3.select('#area').html('');
+  document.getElementById('wrap').scrollTop = 0;
+  var spec = build();
+  f = K.make(spec.cfg);
+  K.render(f);
+  d3.select('#query').html(K.utter(f, spec.utter));
+}
+
+window.oracle = function() { return K.oracle(f); }
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

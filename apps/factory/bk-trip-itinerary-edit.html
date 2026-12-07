@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Wayfinder trip planner</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "desktop", "skills": ["click", "type", "tabs", "modal-dialog", "multi-page-nav"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 800px; height: 600px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #f6f6f4; }
+  #query { position: absolute; left: 810px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 810px; }
+
+  #area { font-size: 14px; padding: 0; }
+  #area * { box-sizing: border-box; }
+  .page { font-family: system-ui, sans-serif; color: #222; min-height: 600px; background: #f6f6f4; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; color: #fff; font-weight: 600; font-size: 16px; }
+  .topbar .nav { font-size: 13px; font-weight: 400; opacity: .9; margin-left: 12px; background: none; border: 0; color: #fff; cursor: pointer; padding: 2px 0; }
+  .card { margin: 10px 12px; padding: 12px; background: #fff; border-radius: 10px; border: 1px solid #e2e2de; }
+  .card .title { display: block; font-size: 15px; font-weight: 600; }
+  .card .meta { display: block; font-size: 12px; color: #777; margin: 2px 0 6px; }
+  .btn { padding: 9px 16px; border: 0; border-radius: 6px; color: #fff; font-size: 14px; cursor: pointer; }
+  .btn.ghost { background: #fff !important; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e !important; }
+  .btn[disabled] { opacity: .45; cursor: default; }
+  .sec { margin: 12px 12px 4px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #666; }
+  .field { display: block; margin: 8px 12px; font-size: 13px; color: #444; }
+  .field > span { display: block; margin-bottom: 3px; }
+  #area input[type=text] { display: block; width: 100%; padding: 8px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; }
+  .row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 14px; }
+  .choice { display: flex; align-items: center; padding: 6px 0; font-size: 14px; }
+  .choice input { margin-right: 8px; }
+  .msg { margin: 8px 12px; padding: 8px 10px; font-size: 13px; background: #eef3ff; border-radius: 6px; color: #234; }
+  .tabs { display: flex; margin: 0 12px; border-bottom: 1px solid #ccc; }
+  .tab { padding: 8px 12px; font-size: 14px; background: none; border: 0; border-bottom: 3px solid transparent; cursor: pointer; color: #555; }
+  .tab.on { border-bottom-color: var(--ac); color: #111; font-weight: 600; }
+  button.chip { display: inline-block; padding: 6px 10px; margin: 0 6px 6px 0; font-size: 13px; border: 1px solid #bbb; border-radius: 16px; background: #fff; cursor: pointer; color: #333; }
+  button.chip.on { background: var(--ac); color: #fff; border-color: var(--ac); }
+  button.chip.off { color: #aaa; text-decoration: line-through; cursor: default; background: #f0f0f0; }
+  .stepper { display: inline-flex; align-items: center; }
+  .st-btn { width: 30px; height: 30px; border: 1px solid #aaa; background: #fff; border-radius: 15px; font-size: 16px; cursor: pointer; line-height: 1; padding: 0; }
+  .st-val { min-width: 34px; text-align: center; font-size: 15px; font-weight: 600; }
+  .cal { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 8px; margin: 8px 12px; }
+  .cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .cal-head button { width: 30px; height: 28px; border: 0; background: #eee; border-radius: 6px; font-size: 16px; cursor: pointer; padding: 0; }
+  .cal-title { font-weight: 600; font-size: 14px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+  .cal-dow { font-size: 11px; color: #888; padding: 3px 0; }
+  .day { padding: 6px 0; border: 0; background: #fff; border-radius: 6px; font-size: 13px; cursor: pointer; color: #222; }
+  .day.today { font-weight: 700; text-decoration: underline; }
+  .day.off { color: #bbb; cursor: default; text-decoration: line-through; background: #fafafa; }
+  .day.sel { background: var(--ac); color: #fff; }
+  .day.mid { background: #dfe9f7; }
+  .dd { position: relative; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px 10px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; cursor: pointer; color: #222; }
+  .dd-btn::after { content: ' \25BE'; float: right; color: #777; }
+  .dd-list { border: 1px solid #bbb; border-radius: 6px; background: #fff; margin-top: 2px; max-height: 190px; overflow: hidden; }
+  .dd-opt { padding: 7px 10px; font-size: 14px; cursor: pointer; color: #222; border-bottom: 1px solid #f0f0f0; }
+  .dd-opt.on { background: #e8eefb; font-weight: 600; }
+  .dialog { position: fixed; left: 24px; top: 170px; width: 752px; padding: 16px; z-index: 21; background: #fff; border-radius: 10px; box-shadow: 0 0 0 2000px rgba(0,0,0,.45); }
+  .dialog h3 { margin: 0 0 6px; font-size: 16px; }
+  .dialog p { margin: 0 0 12px; font-size: 14px; color: #444; }
+  .dialog .btn { margin-right: 8px; }
+  .price { font-weight: 700; font-size: 15px; }
+  .tag { display: inline-block; padding: 1px 7px; font-size: 11px; border-radius: 8px; background: #e6eee9; color: #264; margin-left: 4px; }
+  .foot { text-align: center; font-size: 11px; color: #999; padding: 14px 0 20px; }
+
+  .cols { display: flex; }
+  .days { width: 150px; padding: 10px 0; background: #fff; border-right: 1px solid #ddd; min-height: 556px; }
+  .days button { display: block; width: 100%; text-align: left; padding: 10px 14px; border: 0; background: none; font-size: 14px; cursor: pointer; color: #444; }
+  .days button.on { font-weight: 700; color: var(--ac); background: #f2f2f2; }
+  .main { flex: 1; padding: 0 12px 12px; }
+  .act { display: flex; align-items: center; margin: 6px 0; padding: 8px 10px; background: #fff; border: 1px solid #e0e0dc; border-radius: 8px; }
+  .act .time { width: 64px; font-weight: 700; font-size: 14px; }
+  .act .name { flex: 1; font-size: 14px; }
+  .act .btn { padding: 5px 10px; font-size: 12px; margin-left: 6px; }
+  .edit input { width: 90px !important; display: inline-block !important; }
+  .gone { font-size: 13px; color: #666; margin-top: 12px; }
+</style>
+<script>
+
+var h = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+};
+var wrapEl = null, areaEl = null;
+document.addEventListener('DOMContentLoaded', function() { wrapEl = document.getElementById('wrap'); areaEl = document.getElementById('area'); });
+var say = function(templates) { document.getElementById('query').textContent = core.sample(templates); };
+
+// Click `el`, or scroll first when it is out of view (the page scrolls inside #wrap).
+var act = function(el, stepText, expect, type) {
+  var r = el.getBoundingClientRect(), w = wrapEl.getBoundingClientRect();
+  if (r.bottom > w.bottom - 1) return {type: 'scroll', el: wrapEl, text: 'down', step_text: 'scroll down to ' + stepText};
+  if (r.top < w.top) return {type: 'scroll', el: wrapEl, text: 'up', step_text: 'scroll up to ' + stepText};
+  return {type: type || 'click', el: el, step_text: stepText, expect: expect};
+};
+
+// Put `text` into `el`: type it if empty, otherwise clear it first (click, Ctrl+A, Backspace),
+// because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var r = el.getBoundingClientRect(), w = wrapEl.getBoundingClientRect();
+  if (r.bottom > w.bottom - 1 || r.top < w.top) return act(el, what);
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+};
+
+var msgEl = null;
+var flash = function(t) { msgEl.textContent = t; msgEl.style.display = 'block'; };
+// page with a colored top bar, nav links that only flash a notice, and a hidden notice line
+var shell = function(brand, accent, links) {
+  areaEl.innerHTML = '';
+  var page = h(areaEl, 'div', 'page');
+  page.style.setProperty('--ac', accent);
+  var top = h(page, 'div', 'topbar'); top.style.background = accent;
+  h(top, 'span', '', brand);
+  var nav = h(top, 'span');
+  (links || []).forEach(function(l) { h(nav, 'button', 'nav', l).onclick = function() { flash(l + ' is not available in this preview.'); }; });
+  msgEl = h(page, 'div', 'msg'); msgEl.style.display = 'none';
+  return page;
+};
+var chip = function(parent, text, cls, onclick) {
+  var c = h(parent, 'button', 'chip ' + (cls || ''), text);
+  if (onclick && cls !== 'off') c.onclick = onclick;
+  return c;
+};
+
+var modalEl = null;
+var closeModal = function() { if (modalEl) { modalEl.parentNode.removeChild(modalEl); modalEl = null; } };
+// buttons: [{label, cls, fn}]; returns {label: button element}
+var openModal = function(title, text, buttons) {
+  closeModal();
+  modalEl = h(wrapEl, 'div', 'dialog');
+  h(modalEl, 'h3', '', title);
+  h(modalEl, 'p', '', text);
+  var out = {};
+  buttons.forEach(function(b) { out[b.label] = h(modalEl, 'button', 'btn ' + (b.cls || ''), b.label); out[b.label].onclick = b.fn; });
+  return out;
+};
+
+var PEOPLE = ['Ada Quill', 'Ben Hart', 'Chloe Reyes', 'Dev Patel', 'Ines Moreau', 'Kofi Mensah', 'Mira Stone', 'Jon Alder',
+              'Priya Nair', 'Tomas Weber', 'Lena Ortiz', 'Sam Okafor', 'Yuki Tanaka', 'Rosa Bianchi', 'Omar Haddad', 'Nora Lindgren'];
+var ACCENTS = ['#1d6f5f', '#9a3b2e', '#33415c', '#7a4b94', '#b45309', '#0e7490'];
+
+var TITLES = ['Castle tour', 'Tile museum', 'Fado dinner', 'Tram 28 ride', 'River cruise', 'Cooking class', 'Market breakfast', 'Cathedral visit',
+              'Wine tasting', 'Sunset viewpoint', 'Pastry workshop', 'Old town walk'];
+var TIMES = ['08:30', '09:00', '10:30', '12:00', '13:30', '15:00', '16:30', '18:00', '19:30', '20:30'];
+var SAVE = ['Save itinerary', 'Save trip', 'Apply changes'];
+var S = null, T = null, ui = {};
+
+var genProblem = function() {
+  closeModal();
+  var names = core.shuffle(TITLES.slice()), days = [];
+  for (var d = 0; d < 3; d++) {
+    var times = core.shuffle(TIMES.slice()).slice(0, 3).sort();
+    days.push(times.map(function(t, i) { return {title: names[d * 3 + i], time: t}; }));
+  }
+  var d1 = core.randi(0, 3), d2 = core.randi(0, 3);
+  var edit = core.sample(days[d1]);
+  var cand = days[d2].filter(function(a) { return a !== edit; });
+  var gone = core.sample(cand);
+  var newTime = core.sample(TIMES.filter(function(t) { return days[d1].every(function(a) { return a.time !== t; }); }));
+  T = {edit: edit.title, newTime: newTime, gone: gone.title,
+       expect: days.map(function(day) { return day.filter(function(a) { return a !== gone; }).map(function(a) { return a.title + '@' + (a === edit ? newTime : a.time); }).sort().join('|'); })};
+  S = {days: days, day: (d1 + 1) % 3, editing: null, removed: [], accent: core.sample(['#0e7490', '#4338ca', '#15803d', '#b45309']), save: core.sample(SAVE), changes: 0, draft: ''};
+  render();
+  say([
+    'Change the time of ' + edit.title + ' to "' + newTime + '" and remove ' + gone.title + ' from the trip, then click ' + S.save + '.',
+    'Move ' + edit.title + ' to "' + newTime + '", delete ' + gone.title + ', and ' + S.save.toLowerCase() + '.',
+    'Make sure ' + gone.title + ' is no longer on the itinerary and ' + edit.title + ' starts at "' + newTime + '". Finish with ' + S.save + '.',
+  ]);
+};
+
+var render = function() {
+  var page = shell('Wayfinder', S.accent, ['My trips', 'Explore']);
+  h(page, 'div', 'sec', 'Lisbon weekend · 3 days');
+  var cols = h(page, 'div', 'cols');
+  var side = h(cols, 'div', 'days'); ui.tab = {};
+  S.days.forEach(function(d, i) {
+    ui.tab[i] = h(side, 'button', S.day === i ? 'on' : '', 'Day ' + (i + 1));
+    ui.tab[i].onclick = function() { S.day = i; S.editing = null; render(); };
+  });
+  var main = h(cols, 'div', 'main');
+  ui.edit = {}; ui.remove = {}; ui.restore = {};
+  S.days[S.day].slice().sort(function(a, b) { return a.time < b.time ? -1 : 1; }).forEach(function(a) {
+    var row = h(main, 'div', 'act');
+    if (S.editing === a.title) {
+      row.className = 'act edit';
+      ui.time = h(row, 'input'); ui.time.type = 'text'; ui.time.placeholder = a.time; ui.time.value = S.draft;
+      ui.time.oninput = function() { S.draft = ui.time.value; };
+      h(row, 'span', 'name', a.title);
+      ui.saveEdit = h(row, 'button', 'btn', 'Update'); ui.saveEdit.style.background = S.accent;
+      ui.saveEdit.onclick = function() {
+        if (!/^\d\d:\d\d$/.test(S.draft)) { flash('Enter a time like 09:30.'); return; }
+        a.time = S.draft; S.editing = null; S.changes++; render();
+      };
+      ui.cancelEdit = h(row, 'button', 'btn ghost', 'Cancel'); ui.cancelEdit.onclick = function() { S.editing = null; render(); };
+    } else {
+      h(row, 'span', 'time', a.time);
+      h(row, 'span', 'name', a.title);
+      ui.edit[a.title] = h(row, 'button', 'btn ghost', 'Edit time');
+      ui.edit[a.title].onclick = function() { S.editing = a.title; S.draft = ''; render(); };
+      ui.remove[a.title] = h(row, 'button', 'btn ghost', 'Remove');
+      ui.remove[a.title].onclick = function() {
+        ui.dlg = openModal('Remove ' + a.title + '?', 'It will be taken off Day ' + (S.day + 1) + '.', [
+          {label: 'Keep it', cls: 'ghost', fn: closeModal},
+          {label: 'Remove it', cls: 'danger', fn: function() {
+            S.days[S.day].splice(S.days[S.day].indexOf(a), 1); S.removed.push({day: S.day, a: a}); S.changes++; closeModal(); render(); }},
+        ]);
+      };
+    }
+  });
+  if (S.removed.length) {
+    h(main, 'div', 'gone', 'Recently removed');
+    S.removed.forEach(function(r) {
+      var row = h(main, 'div', 'act');
+      h(row, 'span', 'name', r.a.title + ' (Day ' + (r.day + 1) + ')');
+      ui.restore[r.a.title] = h(row, 'button', 'btn ghost', 'Restore');
+      ui.restore[r.a.title].onclick = function() { S.days[r.day].push(r.a); S.removed.splice(S.removed.indexOf(r), 1); render(); };
+    });
+  }
+  ui.go = h(main, 'button', 'btn', S.save); ui.go.style.cssText = 'margin-top:12px;background:' + S.accent;
+  ui.go.onclick = function() {
+    if (!S.changes) { flash('There are no changes to save.'); return; }
+    core.endEpisode(current().join('#') === T.expect.join('#') ? 1.0 : -1.0);
+  };
+};
+
+var current = function() {
+  return S.days.map(function(day) { return day.map(function(a) { return a.title + '@' + a.time; }).sort().join('|'); });
+};
+
+var find = function(title) {
+  for (var d = 0; d < 3; d++) for (var i = 0; i < S.days[d].length; i++) if (S.days[d][i].title === title) return {d: d, a: S.days[d][i]};
+  return null;
+};
+
+window.oracle = function() {
+  if (modalEl) {
+    var wrongRemove = ui.dlg['Remove it'] && modalEl.textContent.indexOf('Remove ' + T.gone + '?') !== 0;
+    if (wrongRemove) return {type: 'click', el: ui.dlg['Keep it'], step_text: 'click Keep it'};
+    return {type: 'click', el: ui.dlg['Remove it'], step_text: 'click Remove it', expect: T.gone + ' is gone from the day.'};
+  }
+  // restore anything removed by mistake
+  for (var t in ui.restore) if (t !== T.gone) return {type: 'click', el: ui.restore[t], step_text: 'restore ' + t + ' (removed by mistake)'};
+  var e = find(T.edit), g = find(T.gone);
+  // an open edit form for the wrong item
+  if (S.editing && S.editing !== T.edit) return {type: 'click', el: ui.cancelEdit, step_text: 'cancel this edit'};
+  if (e.a.time !== T.newTime) {
+    if (S.day !== e.d) return {type: 'click', el: ui.tab[e.d], step_text: 'open Day ' + (e.d + 1), expect: 'The activities of Day ' + (e.d + 1) + ' are listed.'};
+    if (S.editing !== T.edit) return {type: 'click', el: ui.edit[T.edit], step_text: 'click Edit time on ' + T.edit};
+    var step = typeInto(ui.time, T.newTime, 'the time field');
+    if (step) return step;
+    return {type: 'click', el: ui.saveEdit, step_text: 'click Update', expect: T.edit + ' now starts at ' + T.newTime + '.'};
+  }
+  if (g) {
+    if (S.day !== g.d) return {type: 'click', el: ui.tab[g.d], step_text: 'open Day ' + (g.d + 1), expect: 'The activities of Day ' + (g.d + 1) + ' are listed.'};
+    return {type: 'click', el: ui.remove[T.gone], step_text: 'click Remove on ' + T.gone, expect: 'A confirmation dialog opens.'};
+  }
+  return {type: 'click', el: ui.go, step_text: 'click ' + S.save, expect: 'The itinerary is saved.'};
+};
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

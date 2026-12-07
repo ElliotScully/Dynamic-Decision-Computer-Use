@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Schedule board</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "desktop", "skills": ["click", "drag"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 800px; height: 600px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 810px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 810px; }
+  #area { font-size: 14px; padding: 0; }
+  * { box-sizing: border-box; }
+  #area { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #222; }
+  #area button { font-family: inherit; font-size: 14px; cursor: pointer; }
+  #area input[type=text] { font-family: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #bbb; border-radius: 6px; }
+  .dd { display: block; margin: 4px 0; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dd-list { border: 1px solid #ccc; border-radius: 6px; background: #fff; margin-top: 2px; }
+  .dd-opt { display: block; width: 100%; text-align: left; padding: 7px 10px; background: #fff; border: 0; border-bottom: 1px solid #eee; }
+  .dp { display: block; margin: 4px 0; }
+  .dp-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dp-pop { border: 1px solid #ccc; border-radius: 8px; background: #fff; margin-top: 2px; padding: 8px; }
+  .dp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .dp-head button { border: 1px solid #ccc; background: #fff; border-radius: 4px; padding: 2px 10px; }
+  .dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .dp-day { padding: 5px 0; text-align: center; background: #fff; border: 0; border-radius: 4px; font-size: 13px; }
+  .dp-day.sel { background: #2f6fed; color: #fff; }
+  .dp-wd { text-align: center; font-size: 11px; color: #888; }
+  .dlg-back { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,.35); z-index: 5; }
+  .dlg { position: absolute; z-index: 6; background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+  .dlg h3 { margin: 0 0 8px; font-size: 16px; }
+  .top { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px; color: #fff; }
+  .top .brand { font-weight: 700; }
+  .top .nav button { background: transparent; border: 0; color: #fff; opacity: .85; padding: 4px 10px; }
+  .sub { padding: 10px 18px 2px; font-size: 17px; font-weight: 600; }
+  .note { padding: 0 18px 6px; font-size: 12px; color: #666; min-height: 22px; }
+  .grid { position: relative; margin: 0 18px; }
+  .slot { display: block; height: 44px; line-height: 44px; padding-left: 8px; border-top: 1px solid #e4e4e4; font-size: 12px; color: #777; }
+  .ev { position: absolute; left: 110px; width: 360px; height: 40px; margin-top: 2px; padding: 3px 10px; border-radius: 6px; color: #fff; cursor: grab; font-size: 13px; }
+  .ev .m { display: block; font-size: 11px; opacity: .85; }
+</style>
+<script>
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// create an element (with class and text) under parent
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+// click `el`, or scroll its container first (default #wrap) when `el` is outside the visible part
+var act = function(el, step, expect, box) {
+  box = box || document.getElementById('wrap');
+  var r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if (r.bottom > b.bottom) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + step};
+  if (r.top < b.top) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + step};
+  return {type: 'click', el: el, step_text: step, expect: expect};
+}
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+// Same as typeInto, but scrolls to the field first when it is out of view
+var typeVisible = function(el, text, what) {
+  var step = typeInto(el, text, what);
+  if (!step) return null;
+  var a = act(el, what);
+  return a.type === 'scroll' ? a : step;
+}
+
+// d3 v3 drag that tells where the pointer was released: onDrop(clientX, clientY)
+var makeDraggable = function(el, onDrop) {
+  d3.select(el).call(d3.behavior.drag().on('dragend', function() {
+    var e = d3.event.sourceEvent;
+    if (e) onDrop(e.clientX, e.clientY);
+  }));
+}
+
+// the element of `els` whose box contains the point, or null
+var hitTest = function(els, x, y) {
+  for (var i = 0; i < els.length; i++) {
+    var r = els[i].getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return els[i];
+  }
+  return null;
+}
+var START = 8, N = 10;
+var NAMES = ['Design review', 'Weekly 1:1 with Priya', 'Customer demo', 'Lunch with Ines', 'Write launch post', 'Dentist', 'Team standup',
+  'Budget planning', 'Gym session', 'Interview: backend', 'Piano practice', 'Call with landlord'];
+var COLORS = ['#2f6fed', '#0f8a5f', '#8a3ffc', '#c2410c', '#0e7490'];
+var evs = [], ui = {}, accent = '';
+
+var hourLabel = function(h) { return (h % 12 === 0 ? 12 : h % 12) + ':00 ' + (h < 12 ? 'AM' : 'PM'); }
+
+var genProblem = function() {
+  accent = core.sample(['#33415c', '#1d6f5f', '#7a4b94', '#9a3b2e']);
+  var hours = core.shuffle(Array.apply(null, Array(N)).map(function(_, i) { return START + i; }));
+  var names = core.shuffle(NAMES.slice());
+  evs = [];
+  for (var i = 0; i < 5; i++) evs.push({name: names[i], hour: hours[i], goal: hours[i], color: COLORS[i % COLORS.length]});
+  var movers = core.shuffle(evs.slice()).slice(0, core.randi(3, 5));
+  var free = hours.slice(5);
+  movers.forEach(function(e, i) { e.goal = free[i]; });
+  render('');
+  var say = function(e) { return e.name + ' to ' + hourLabel(e.goal); };
+  var t = movers.map(say);
+  d3.select('#query').html(core.sample([
+    'Reschedule ' + t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1] + '.',
+    'Drag ' + t.join(', then ') + '.',
+    'Shift the meetings: ' + t.join('; ') + '.']));
+}
+
+var occupied = function(h) { return evs.filter(function(e) { return e.hour === h; })[0]; }
+
+var render = function(msg) {
+  var area = document.getElementById('area'); area.innerHTML = '';
+  ui = {slots: {}, evs: {}};
+  var top = mk(area, 'div', 'top'); top.style.background = accent;
+  mk(top, 'span', 'brand', 'Plannr');
+  var nav = mk(top, 'div', 'nav');
+  ['Day', 'Week', 'Month'].forEach(function(n) { mk(nav, 'button', '', n).onclick = function() { render(n + ' view is not available in this preview.'); }; });
+  mk(area, 'div', 'sub', 'Thursday, Oct 16');
+  mk(area, 'div', 'note', msg);
+  var grid = mk(area, 'div', 'grid');
+  var slotEls = [];
+  for (var i = 0; i < N; i++) {
+    var s = mk(grid, 'span', 'slot ui-droppable', hourLabel(START + i));
+    ui.slots[START + i] = s; slotEls.push(s);
+  }
+  evs.forEach(function(e) {
+    var el = mk(grid, 'div', 'ev');
+    el.style.top = ((e.hour - START) * 45) + 'px'; el.style.background = e.color;
+    mk(el, 'span', '', e.name);
+    mk(el, 'span', 'm', hourLabel(e.hour) + ' - ' + hourLabel(e.hour + 1));
+    ui.evs[e.name] = el;
+    makeDraggable(el, function(x, y) {
+      var hit = hitTest(slotEls, x, y);
+      if (!hit) return;
+      var h = START + slotEls.indexOf(hit);
+      if (h === e.hour) return;
+      if (occupied(h)) { render(hourLabel(h) + ' already has ' + occupied(h).name + '.'); return; }
+      e.hour = h;
+      render('Moved ' + e.name + ' to ' + hourLabel(h) + '.');
+      if (evs.every(function(o) { return o.hour === o.goal; })) core.endEpisode(1.0);
+    });
+  });
+}
+
+window.oracle = function() {
+  var wrong = evs.filter(function(e) { return e.hour !== e.goal; });
+  var ready = wrong.filter(function(e) { return !occupied(e.goal); })[0];
+  if (ready) return {type: 'drag', el: ui.evs[ready.name], target: ui.slots[ready.goal], step_text: 'drag ' + ready.name + ' to ' + hourLabel(ready.goal),
+                     expect: ready.name + ' now starts at ' + hourLabel(ready.goal) + '.'};
+  // every wrong event is blocked by another one: park one on a free hour
+  var e = wrong[0];
+  var free = [];
+  for (var h = START; h < START + N; h++) if (!occupied(h)) free.push(h);
+  return {type: 'drag', el: ui.evs[e.name], target: ui.slots[free[0]], step_text: 'drag ' + e.name + ' to ' + hourLabel(free[0]) + ' to make room'};
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

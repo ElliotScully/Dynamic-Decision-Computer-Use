@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Choose a membership</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "tabs", "checkbox", "multi-page-nav", "scroll"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+
+  .page { font-family: system-ui, sans-serif; color: #222; min-height: 100%; }
+  .page button, .page input, .page select { font-family: inherit; }
+  .top { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: var(--ac); color: #fff; font-weight: 600; }
+  .top .r { font-weight: 400; font-size: 13px; }
+  .nav { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 14px; background: #fff; border-bottom: 1px solid #e3e3e0; font-size: 13px; }
+  .nav .link { padding: 2px 0; }
+  .link { background: none; border: 0; color: #444; font-size: 13px; cursor: pointer; padding: 0; }
+  .link.on { color: var(--ac); font-weight: 600; }
+  .link.u { text-decoration: underline; color: var(--ac); }
+  h2 { margin: 14px 14px 4px; font-size: 17px; }
+  h3 { margin: 10px 14px 4px; font-size: 14px; }
+  .card { margin: 8px 12px; padding: 11px; background: #fff; border-radius: 10px; border: 1px solid #e0e0dc; }
+  .gray { background: #f6f6f4; }
+  .t { display: block; font-size: 15px; font-weight: 600; }
+  .m { display: block; font-size: 12px; color: #777; margin: 2px 0 6px; }
+  .p { font-weight: 600; font-size: 15px; }
+  .btn { padding: 8px 14px; border: 0; border-radius: 6px; background: var(--ac); color: #fff; font-size: 14px; cursor: pointer; }
+  .btn.ghost { background: #fff; color: #333; border: 1px solid #bbb; }
+  .btn.danger { background: #b3261e; }
+  .btn.sm { padding: 5px 10px; font-size: 13px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .bar { margin: 12px 12px; }
+  .pad { padding: 0 14px; }
+  .field { display: block; margin: 10px 12px; font-size: 13px; }
+  .field > span { display: block; margin-bottom: 3px; color: #555; }
+  #area input[type=text], #area input[type=number], #area select { display: block; width: 100%; box-sizing: border-box; padding: 8px; font-size: 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; }
+  .choice { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; }
+  .chip { display: inline-block; margin: 0 6px 6px 0; padding: 6px 12px; border: 1px solid #bbb; border-radius: 16px; background: #fff; font-size: 13px; cursor: pointer; }
+  .chip.on { background: var(--ac); border-color: var(--ac); color: #fff; }
+  .tabs { display: flex; border-bottom: 1px solid #ddd; background: #fff; }
+  .tab { flex: 1; padding: 10px 4px; border: 0; background: none; font-size: 14px; color: #555; border-bottom: 3px solid transparent; cursor: pointer; }
+  .tab.on { color: var(--ac); border-bottom-color: var(--ac); font-weight: 600; }
+  .badge { display: inline-block; padding: 1px 7px; border-radius: 9px; font-size: 11px; background: #eef1ee; color: #355; }
+  .badge.sale { background: #fde7e4; color: #b3261e; }
+  .toast { margin: 8px 12px; padding: 8px 10px; background: #eef6ee; border: 1px solid #b9d9b9; border-radius: 6px; font-size: 13px; }
+  .toast.bad { background: #fdeceb; border-color: #e6b3b0; }
+  .dialog { position: fixed; left: 24px; top: 170px; width: 300px; padding: 16px; z-index: 20; background: #fff; border: 1px solid #888; border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.35); font-family: system-ui, sans-serif; }
+  .dialog h3 { margin: 0 0 8px; font-size: 16px; }
+  .dialog p { margin: 0 0 12px; font-size: 14px; }
+  .dialog .row { margin-top: 10px; justify-content: flex-end; }
+  .dd { position: relative; margin: 10px 12px; }
+  .dd .cur { display: block; width: 100%; box-sizing: border-box; text-align: left; padding: 8px; font-size: 14px; background: #fff; border: 1px solid #bbb; border-radius: 6px; cursor: pointer; }
+  .dd .list { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; background: #fff; border: 1px solid #999; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.2); }
+  .dd .opt { display: block; width: 100%; box-sizing: border-box; text-align: left; padding: 8px; border: 0; background: #fff; font-size: 14px; cursor: pointer; }
+  .dd .opt.on { background: #eef1ee; font-weight: 600; }
+  .cal { margin: 8px 12px; }
+  .cal .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-weight: 600; font-size: 14px; }
+  .cal .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .cal .dn { text-align: center; font-size: 11px; color: #888; }
+  .cal .day { padding: 7px 0; border: 1px solid #ddd; border-radius: 5px; background: #fff; font-size: 13px; cursor: pointer; }
+  .cal .day.on { background: var(--ac); color: #fff; border-color: var(--ac); }
+  .cal .day.off { color: #bbb; background: #f4f4f4; cursor: default; }
+  table.t2 { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.t2 th { text-align: left; padding: 7px 8px; background: #f1f1ee; border-bottom: 1px solid #ddd; font-weight: 600; }
+  table.t2 td { padding: 7px 8px; border-bottom: 1px solid #eee; }
+
+
+</style>
+<script>
+
+// the script runs in <head>, so look the page area up on use
+Object.defineProperty(window, 'wrapEl', {get: function() { return document.getElementById('wrap'); }});
+var $ = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined && text !== null) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+}
+var money = function(n) { return '$' + n.toFixed(2); }
+var themeAccent = function() {
+  var a = core.sample(['#1d6f5f', '#9a3b2e', '#33415c', '#7a4b94', '#b05a00', '#1f5fa8']);
+  document.documentElement.style.setProperty('--ac', a);
+  return a;
+}
+// clear #area and rebuild; keeps the scroll position unless `top` is true
+var rebuild = function(top, build) {
+  var keep = top ? 0 : wrapEl.scrollTop;
+  var area = document.getElementById('area');
+  area.innerHTML = '';
+  var page = $(area, 'div', 'page');
+  build(page);
+  wrapEl.scrollTop = keep;
+  return page;
+}
+var topbar = function(page, brand, right) {
+  var t = $(page, 'div', 'top');
+  $(t, 'span', '', brand);
+  if (right !== undefined) $(t, 'span', 'r', right);
+  return t;
+}
+// row of decoy links (no effect), `active` is highlighted
+var navbar = function(page, labels, active) {
+  var n = $(page, 'div', 'nav');
+  labels.forEach(function(l) { $(n, 'button', 'link' + (l === active ? ' on' : ''), l); });
+  return n;
+}
+var toast = function(parent, msg, bad) {
+  var old = parent.querySelectorAll('.toast');
+  for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
+  return $(parent, 'div', 'toast' + (bad ? ' bad' : ''), msg);
+}
+var offscreen = function(el) {
+  var w = wrapEl.getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.bottom > w.bottom - 2) return 'down';
+  if (r.top < w.top + 2) return 'up';
+  return null;
+}
+// scroll first if `el` is not fully inside the page area, then do `act` on it
+var reach = function(el, what, act) {
+  var dir = offscreen(el);
+  if (dir && el.offsetParent !== null && getComputedStyle(el).position !== 'fixed' && !el.closest('.dialog')) {
+    return {type: 'scroll', el: wrapEl, text: dir, step_text: 'scroll ' + dir + ' to ' + what};
+  }
+  act.el = el;
+  return act;
+}
+var clickOrScroll = function(el, what, expect) {
+  return reach(el, what, {type: 'click', step_text: 'click ' + what, expect: expect});
+}
+// type `text` into `el`; clears a wrong value first (click, Ctrl+A, Backspace). Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  var dir = offscreen(el);
+  if (dir) return {type: 'scroll', el: wrapEl, text: dir, step_text: 'scroll ' + dir + ' to ' + what};
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+var makeTabs = function(parent, labels, active, onpick) {
+  var bar = $(parent, 'div', 'tabs');
+  var res = {};
+  labels.forEach(function(l) {
+    res[l] = $(bar, 'button', 'tab' + (l === active ? ' on' : ''), l);
+    res[l].onclick = function() { onpick(l); };
+  });
+  return res;
+}
+
+var PLANS = [
+  {name: 'Basic', m: 5, y: 48, perks: ['Free shipping over $50', '30-day returns']},
+  {name: 'Plus', m: 9, y: 84, perks: ['Free shipping on all orders', '30-day returns', 'Early sale access']},
+  {name: 'Premium', m: 15, y: 140, perks: ['Free shipping on all orders', 'Free returns', 'Early sale access', 'Priority support']},
+];
+var billing = 'Monthly', picked = null, agreed = false, step = 1, target = null, ui = {};
+
+var genProblem = function() {
+  themeAccent();
+  var kind = core.sample(['cheapest with free shipping on all orders', 'one that includes priority support', 'cheapest one with free returns']);
+  var pool = PLANS.filter(function(p) { return kind.indexOf('priority') >= 0 ? p.name === 'Premium' : kind.indexOf('free shipping') >= 0 ? p.perks.indexOf('Free shipping on all orders') >= 0 : p.perks.indexOf('Free returns') >= 0; });
+  target = {plan: pool[0].name, billing: core.sample(['Monthly', 'Yearly'])};
+  billing = target.billing === 'Monthly' ? 'Yearly' : 'Monthly';
+  picked = null; agreed = false; step = 1;
+  render(true);
+  d3.select('#query').html(core.sample([
+    'Sign up for ' + target.billing.toLowerCase() + ' billing on the plan that is the ' + kind + ', accept the terms and start the membership.',
+    'Start a ' + target.billing.toLowerCase() + ' membership with the ' + kind + '. Agree to the terms first.',
+    'I want the ' + kind + ' plan, billed ' + target.billing.toLowerCase() + '. Tick the terms box and start it.',
+  ]));
+}
+
+var render = function(top) {
+  ui = {choose: {}};
+  rebuild(top, function(page) {
+    topbar(page, 'Hearth Club', 'Membership');
+    if (step === 1) {
+      ui.tabs = makeTabs(page, ['Monthly', 'Yearly'], billing, function(b) { billing = b; render(true); });
+      PLANS.forEach(function(p) {
+        var c = $(page, 'div', 'card');
+        var h = $(c, 'div', 'between');
+        $(h, 'span', 't', p.name);
+        $(h, 'span', 'p', money(billing === 'Monthly' ? p.m : p.y) + (billing === 'Monthly' ? '/mo' : '/yr'));
+        p.perks.forEach(function(x) { $(c, 'span', 'm', '+ ' + x); });
+        ui.choose[p.name] = $(c, 'button', 'btn sm', 'Choose ' + p.name);
+        ui.choose[p.name].style.marginTop = '6px';
+        ui.choose[p.name].onclick = function() { picked = p.name; step = 2; render(true); };
+      });
+    } else {
+      ui.back = $(page, 'button', 'link u', 'Change plan'); ui.back.style.margin = '10px 14px 0';
+      ui.back.onclick = function() { step = 1; render(true); };
+      $(page, 'h2', '', 'Review');
+      var p = PLANS.filter(function(x) { return x.name === picked; })[0];
+      var c = $(page, 'div', 'card');
+      $(c, 'span', 't', p.name + ' - ' + billing);
+      $(c, 'span', 'm', money(billing === 'Monthly' ? p.m : p.y) + (billing === 'Monthly' ? ' per month' : ' per year'));
+      var l = $(page, 'label', 'choice pad');
+      ui.terms = $(l, 'input'); ui.terms.type = 'checkbox'; ui.terms.checked = agreed;
+      ui.terms.onchange = function() { agreed = ui.terms.checked; };
+      $(l, 'span', '', 'I agree to the membership terms');
+      ui.start = $(page, 'button', 'btn', 'Start membership');
+      ui.start.style.margin = '12px 14px'; ui.start.style.display = 'block';
+      ui.start.onclick = function() {
+        if (!agreed) { toast(page, 'Please accept the terms.', true); return; }
+        if (picked === target.plan && billing === target.billing) core.endEpisode(1.0);
+        else toast(page, 'That is not the plan you wanted. Change plan to fix it.', true);
+      };
+    }
+  });
+}
+
+window.oracle = function() {
+  if (step === 1) {
+    if (billing !== target.billing) return {type: 'click', el: ui.tabs[target.billing], step_text: 'open the ' + target.billing + ' tab', expect: 'Prices switch to ' + target.billing.toLowerCase() + '.'};
+    return clickOrScroll(ui.choose[target.plan], 'Choose ' + target.plan, 'The review page opens.');
+  }
+  if (picked !== target.plan || billing !== target.billing) return {type: 'click', el: ui.back, step_text: 'click Change plan'};
+  if (!agreed) return clickOrScroll(ui.terms, 'the terms checkbox', 'The terms box is checked.');
+  return clickOrScroll(ui.start, 'Start membership', 'The membership starts.');
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Daily todo list</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "app", "skills": ["click", "type", "checkbox", "keyboard-shortcut"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 375px; height: 667px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 380px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 380px; }
+  #area { font-size: 14px; padding: 0; }
+  * { box-sizing: border-box; }
+  #area { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #222; }
+  #area button { font-family: inherit; font-size: 14px; cursor: pointer; }
+  #area input[type=text] { font-family: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #bbb; border-radius: 6px; }
+  .dd { display: block; margin: 4px 0; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dd-list { border: 1px solid #ccc; border-radius: 6px; background: #fff; margin-top: 2px; }
+  .dd-opt { display: block; width: 100%; text-align: left; padding: 7px 10px; background: #fff; border: 0; border-bottom: 1px solid #eee; }
+  .dp { display: block; margin: 4px 0; }
+  .dp-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dp-pop { border: 1px solid #ccc; border-radius: 8px; background: #fff; margin-top: 2px; padding: 8px; }
+  .dp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .dp-head button { border: 1px solid #ccc; background: #fff; border-radius: 4px; padding: 2px 10px; }
+  .dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .dp-day { padding: 5px 0; text-align: center; background: #fff; border: 0; border-radius: 4px; font-size: 13px; }
+  .dp-day.sel { background: #2f6fed; color: #fff; }
+  .dp-wd { text-align: center; font-size: 11px; color: #888; }
+  .dlg-back { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,.35); z-index: 5; }
+  .dlg { position: absolute; z-index: 6; background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+  .dlg h3 { margin: 0 0 8px; font-size: 16px; }
+  .top { padding: 16px; color: #fff; }
+  .top .h { display: block; font-size: 20px; font-weight: 700; }
+  .top .s { display: block; font-size: 12px; opacity: .85; margin-top: 2px; }
+  .quick { display: flex; gap: 8px; padding: 12px 14px; }
+  .quick input { flex: 1; }
+  .item { display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-bottom: 1px solid #eee; }
+  .item .t { flex: 1; }
+  .item.done .t { text-decoration: line-through; color: #999; }
+  .item .x { border: 0; background: transparent; color: #a3231a; }
+  .sec { padding: 10px 16px 4px; font-size: 12px; color: #777; text-transform: uppercase; letter-spacing: .5px; }
+  .foot { display: flex; justify-content: space-between; padding: 14px 16px; font-size: 13px; }
+  .foot button { background: transparent; border: 0; color: #556; text-decoration: underline; }
+</style>
+<script>
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// create an element (with class and text) under parent
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+// click `el`, or scroll its container first (default #wrap) when `el` is outside the visible part
+var act = function(el, step, expect, box) {
+  box = box || document.getElementById('wrap');
+  var r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if (r.bottom > b.bottom) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + step};
+  if (r.top < b.top) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + step};
+  return {type: 'click', el: el, step_text: step, expect: expect};
+}
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+// Same as typeInto, but scrolls to the field first when it is out of view
+var typeVisible = function(el, text, what) {
+  var step = typeInto(el, text, what);
+  if (!step) return null;
+  var a = act(el, what);
+  return a.type === 'scroll' ? a : step;
+}
+
+// d3 v3 drag that tells where the pointer was released: onDrop(clientX, clientY)
+var makeDraggable = function(el, onDrop) {
+  d3.select(el).call(d3.behavior.drag().on('dragend', function() {
+    var e = d3.event.sourceEvent;
+    if (e) onDrop(e.clientX, e.clientY);
+  }));
+}
+
+// the element of `els` whose box contains the point, or null
+var hitTest = function(els, x, y) {
+  for (var i = 0; i < els.length; i++) {
+    var r = els[i].getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return els[i];
+  }
+  return null;
+}
+var TASKS = ['Call the dentist', 'Pay electricity bill', 'Reply to Maria', 'Buy printer paper', 'Water the plants', 'Book train tickets',
+  'Renew library card', 'Back up photos', 'Order birthday gift', 'Clean the fridge', 'Submit expense report', 'Wash the car', 'Schedule oil change'];
+var NEW = ['Pick up dry cleaning', 'Email landlord', 'Plan Sunday dinner', 'Renew passport', 'Buy stamps', 'Draft cover letter', 'Return rented drill'];
+var ACCENTS = ['#33415c', '#1d6f5f', '#7a4b94', '#9a3b2e'];
+var items = [], finalDone = {}, newText = '', accent = '', ui = {}, picks = [];
+
+var check = function() {
+  var added = items.filter(function(i) { return i.added; });
+  var ok = added.length === 1 && added[0].text === newText && items.every(function(i) { return i.added || i.done === finalDone[i.text]; });
+  if (ok) core.endEpisode(1.0);
+}
+
+var genProblem = function() {
+  accent = core.sample(ACCENTS);
+  items = core.shuffle(TASKS.slice()).slice(0, 6 + core.randi(0, 3)).map(function(t) { return {text: t, done: core.randf() < 0.25, added: false}; });
+  newText = core.sample(NEW);
+  var open = items.filter(function(i) { return !i.done; });
+  picks = core.shuffle(open).slice(0, core.randi(1, 3));
+  finalDone = {};
+  items.forEach(function(i) { finalDone[i.text] = i.done || picks.indexOf(i) >= 0; });
+  render(true);
+  var names = picks.map(function(p) { return p.text; }).join(' and ');
+  d3.select('#query').html(core.sample([
+    'Add "' + newText + '" to the list and tick off ' + names + '.',
+    'Make sure ' + names + ' ' + (picks.length > 1 ? 'are' : 'is') + ' checked, and add a new task "' + newText + '".',
+    'Type "' + newText + '" as a new todo (press Enter), then mark ' + names + ' as done.']));
+}
+
+var render = function(reset) {
+  var w = document.getElementById('wrap'), sc = reset ? 0 : w.scrollTop;
+  var focus = document.activeElement === ui.input, val = ui.input ? ui.input.value : '';
+  var area = document.getElementById('area'); area.innerHTML = '';
+  ui = {boxes: [], del: [], items: []};
+  var top = mk(area, 'div', 'top'); top.style.background = accent;
+  mk(top, 'span', 'h', 'Today');
+  mk(top, 'span', 's', items.filter(function(i) { return i.done; }).length + ' of ' + items.length + ' done');
+  var q = mk(area, 'div', 'quick');
+  ui.input = mk(q, 'input'); ui.input.type = 'text'; ui.input.placeholder = 'Add a task';
+  ui.input.value = val;
+  mk(q, 'button', '', 'Sort').onclick = function() { render(); };
+  ui.input.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && ui.input.value.trim() !== '') {
+      items.unshift({text: ui.input.value.trim(), done: false, added: true});
+      ui.input.value = ''; render(); check();
+    }
+  });
+  mk(area, 'div', 'sec', 'Tasks');
+  items.forEach(function(it) {
+    var row = mk(area, 'div', 'item' + (it.done ? ' done' : ''));
+    var cb = mk(row, 'input'); cb.type = 'checkbox'; cb.checked = it.done;
+    mk(row, 'span', 't', it.text);
+    cb.onchange = function() { it.done = cb.checked; render(); check(); };
+    if (it.added) { var x = mk(row, 'button', 'x', 'Remove'); x.onclick = function() { items.splice(items.indexOf(it), 1); render(); }; ui.del.push([it, x]); }
+    ui.items.push([it, cb]);
+  });
+  var foot = mk(area, 'div', 'foot');
+  mk(foot, 'button', '', 'Clear completed').onclick = function() { render(); };
+  mk(foot, 'button', '', 'Settings').onclick = function() { render(); };
+  w.scrollTop = sc;
+  if (focus) ui.input.focus();
+}
+
+window.oracle = function() {
+  for (var i = 0; i < ui.del.length; i++) {
+    var it = ui.del[i][0];
+    var dup = items.filter(function(o) { return o.added && o.text === it.text; }).length > 1;
+    if (it.text !== newText || dup) return act(ui.del[i][1], 'remove the extra task ' + it.text, 'The extra task disappears.');
+  }
+  for (var j = 0; j < ui.items.length; j++) {
+    var o = ui.items[j][0];
+    if (!o.added && o.done !== finalDone[o.text]) return act(ui.items[j][1], (finalDone[o.text] ? 'check ' : 'uncheck ') + o.text, o.text + ' is ' + (finalDone[o.text] ? 'checked.' : 'unchecked.'));
+  }
+  if (ui.input.value === newText) return {type: 'press_key', text: 'Enter', step_text: 'press Enter to add the task', expect: newText + ' appears at the top of the list.'};
+  return typeVisible(ui.input, newText, 'the add task field');
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>

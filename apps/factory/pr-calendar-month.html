@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Month calendar</title>
+<script type="application/json" id="ddcu-app">
+  {"size": "desktop", "skills": ["click", "type", "date-picker", "select-dropdown", "modal-dialog"], "recoverable": true}
+</script>
+<link rel="stylesheet" type="text/css" href="../core/core.css">
+<script src="../core/core.js"></script>
+<script src="../core/d3.v3.min.js"></script>
+<style>
+  #wrap, #sync-task-cover { width: 800px; height: 600px; }
+  #wrap { position: relative; overflow-x: hidden; overflow-y: auto; background: #fff; }
+  #query { position: absolute; left: 810px; top: 0; width: 160px; height: auto; }
+  #reward-display, #click-canvas { left: 810px; }
+  #area { font-size: 14px; padding: 0; }
+  * { box-sizing: border-box; }
+  #area { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #222; }
+  #area button { font-family: inherit; font-size: 14px; cursor: pointer; }
+  #area input[type=text] { font-family: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #bbb; border-radius: 6px; }
+  .dd { display: block; margin: 4px 0; }
+  .dd-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dd-list { border: 1px solid #ccc; border-radius: 6px; background: #fff; margin-top: 2px; }
+  .dd-opt { display: block; width: 100%; text-align: left; padding: 7px 10px; background: #fff; border: 0; border-bottom: 1px solid #eee; }
+  .dp { display: block; margin: 4px 0; }
+  .dp-btn { width: 100%; text-align: left; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; }
+  .dp-pop { border: 1px solid #ccc; border-radius: 8px; background: #fff; margin-top: 2px; padding: 8px; }
+  .dp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .dp-head button { border: 1px solid #ccc; background: #fff; border-radius: 4px; padding: 2px 10px; }
+  .dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .dp-day { padding: 5px 0; text-align: center; background: #fff; border: 0; border-radius: 4px; font-size: 13px; }
+  .dp-day.sel { background: #2f6fed; color: #fff; }
+  .dp-wd { text-align: center; font-size: 11px; color: #888; }
+  .dlg-back { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,.35); z-index: 5; }
+  .dlg { position: absolute; z-index: 6; background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+  .dlg h3 { margin: 0 0 8px; font-size: 16px; }
+  .top { display: flex; justify-content: space-between; align-items: center; padding: 10px 18px; color: #fff; }
+  .top button { background: rgba(255,255,255,.2); color: #fff; border: 0; border-radius: 6px; padding: 5px 12px; }
+  .nav { display: flex; align-items: center; gap: 10px; padding: 10px 18px; font-size: 17px; font-weight: 600; }
+  .nav button { border: 1px solid #ccc; background: #fff; border-radius: 6px; padding: 3px 12px; }
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; padding: 0 18px; }
+  .wd { text-align: center; font-size: 11px; color: #888; padding: 4px 0; }
+  .day { padding: 10px 0; text-align: center; border: 1px solid #e6e6e6; border-radius: 6px; background: #fff; font-size: 13px; }
+  .day.has { background: #e8f0ff; border-color: #b7cbf5; }
+  .up { padding: 12px 18px; font-size: 13px; color: #444; }
+  .up b { display: block; margin-bottom: 4px; }
+  .dlg { left: 220px; top: 120px; width: 340px; }
+  .dlg label.l { display: block; font-size: 12px; color: #666; margin: 8px 0 2px; }
+  .dlg input[type=text] { width: 100%; }
+  .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  .acts button { padding: 8px 16px; border-radius: 6px; border: 1px solid #bbb; background: #fff; }
+  .acts .go { border: 0; color: #fff; }
+  .err { color: #a3231a; font-size: 12px; min-height: 16px; margin-top: 6px; }
+</style>
+<script>
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// create an element (with class and text) under parent
+var mk = function(parent, tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+// click `el`, or scroll its container first (default #wrap) when `el` is outside the visible part
+var act = function(el, step, expect, box) {
+  box = box || document.getElementById('wrap');
+  var r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if (r.bottom > b.bottom) return {type: 'scroll', el: box, text: 'down', step_text: 'scroll down to ' + step};
+  if (r.top < b.top) return {type: 'scroll', el: box, text: 'up', step_text: 'scroll up to ' + step};
+  return {type: 'click', el: el, step_text: step, expect: expect};
+}
+
+// Put `text` into `el`: type it if the field is empty, otherwise empty it first
+// (click to focus, Ctrl+A, Backspace), because typing appends. Null when it already holds `text`.
+var typeInto = function(el, text, what) {
+  if (el.value === text) return null;
+  if (el.value === '') return {type: 'type', el: el, text: text, step_text: 'type ' + text + ' into ' + what};
+  if (document.activeElement !== el) return {type: 'click', el: el, step_text: 'click ' + what + ' to clear it'};
+  if (el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return {type: 'press_key', text: 'Ctrl+A', step_text: 'select the wrong text'};
+  return {type: 'press_key', text: 'Backspace', step_text: 'delete the wrong text'};
+}
+
+// Same as typeInto, but scrolls to the field first when it is out of view
+var typeVisible = function(el, text, what) {
+  var step = typeInto(el, text, what);
+  if (!step) return null;
+  var a = act(el, what);
+  return a.type === 'scroll' ? a : step;
+}
+
+// d3 v3 drag that tells where the pointer was released: onDrop(clientX, clientY)
+var makeDraggable = function(el, onDrop) {
+  d3.select(el).call(d3.behavior.drag().on('dragend', function() {
+    var e = d3.event.sourceEvent;
+    if (e) onDrop(e.clientX, e.clientY);
+  }));
+}
+
+// the element of `els` whose box contains the point, or null
+var hitTest = function(els, x, y) {
+  for (var i = 0; i < els.length; i++) {
+    var r = els[i].getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return els[i];
+  }
+  return null;
+}
+// custom dropdown (a native <select> cannot be driven): button + in-flow option list
+var dropdown = function(parent, options, value, onChange) {
+  var d = {value: value, opts: {}, list: null};
+  var box = mk(parent, 'div', 'dd');
+  d.btn = mk(box, 'button', 'dd-btn', value);
+  var close = function() { if (d.list) { box.removeChild(d.list); d.list = null; } };
+  d.btn.onclick = function() {
+    if (d.list) { close(); return; }
+    d.list = mk(box, 'div', 'dd-list');
+    options.forEach(function(o) {
+      d.opts[o] = mk(d.list, 'button', 'dd-opt', o);
+      d.opts[o].onclick = function() { d.value = o; d.btn.textContent = o; close(); if (onChange) onChange(o); };
+    });
+  };
+  d.box = box;
+  d.set = function(o) { d.value = o; d.btn.textContent = o; close(); };
+  // next click needed to make the dropdown show `want`, or null when it already does
+  d.step = function(want, what) {
+    if (d.value === want) return null;
+    if (d.list) return {type: 'click', el: d.opts[want], step_text: 'choose ' + want, expect: what + ' shows ' + want + '.'};
+    return {type: 'click', el: d.btn, step_text: 'open the ' + what + ' dropdown'};
+  };
+  return d;
+}
+var TIMES = ['8:00 AM', '10:00 AM', '12:00 PM', '2:00 PM', '4:00 PM', '6:00 PM'];
+var TITLES = ['Dentist cleaning', 'Mia\'s recital', 'Car service', 'Dinner with the Parks', 'Passport appointment', 'Team offsite', 'Move-out inspection', 'Vet checkup'];
+var shown = {y: 2025, m: 0}, cur = {y: 2025, m: 0}, events = [], goal = null, dialog = null, ui = {}, accent = '';
+
+var genProblem = function() {
+  accent = core.sample(['#33415c', '#1d6f5f', '#7a4b94', '#9a3b2e']);
+  cur = {y: 2025, m: core.randi(1, 11)}; shown = {y: cur.y, m: cur.m};
+  var gm = cur.m + core.sample([-2, -1, 1, 2]);
+  gm = Math.min(11, Math.max(0, gm)); if (gm === cur.m) gm = cur.m - 1;
+  goal = {m: gm, d: core.randi(2, 27), title: core.sample(TITLES), time: core.sample(TIMES)};
+  events = [];
+  for (var i = 0; i < 4; i++) events.push({m: core.randi(Math.max(0, cur.m - 2), Math.min(11, cur.m + 2) + 1), d: core.randi(1, 28), title: core.sample(TITLES.filter(function(t) { return t !== goal.title; }))});
+  events = events.filter(function(e) { return !(e.m === goal.m && e.d === goal.d); });
+  dialog = null;
+  render();
+  d3.select('#query').html(core.sample([
+    'Add "' + goal.title + '" on ' + MONTHS[goal.m] + ' ' + goal.d + ' at ' + goal.time + '.',
+    'Put "' + goal.title + '" in the calendar for ' + MONTHS[goal.m] + ' ' + goal.d + ', starting ' + goal.time + '.',
+    'Schedule "' + goal.title + '" at ' + goal.time + ' on the ' + goal.d + (goal.d % 10 === 1 && goal.d !== 11 ? 'st' : goal.d % 10 === 2 && goal.d !== 12 ? 'nd' : goal.d % 10 === 3 && goal.d !== 13 ? 'rd' : 'th') + ' of ' + MONTHS[goal.m] + '.']));
+}
+
+var render = function() {
+  var area = document.getElementById('area'); area.innerHTML = '';
+  ui = {days: {}};
+  var top = mk(area, 'div', 'top'); top.style.background = accent;
+  mk(top, 'span', '', 'Calendar'); mk(top, 'button', '', 'Today').onclick = function() { shown = {y: cur.y, m: cur.m}; render(); };
+  var nav = mk(area, 'div', 'nav');
+  ui.prev = mk(nav, 'button', '', '<'); mk(nav, 'span', '', MONTHS[shown.m] + ' ' + shown.y); ui.next = mk(nav, 'button', '', '>');
+  ui.prev.onclick = function() { if (shown.m > 0) { shown.m--; render(); } };
+  ui.next.onclick = function() { if (shown.m < 11) { shown.m++; render(); } };
+  var grid = mk(area, 'div', 'grid');
+  ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].forEach(function(w) { mk(grid, 'span', 'wd', w); });
+  var n = new Date(shown.y, shown.m + 1, 0).getDate();
+  for (var d = 1; d <= n; d++) {
+    var has = events.some(function(e) { return e.m === shown.m && e.d === d; });
+    var b = mk(grid, 'button', 'day' + (has ? ' has' : ''), String(d));
+    if (d === 1) b.style.gridColumnStart = String(new Date(shown.y, shown.m, 1).getDay() + 1);
+    b.onclick = (function(day) { return function() { dialog = {m: shown.m, d: day, title: '', time: '10:00 AM'}; render(); }; })(d);
+    ui.days[d] = b;
+  }
+  var up = mk(area, 'div', 'up'); mk(up, 'b', '', 'This month');
+  var list = events.filter(function(e) { return e.m === shown.m; }).sort(function(a, b) { return a.d - b.d; });
+  list.forEach(function(e) { mk(up, 'span', '', MONTHS[e.m].slice(0, 3) + ' ' + e.d + ' - ' + e.title); mk(up, 'br'); });
+  if (!list.length) mk(up, 'span', '', 'No events.');
+  if (dialog) {
+    mk(area, 'div', 'dlg-back');
+    var dl = mk(area, 'div', 'dlg');
+    mk(dl, 'h3', '', 'New event - ' + MONTHS[dialog.m] + ' ' + dialog.d);
+    mk(dl, 'label', 'l', 'Title');
+    ui.title = mk(dl, 'input'); ui.title.type = 'text'; ui.title.value = dialog.title; ui.title.oninput = function() { dialog.title = ui.title.value; };
+    mk(dl, 'label', 'l', 'Starts at'); ui.time = dropdown(dl, TIMES, dialog.time, function(v) { dialog.time = v; });
+    ui.err = mk(dl, 'div', 'err', '');
+    var a = mk(dl, 'div', 'acts');
+    ui.cancel = mk(a, 'button', '', 'Cancel'); ui.cancel.onclick = function() { dialog = null; render(); };
+    ui.save = mk(a, 'button', 'go', 'Save event'); ui.save.style.background = accent;
+    ui.save.onclick = function() {
+      if (dialog.m === goal.m && dialog.d === goal.d && ui.title.value === goal.title && ui.time.value === goal.time) core.endEpisode(1.0);
+      else ui.err.textContent = 'This is not the event you asked for. Check the day, title and time.';
+    };
+  }
+}
+
+window.oracle = function() {
+  if (dialog) {
+    if (dialog.m !== goal.m || dialog.d !== goal.d) return {type: 'click', el: ui.cancel, step_text: 'cancel the dialog for the wrong day'};
+    var s = typeInto(ui.title, goal.title, 'the title field') || ui.time.step(goal.time, 'start time');
+    if (s) return s;
+    return {type: 'click', el: ui.save, step_text: 'click Save event', expect: 'The event is saved.'};
+  }
+  if (shown.m < goal.m) return {type: 'click', el: ui.next, step_text: 'go to the next month'};
+  if (shown.m > goal.m) return {type: 'click', el: ui.prev, step_text: 'go to the previous month'};
+  return {type: 'click', el: ui.days[goal.d], step_text: 'click day ' + goal.d, expect: 'The new event dialog opens.'};
+}
+
+window.onload = function() { core.startEpisode(); }
+</script>
+</head>
+<body>
+<div id="query"></div>
+<div id="wrap"><div id="area"></div></div>
+</body>
+</html>
